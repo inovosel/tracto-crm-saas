@@ -29,6 +29,9 @@ računa, `ADMIN_EMAIL` mora identificirati postojeći račun koji postaje super
 administrator.
 
 ## Vlastiti server
+
+Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).
+
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
 
 ## Provjera veze s e-računima

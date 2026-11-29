@@ -2,61 +2,61 @@ services:
   crm:
     volumes:
       - type: bind
-        source: ./instance-data/tabidoo-data.js
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/tabidoo-data.js"
         target: /app/public/tabidoo-data.js
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-distributors-europe.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-distributors-europe.json"
         target: /app/public/crm-distributors-europe.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-map-coordinates.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-map-coordinates.json"
         target: /app/public/crm-prospect-map-coordinates.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-osm.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-osm.json"
         target: /app/public/crm-prospect-osm.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-regional-osm.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-regional-osm.json"
         target: /app/public/crm-prospect-regional-osm.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-registry.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-registry.json"
         target: /app/public/crm-prospect-registry.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-wash-more.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-wash-more.json"
         target: /app/public/crm-prospect-wash-more.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-wash-osm-extra.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-wash-osm-extra.json"
         target: /app/public/crm-prospect-wash-osm-extra.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-wash-web.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-wash-web.json"
         target: /app/public/crm-prospect-wash-web.json
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./instance-data/crm-prospect-web.json
+        source: "${TRACTO_SOURCE_DIR:-./instance-data}/crm-prospect-web.json"
         target: /app/public/crm-prospect-web.json
         read_only: true
         bind:

@@ -1,0 +1,28 @@
+# Matrica provjere postojećeg TRACTO CRM-a
+
+Referenca je dostavljena samostalna verzija na portu 8088. Usporedbom
+izvornog koda pronađeni su svi njezini JavaScript moduli i sve CRM putanje
+u SaaS radnoj kopiji. Tablica bilježi funkcionalne provjere po toku.
+Dovršenje pojedinog retka znači prolazak cijelog toka na odobrenoj kopiji
+podataka uz superadministratorski i prodavateljski račun gdje su obje uloge
+relevantne.
+
+| Tok | Dosadašnja provjera | Provjera prije prijelaza |
+| --- | --- | --- |
+| Prijava, odjava, sjednice i uloge | HTTP i automatizirani testovi računa, deaktivacije, opoziva sjednice i povezivanja prodajnog profila | Prijaviti se preuzetim računima. Potvrditi pristup poslovnim podacima i ovlasti superadministratora. |
+| TRACTO dashboard, prodajni dashboard, ciljevi i rezultati | Mobilni i desktop prikaz TRACTO dashboarda, promjena tjedna i otvaranje prodajnog profila | Unijeti dnevni i tjedni rezultat, usporediti ukupne iznose i izvesti tjedni PDF. |
+| Potencijalni kupci, kupci i kartica partnera | Automatizirana provjera spremanja adrese dostave i potvrde spremanja | Dodati i urediti partnera, promijeniti vlasnika i status, provjeriti cjenik, adrese i prikazane dokumente. |
+| Imenik, kontakt osobe, poslovnice, aktivnosti i pregled Tabidoo uvoza | Poveznice su provjerene sa sintetičkim Tabidoo izvorom | Montirati odobrene referentne datoteke. Usporediti broj zapisa, veze i prikaz nepovezanih zapisa. |
+| Opća baza, distributeri, karta tržišta i teritoriji | Inventar izvornih putanja i modula | Provjeriti kartice, pretragu, sortiranje, teritorije, filtriranje i čuvanje oznaka. |
+| Karta kontakata i karta prometa | Prikaz na uskim zaslonima, odabir područja, odabir države i filtar prometa | Usporediti zbrojeve i uzorke područja na odobrenim podacima. |
+| Zadaci, pozivi, kalendar i kvalifikacija | Inventar izvornih putanja i modula | Zabilježiti poziv i termin, označiti ishod, provjeriti prioritete i pravila kvalifikacije. |
+| Narudžbe i ponude | Automatizirane provjere spremanja nacrta, zaključavanja adrese pri slanju i djelomičnog prihvata. Pretraga, filtriranje i otvaranje provjereni su u Chromeu. | Sastaviti nacrt i ponudu, ispisati PDF, zabilježiti odgovor, pretvoriti prihvaćene stavke u narudžbu i usporediti cijene, količine i dostavu. |
+| Artikli, brendovi i novosti | Katalog, pretraga po šifri, ručni unos i CSV uvoz provjereni su u Chromeu | Usporediti artikle i varijante. Probati XLSX, ažuriranje podataka i prikaz novosti nakon uvoza. |
+| Webshop upiti, kampanje i mail tokovi | Inventar putanja i modula. HTTP provjera lokalne instance obuhvaća stanje nedostupne Gmail integracije. | Provjeriti radni tijek upita, kampanje i Gmail prečace s postojećim poslovnim postavkama. |
+| Kopije, uvoz i povijest izvoza | Provjeren izvoz za obje uloge, administratorska povijest i oporavak iz preglednika | Ponoviti uvoz u praznu instancu i obnovu kopije koja pripada konkretnom klijentu. |
+| Zasebne instance, baze i migracija | Provjerene odvojene Compose instance, obnova SQLite kopije i migracija sintetičkih podataka u PostgreSQL | Ponoviti obnovu i usporedbu ključnih podataka na odobrenoj kopiji aktivnog volumena. |
+| e-računi | Čitanje konfigurirane šifre, lokalna provjera nacrta i provjera šifre stavke | Na odobrenom testnom računu utvrditi status prenesene narudžbe, ponašanje nakon prekida i preslikavanje cijena i adresa. |
+
+Pri pojedinoj provjeri zabilježi ulogu, korištenu kopiju, očekivani ishod,
+stvarni ishod i datum. Za regresije zabilježi način ponavljanja bez zapisa
+kupaca, vjerodajnica i drugih osjetljivih vrijednosti.

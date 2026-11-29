@@ -8,8 +8,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Odvojiti stvarne kontakte, referentne skupove, tajne i bazu od Git povijesti.
 - [x] Potvrditi regresiju spremanja adrese i primijeniti popravak.
 - [x] Postaviti privatni GitHub repozitorij i konfiguraciju za automatsku provjeru.
-- [ ] Pokriti pojedinačne CRM radnje matricom funkcionalne jednakosti prije
-  produkcijskog prijelaza.
+- [x] Pripremiti [matricu funkcionalnosti](../../matrica-funkcionalnosti.md)
+  prema izvornoj samostalnoj verziji.
+- [ ] Zaključiti provjere iz matrice prije produkcijskog prijelaza.
 - [x] Dodati lokalne račune za prodavatelje. Svi imaju pristup poslovnim
   podacima. Super admin jedini upravlja računima drugih prodavatelja.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
@@ -27,7 +28,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [ ] Potvrditi prijenos u odobrenom e-računi testnom računu. Provjeriti
   nastaje li narudžba u stanju nacrta, kako se provjerava referenca narudžbe
   nakon prekinutog odgovora i kako se prenose cijene i adrese dostave.
-- [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.
+- [x] Pripremiti i provjeriti [zasebne Compose instalacije](../../instalacije-na-vps-u.md)
+  za TRACTO i buduće klijente sa sintetičkim podacima.
 
 ## Provjere privatnosti prije produkcije
 

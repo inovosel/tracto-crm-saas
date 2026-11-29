@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Zasebne Compose instance sada koriste vlastite konfiguracije i volumene
+  iz zajedničkog repozitorija. Dodane su upute za VPS i automatska provjera
+  odvajanja računa, sesija, izvora i spremljenih podataka.
+
 - Padajući izbornici u CRM-u imaju ujednačen razmak između strelice i ruba.
 
 - Karta kontakata na mobitelu koristi cijelu širinu zaslona.

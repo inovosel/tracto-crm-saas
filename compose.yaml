@@ -1,7 +1,15 @@
 services:
   crm:
     build: .
-    env_file: .env
+    env_file: "${TRACTO_ENV_FILE:-.env}"
+    environment:
+      PORT: "${PORT:-8080}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/login').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+      start_period: 5s
     ports:
       - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
     volumes:
