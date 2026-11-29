@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Provjera veze s e-računima prikazuje posebnu poruku kad probna šifra
+  artikla nije pronađena.
+
 - Provjera veze s e-računima prepoznaje odbijenu API prijavu čak i kad
   je poruka vraćena kao XML uz HTTP 500.
 

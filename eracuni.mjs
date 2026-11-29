@@ -11,6 +11,7 @@ async function readProduct(response) {
   const path = [];
   let status;
   let credentialsRejected = false;
+  let productNotFound = false;
   let productCode = '';
   let codes = 0;
   const atCode = () => path.length === 3 && path[1] === 'Product' && path[2] === 'productCode';
@@ -26,6 +27,7 @@ async function readProduct(response) {
     if (path.length === 2 && tag.name === 'error') {
       const description = tag.attributes.description || '';
       credentialsRejected ||= /korisničko\s+ime\s+ili\s+(?:zaporka|lozinka)|(?:invalid|incorrect|wrong)\s+(?:username|user name|password|credentials)/iu.test(description);
+      productNotFound ||= /can\s*not\s+find\s+product\s+for\s+code/iu.test(description);
     }
   });
   parser.on('closetag', () => path.pop());
@@ -51,7 +53,7 @@ async function readProduct(response) {
   } finally {
     reader.releaseLock();
   }
-  return { status, credentialsRejected, productCode: codes === 1 ? productCode.trim() : null };
+  return { status, credentialsRejected, productNotFound, productCode: codes === 1 ? productCode.trim() : null };
 }
 
 function readConfiguration(env) {
@@ -106,8 +108,8 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
       }
       const product = await readProduct(response);
       if (product.status === 'error') {
-        return { status: 502, result: product.credentialsRejected || response.status === 401
-          ? 'credentials_rejected' : 'provider_rejected' };
+        if (product.credentialsRejected || response.status === 401) return { status: 502, result: 'credentials_rejected' };
+        return { status: 502, result: product.productNotFound ? 'product_not_found' : 'provider_rejected' };
       }
       if (response.ok && product.status === 'ok' && product.productCode === productCode) {
         return { status: 200, result: 'verified' };

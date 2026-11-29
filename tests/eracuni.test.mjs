@@ -52,16 +52,16 @@ test('the probe does not report success for provider errors or invalid responses
   assert.deepEqual(await interrupted(), { status: 503, result: 'unavailable' });
 });
 
-test('a provider HTTP 500 with an XML login rejection is distinguished from an outage', async () => {
+test('provider HTTP 500 errors distinguish rejected login and missing product from an outage', async () => {
   const rejected = createERacuniCheck(config, () => xml(
     '<response status="error"><error description="Neispravno korisničko ime ili zaporka: synthetic-secret"/></response>', 500,
   ));
   assert.deepEqual(await rejected(), { status: 502, result: 'credentials_rejected' });
 
   const refused = createERacuniCheck(config, () => xml(
-    '<response status="error"><error description="Cannot find product"/></response>', 500,
+    '<response status="error"><error description="Can not find product for code: synthetic-sku"/></response>', 500,
   ));
-  assert.deepEqual(await refused(), { status: 502, result: 'provider_rejected' });
+  assert.deepEqual(await refused(), { status: 502, result: 'product_not_found' });
 
   const outage = createERacuniCheck(config, () => new Response('<h1>Unavailable</h1>', {
     status: 500, headers: { 'Content-Type': 'text/html' },

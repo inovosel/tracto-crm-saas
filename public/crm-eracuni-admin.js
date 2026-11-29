@@ -7,6 +7,7 @@
     ['verified', ['Veza je potvrđena', 'e-računi su vratili traženi artikl.']],
     ['not_configured', ['Provjera nije pokrenuta', setup]],
     ['credentials_rejected', ['e-računi nisu prihvatili API prijavu', 'Provjeri API korisničko ime i API tajni ključ za isti račun u datoteci .env.']],
+    ['product_not_found', ['Artikl nije pronađen u e-računima', 'U .env prekopiraj šifru postojećeg artikla iz iste tvrtke u ERACUNI_PROBE_PRODUCT_CODE.']],
     ['provider_rejected', ['e-računi su odbili provjeru', 'Provjeri vjerodajnice, ovlasti za artikle i šifru artikla.']],
     ['unavailable', ['Veza trenutačno nije dostupna', 'Pokušaj ponovno.']],
     ['invalid_response', ['Odgovor e-računa nije očekivan', 'Provjeri šifru provjernog artikla.']],
