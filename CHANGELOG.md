@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Mobilni izbornik oslobađa širinu sadržaja i prikazuje pune nazive
+  modula. Aktivna stranica je označena, a izbornik se može otvoriti
+  i zatvoriti tipkovnicom.
+
 - Narudžbe i ponude mogu se pretražiti po kupcu ili broju dokumenta te
   filtrirati po statusu. Rezultati se osvježavaju tijekom tipkanja uz
   odgodu od 250 ms. Mobilni prikaz zadržava sva polja i radnje bez
