@@ -25,6 +25,12 @@ aktivirati kad novi račun dobije staru e-mail adresu. Preglednik je potvrdio
 dodavanje, izmjenu imena, deaktivaciju, odbijenu prijavu i ponovnu aktivaciju
 prodavatelja. Promjena e-maila i lozinke te opoziv sesija pokriveni su HTTP testom.
 
+Automatski testovi provjeravaju potvrdu spremanja nacrta, dvostruko slanje
+obrasca te ponovni unos nakon odbijenog spremanja. U dvije kartice potvrđeno
+je da se spremljena narudžba učita iz baze, a kartica sa starijom revizijom
+zadrži obrazac i upozorenje o sukobu. Provjera ovog toka u pregledniku
+provedena je računom super administratora.
+
 ## Prijelaz
 
 Provjere se pokreću na izdvojenoj bazi, uključujući test obnove prije migracije. Aktivni CRM na 8088 koristi se kao funkcionalna referenca. Regresijska matrica i provjere upravljanja računima preduvjet su za produkcijski prijelaz.

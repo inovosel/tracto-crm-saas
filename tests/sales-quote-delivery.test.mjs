@@ -30,16 +30,22 @@ function sentWithoutAddress(record) {
   return record;
 }
 
-function loadDocument(initial) {
+function loadDocument(initial, flush = async () => true) {
   let records = JSON.stringify([initial]);
   let preview;
   let print;
+  let closes = 0;
+  let writes = 0;
+  const messages = [];
   const listeners = new Map();
   const get = () => JSON.parse(records)[0];
   runInNewContext(source, {
-    document: { addEventListener: (name, listener) => listeners.set(name, listener) },
+    document: { addEventListener(name, listener) {
+      if (!listeners.has(name)) listeners.set(name, []);
+      listeners.get(name).push(listener);
+    } },
     window: {
-      TractoDelivery: { summary: record => record.deliverySnapshot?.address ?? '' },
+      TractoDelivery: { snapshot: () => null, summary: record => record.deliverySnapshot?.address ?? '' },
       open: () => ({
         document: {
           open() {},
@@ -52,7 +58,7 @@ function loadDocument(initial) {
     location: { hash: '#crm', href: 'http://localhost:8088/crm.html' },
     URL,
     readStore: () => JSON.parse(records),
-    crmStore: { setItem: (_, value) => { records = value; } },
+    crmStore: { flush, setItem: (_, value) => { records = value; writes++; } },
     render() {},
     renderOrders() {},
     renderOrderDraft() {},
@@ -60,7 +66,11 @@ function loadDocument(initial) {
     newOrder() {},
     crmRequestRender() {},
     openOverlay: (_, html) => { preview = html; },
-    toast() {},
+    closeOverlay() { closes++; },
+    toast(message) { messages.push(message); },
+    FormData: function (form) { return Object.entries(form.values); },
+    orderDraft: [{ id: 1 }],
+    findProduct: () => ({ sku: 'TEST-1', name: 'Testni artikl' }),
     esc: value => String(value ?? ''),
     money: String,
     fetch: async () => ({ ok: false }),
@@ -72,17 +82,23 @@ function loadDocument(initial) {
   });
   return {
     get,
+    messages,
+    get closes() { return closes; },
+    get writes() { return writes; },
     setAddress: deliverySnapshot => { records = JSON.stringify([{ ...get(), deliverySnapshot }]); },
     get preview() { return preview; },
     get print() { return print; },
     click(action) {
-      return listeners.get('click')({
+      for (const listener of listeners.get('click')) listener({
         target: {
           closest: selector => selector === '[data-sales-doc]'
             ? { dataset: { salesDoc: action, id: initial.id } }
             : null,
         },
       });
+    },
+    submit(form) {
+      return Promise.all(listeners.get('submit').map(listener => listener({ target: form, preventDefault() {} })));
     },
   };
 }
@@ -151,4 +167,57 @@ test('a legacy snapshot without a send date cannot inherit a mutable draft addre
   editor.click('print-quote');
   assert.doesNotMatch(editor.preview, /Izvorna testna adresa/);
   assert.doesNotMatch(editor.print, /Izvorna testna adresa/);
+});
+
+function draftForm(initial, mode = 'order') {
+  const controls = {
+    '[data-sales-error]': { textContent: '' },
+    '[data-sales-draft-fields]': { disabled: false },
+    'button[type=submit]': { disabled: false },
+  };
+  return {
+    id: 'sales-order-draft',
+    isConnected: true,
+    dataset: { id: initial.id, mode, showOnSave: String(mode === 'quote') },
+    values: {
+      customerId: '', name: 'Testni kupac', taxNumber: '', street: '', postalCode: '', city: '',
+      country: 'HR', note: 'Izmijenjena napomena', 'qty-1': '2', 'base-1': '7.50', 'discount-1': '0',
+    },
+    querySelector: key => controls[key],
+  };
+}
+
+test('an order draft waits for confirmed storage and ignores duplicate submits', async () => {
+  const initial = { ...draft(), quoteOnly: false };
+  let confirm;
+  const editor = loadDocument(initial, () => new Promise(resolve => { confirm = resolve; }));
+  const form = draftForm(initial);
+  const submit = editor.submit(form);
+  assert.equal(form.querySelector('button[type=submit]').disabled, true);
+  assert.equal(editor.closes, 0);
+  assert.deepEqual(editor.messages, []);
+  await editor.submit(form);
+  assert.equal(editor.writes, 1);
+  confirm(true);
+  await submit;
+  assert.equal(editor.closes, 1);
+  assert.deepEqual(editor.messages, ['Nacrt narudžbe je spremljen.']);
+});
+
+test('an unconfirmed quote stays open and can be edited before retrying', async () => {
+  const initial = draft();
+  const results = [false, true];
+  const editor = loadDocument(initial, async () => results.shift());
+  const form = draftForm(initial, 'quote');
+  await editor.submit(form);
+  assert.deepEqual(editor.messages, []);
+  assert.equal(editor.preview, undefined);
+  assert.equal(editor.closes, 0);
+  assert.equal(form.querySelector('[data-sales-draft-fields]').disabled, false);
+  assert.match(form.querySelector('[data-sales-error]').textContent, /Spremanje nacrta nije potvrđeno/);
+  form.values.note = 'Ponovljeni unos';
+  await editor.submit(form);
+  assert.equal(editor.get().note, 'Ponovljeni unos');
+  assert.match(editor.preview, /Ponovljeni unos/);
+  assert.deepEqual(editor.messages, ['Nacrt ponude je spremljen.']);
 });

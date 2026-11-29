@@ -116,13 +116,15 @@
       <p class="note">${quote?'Provjeri količine i cijene bez PDV-a. Ponudu možeš ispisati, spremiti u PDF ili kasnije pretvoriti u narudžbu.'
         :showOnSave?'Provjeri količine i cijene bez PDV-a prije spremanja nacrta.'
         :'Spremi narudžbu kupca kao nacrt. Zatim iz nje možeš izraditi ponudu.'}</p>
+      <fieldset data-sales-draft-fields aria-label="Podaci nacrta" style="border:0;padding:0;margin:0;min-inline-size:0">
       <label class="field">CRM kupac<select name="customerId"><option value="">Ručni unos</option>
       ${leads.map(lead=>`<option value="${esc(lead.id)}" ${String(lead.id)===String(initialId)?'selected':''}>${esc(lead.name)}</option>`).join('')}</select></label>
       <div id="sales-buyer-fields">${buyerFields(order?.buyer || buyerFor(initialId))}</div><div id="sales-delivery-fields">${window.TractoDelivery?.fields(initialId,order?.deliverySnapshot)||''}</div>
       <label class="field">Pretraži artikle<input id="order-product-search" autocomplete="off" placeholder="Naziv, šifra ili brend…"></label>
       <div id="order-product-results"></div><div id="order-draft-lines"></div>
       <label class="field">Napomena na dokumentu<textarea name="note" maxlength="1000">${esc(order?.note||'')}</textarea></label>
-      <p role="alert" class="note" data-sales-error></p><button class="btn blue full">${quote?'Spremi nacrt ponude':'Spremi nacrt narudžbe'}</button></form>`);
+      </fieldset>
+      <p role="alert" class="note" data-sales-error></p><button type="submit" class="btn blue full">${quote?'Spremi nacrt ponude':'Spremi nacrt narudžbe'}</button></form>`);
     updateOrderResults('');
     renderOrderDraft();
   }
@@ -397,10 +399,12 @@
     }
   });
 
-  document.addEventListener('submit',event => {
+  document.addEventListener('submit',async event => {
     const form = event.target;
     if (form.id !== 'sales-order-draft') return;
     event.preventDefault();
+    const submit = form.querySelector('button[type=submit]');
+    if (submit.disabled) return;
     const error = form.querySelector('[data-sales-error]');
     const values = Object.fromEntries(new FormData(form));
     const existing = orderById(form.dataset.id);
@@ -428,7 +432,24 @@
       order.quote={date:order.date};
       order.quoteOnly=true;
     }
-    try {writeOrder(order);} catch {error.textContent='Nacrt se nije mogao spremiti u preglednik.';return;}
+    const fields = form.querySelector('[data-sales-draft-fields]');
+    error.textContent = '';
+    submit.disabled = true;
+    fields.disabled = true;
+    try {
+      writeOrder(order);
+      if (!await crmStore.flush()) {
+        error.textContent = 'Spremanje nacrta nije potvrđeno. Provjeri status spremanja prije ponovnog učitavanja.';
+        return;
+      }
+    } catch {
+      error.textContent = 'Nacrt se nije mogao spremiti. Pokušaj ponovno.';
+      return;
+    } finally {
+      fields.disabled = false;
+      submit.disabled = false;
+    }
+    if (!form.isConnected) return;
     if (form.dataset.showOnSave==='true') {
       crmRequestRender();
       showDocument(order.id,quote);

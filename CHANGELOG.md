@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Nacrti ponuda i narudžbi prikazuju uspjeh nakon potvrde poslužitelja.
+  Kod nepotvrđenog spremanja obrazac ostaje otvoren s unesenim podacima.
+
 - Računi prodavatelja mogu se povezati s postojećim prodajnim profilima.
   Povezani računi imaju prečac **Moj prodajni dan**, a promjene veze
   evidentiraju se u auditu računa.

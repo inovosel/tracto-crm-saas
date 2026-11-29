@@ -39,8 +39,10 @@
       if (starting) return;
       if (key==='tracto_demo_leads') queueMicrotask(()=>window.TractoMarketMap?.capture());
       pending=true;
-      status.textContent='Spremanje u oblak…';
-      if (!blocked) schedule(200);
+      if (!blocked) {
+        status.textContent='Spremanje u oblak…';
+        schedule(200);
+      }
     }
   };
 
