@@ -1,6 +1,6 @@
 # TRACTO CRM — samostalna testna verzija
 
-Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Google OAuth, Gmail i e-računi još nisu implementirani u samostalnoj verziji. Ne koristiti kao produkcijski sustav bez dodatne provjere.
+Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Dostupna je pripremna provjera veze s e-računima. Google OAuth i Gmail su otvorene stavke plana.
 
 ## Pokretanje
 1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
@@ -30,6 +30,19 @@ administrator.
 
 ## Vlastiti server
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
+
+## Provjera veze s e-računima
+
+U privatnu `.env` datoteku servera unesi `ERACUNI_API_USERNAME`,
+`ERACUNI_API_SECRET_KEY`, organizacijski `ERACUNI_API_TOKEN` i
+`ERACUNI_PROBE_PRODUCT_CODE`. Za provjeru koristi API račun s pravom
+čitanja artikala i šifru postojećeg artikla na odobrenom testnom
+računu. Vrijednosti ostaju na poslužitelju.
+
+Nakon ponovnog stvaranja CRM kontejnera kao super administrator otvori
+**Admin → e-računi → Provjeri vezu s e-računima**. Provjera poziva
+`ProductGetByCode` i u sučelje vraća samo ishod. Prijenos narudžbi u
+e-račune zasad ostaje isključen. [Službena referenca Product API-ja](https://e-racuni.com/Croatian/WikiPage?page=WS+API+Product&lang=Croatian&action=print)
 
 ## Pokretanje s PostgreSQL-om
 

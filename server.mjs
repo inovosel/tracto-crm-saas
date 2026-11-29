@@ -4,12 +4,14 @@ import { statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
+import { createERacuniCheck } from './eracuni.mjs';
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
 });
 const accounts = createAccounts(storage);
+const checkERacuni = createERacuniCheck(process.env);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
@@ -61,6 +63,12 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  }
  if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
+ if(p==='/api/admin/e-racuni/check'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   const {status,result}=await checkERacuni();
+   return send(res,status,{result});
+ }
  if (p === sellersPath || p.startsWith(sellersPath + '/')) {
    if (!accounts.canManageAccounts(session)) return send(res,403,{error:'Računima upravlja super administrator.'});
    const id = p === sellersPath ? '' : p.slice(sellersPath.length + 1);

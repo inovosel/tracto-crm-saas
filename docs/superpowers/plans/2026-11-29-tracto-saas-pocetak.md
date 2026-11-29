@@ -19,8 +19,10 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   konfiguraciju i provjeriti HTTP tokove na novoj i probno migriranoj instanci.
 - [ ] Ponoviti prijenos na odobrenoj kopiji aktivnog volumena i potvrditi
   ostale poslovne radnje prije produkcijskog prijelaza.
-- [ ] Dovršiti jedinu novu integraciju prvog izdanja, e-racuni.com, prema
-  službenom API-ju i stvarnom TRACTO procesu.
+- [x] Dodati administratorsku provjeru veze s e-racuni.com čitanjem artikla.
+- [ ] Potvrditi provjeru u odobrenom e-računi testnom računu. Provjeriti
+  nastaje li narudžba u stanju nacrta, kako se provjerava referenca narudžbe
+  nakon prekinutog odgovora i kako se prenose cijene i adrese dostave.
 - [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.
 
 ## Provjere privatnosti prije produkcije

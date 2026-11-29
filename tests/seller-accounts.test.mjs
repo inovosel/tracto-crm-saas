@@ -56,7 +56,7 @@ async function isolatedCrm(t, seed = seedLegacyDatabase) {
   async function start() {
     const child = spawn(process.execPath, ['server.mjs'], {
       cwd: new URL('../', import.meta.url),
-      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '' },
+      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '', ERACUNI_API_TOKEN: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let errorOutput = '';
@@ -156,6 +156,14 @@ test('only a super admin manages sellers and app data remains shared', async t =
   for (const [method, route] of [['GET', endpoint], ['POST', endpoint], ['PATCH', sellerRoute], ['DELETE', sellerRoute]]) {
     assert.equal((await crm.request(route, { method, cookie: session })).status, 403);
   }
+  const checkRoute = '/api/admin/e-racuni/check';
+  assert.equal((await crm.request(checkRoute, { method: 'POST' })).status, 401);
+  assert.equal((await crm.request(checkRoute, { method: 'POST', cookie: session })).status, 403);
+  assert.equal((await crm.request(checkRoute, { method: 'GET', cookie: admin })).status, 405);
+  assert.equal((await crm.request(checkRoute, { method: 'POST', cookie: admin, requestOrigin: 'https://example.test' })).status, 403);
+  const disabledProbe = await crm.request(checkRoute, { method: 'POST', cookie: admin });
+  assert.equal(disabledProbe.status, 503);
+  assert.deepEqual(await disabledProbe.json(), { result: 'not_configured' });
   response = await crm.request('/api/crm/state', { cookie: session });
   const sellerState = await response.json();
   assert.deepEqual(sellerState.state, state);

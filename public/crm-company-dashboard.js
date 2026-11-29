@@ -483,6 +483,7 @@
         <div class="team-toolbar-actions"><label>Tjedan<input type="date" id="team-week" value="${week}" aria-label="Odaberi tjedan"></label>
         <a class="btn soft" href="#crm">TRACTO dashboard →</a></div></header>
       ${window.TractoSellerAccounts?.panel() || ''}
+      ${window.TractoERacuniAdmin?.panel() || ''}
       ${window.TractoSalesProcess?.settings() || ''}
       ${weeklyPdfArchive(settings)}
       <section class="card partner-card-section team-annual-admin">

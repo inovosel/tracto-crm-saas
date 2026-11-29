@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Super administrator može provjeriti vezu s e-računima čitanjem jednog
+  artikla. CRM prikazuje ishod provjere bez vjerodajnica ili podataka o artiklu.
+
 - CRM se može pokrenuti s PostgreSQL-om preko zasebne Compose konfiguracije.
   SQLite ostaje zadana baza. Obje baze koriste iste poslovne i računske
   funkcije, uključujući opoziv sesija i kontrolu revizije spremanja.
