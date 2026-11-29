@@ -223,23 +223,12 @@
     </section>`;
   }
 
-  function weeklySalesTrend(settings,weeklyTarget) {
-    const weekdays=['Pon','Uto','Sri','Čet','Pet','Sub','Ned'];
-    const sumEntries=(entries,metric)=>{
-      const values=entries.map(entry=>entry?.[metric]).filter(validAmount);
-      return {value:values.length?values.reduce((sum,value)=>sum+cents(value),0)/100:null,count:values.length};
-    };
-    const rows=weekdays.map((day,index)=>{
-      const date=isoDate(asDate(week)+index*dayMs);
-      const entries=ids.map(id=>settings.dailyResults?.[date]?.[id]);
-      return {day,date,sales:sumEntries(entries,'sales'),newSales:sumEntries(entries,'newSales'),
-        target:dailyTarget(metrics[0],weeklyTarget,date)};
-    });
+  function renderTrendChart(rows,width,left,variant) {
     const compact=new Intl.NumberFormat('hr-HR',{notation:'compact',maximumFractionDigits:1});
     const peak=Math.max(1,...rows.flatMap(row=>[row.sales.value,row.newSales.value,row.target]));
-    const ceiling=peak*1.12;
-    const x=index=>76+index*103;
-    const y=value=>142-128*value/ceiling;
+    const right=width-22;
+    const x=index=>left+6+index*(right-left-10)/(rows.length-1);
+    const y=value=>142-128*value/(peak*1.12);
     const series=(key,read,label)=>{
       let path='';
       let previous=false;
@@ -255,6 +244,32 @@
       }).join('');
       return `<g class="team-trend-${key}"><path d="${path}"/>${dots}</g>`;
     };
+    return `<svg class="team-trend-chart-${variant}" viewBox="0 0 ${width} 172" role="img"
+      aria-label="Dnevni promet i cilj od ponedjeljka do nedjelje. Točni iznosi su u tablici ispod.">
+      ${[0,0.5,1].map(level=>`<g class="team-trend-axis"><line x1="${left}" x2="${right}" y1="${y(peak*level)}" y2="${y(peak*level)}"/>
+        <text x="${left-4}" y="${y(peak*level)+4}" text-anchor="end">${compact.format(peak*level)} €</text></g>`).join('')}
+      ${rows.map((row,index)=>`<text class="team-trend-day" x="${x(index)}" y="164" text-anchor="middle">${row.day}</text>`).join('')}
+      ${series('target',row=>row.target,'Dnevni cilj')}
+      ${series('sales',row=>row.sales.value,'Ukupni promet')}
+      ${series('new',row=>row.newSales.value,'Promet novih kupaca')}
+    </svg>`;
+  }
+
+  const trendCell = (label, value) =>
+    `<span class="team-trend-cell-label" aria-hidden="true">${label}</span>${value}`;
+
+  function weeklySalesTrend(settings,weeklyTarget) {
+    const weekdays=['Pon','Uto','Sri','Čet','Pet','Sub','Ned'];
+    const sumEntries=(entries,metric)=>{
+      const values=entries.map(entry=>entry?.[metric]).filter(validAmount);
+      return {value:values.length?values.reduce((sum,value)=>sum+cents(value),0)/100:null,count:values.length};
+    };
+    const rows=weekdays.map((day,index)=>{
+      const date=isoDate(asDate(week)+index*dayMs);
+      const entries=ids.map(id=>settings.dailyResults?.[date]?.[id]);
+      return {day,date,sales:sumEntries(entries,'sales'),newSales:sumEntries(entries,'newSales'),
+        target:dailyTarget(metrics[0],weeklyTarget,date)};
+    });
     const comparison=row=>{
       if (row.sales.value===null || row.target===null) return '—';
       const delta=cents(row.sales.value)-cents(row.target);
@@ -272,25 +287,24 @@
         <span class="team-trend-new"><i></i>Promet novih kupaca</span>
         <span class="team-trend-target"><i></i>Dnevni cilj ukupnog prometa</span>
       </div>
-      <div class="team-trend-scroll">
-        <svg viewBox="0 0 720 170" role="img" aria-label="Dnevni promet i cilj od ponedjeljka do nedjelje. Točni iznosi su u tablici ispod.">
-          ${[0,0.5,1].map(level=>`<g class="team-trend-axis"><line x1="70" x2="698" y1="${y(peak*level)}" y2="${y(peak*level)}"/>
-            <text x="66" y="${y(peak*level)+4}" text-anchor="end">${compact.format(peak*level)} €</text></g>`).join('')}
-          ${rows.map((row,index)=>`<text class="team-trend-day" x="${x(index)}" y="164" text-anchor="middle">${row.day}</text>`).join('')}
-          ${series('target',row=>row.target,'Dnevni cilj')}
-          ${series('sales',row=>row.sales.value,'Ukupni promet')}
-          ${series('new',row=>row.newSales.value,'Promet novih kupaca')}
-        </svg>
-        <table>
-          <thead><tr><th scope="col">Dan</th><th scope="col">Ukupno</th><th scope="col">Novi kupci</th><th scope="col">Cilj</th><th scope="col">Prema cilju</th></tr></thead>
-          <tbody>${rows.map(row=>`<tr><th scope="row"><time datetime="${row.date}">${row.day} ${dateLabel.format(asDate(row.date)).slice(0,6)}</time></th>
-            <td>${actualCell(row.sales)}</td><td>${actualCell(row.newSales)}</td>
-            <td>${formatValue(row.target,true)}</td><td>${comparison(row)}</td></tr>`).join('')}</tbody>
-        </table>
+      <div class="team-trend-chart">
+        ${renderTrendChart(rows,720,70,'wide')}
+        ${renderTrendChart(rows,320,56,'compact')}
       </div>
+      <table class="team-trend-table" role="table" aria-label="Dnevni iznosi prometa">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Dan</th><th scope="col" role="columnheader">Ukupno</th><th scope="col" role="columnheader">Novi kupci</th><th scope="col" role="columnheader">Cilj</th><th scope="col" role="columnheader">Prema cilju</th></tr></thead>
+        <tbody role="rowgroup">${rows.map(row=>`<tr role="row"><th scope="row" role="rowheader"><time datetime="${row.date}">${row.day} ${dateLabel.format(asDate(row.date)).slice(0,6)}</time></th>
+          <td role="cell">${trendCell('Ukupno',actualCell(row.sales))}</td>
+          <td role="cell">${trendCell('Novi kupci',actualCell(row.newSales))}</td>
+          <td role="cell">${trendCell('Cilj',formatValue(row.target,true))}</td>
+          <td role="cell">${trendCell('Prema cilju',comparison(row))}</td></tr>`).join('')}</tbody>
+      </table>
       <p class="note">Iznosi su bez PDV-a i zbrajaju dnevne unose prodavatelja. Oznaka 1/4 znači da je unesen rezultat jednog od četiri prodavatelja. Prazni dani prekidaju liniju. Tjedni cilj firme dijeli se na ponedjeljak do petka.</p>
     </section>`;
   }
+
+  const overviewAmount = value =>
+    `<strong${Math.abs(value)>=1000000?' class="team-total-long"':''}>${formatValue(value,true)}</strong>`;
 
   function companyPage() {
     const settings = data();
@@ -307,8 +321,7 @@
       : company.target!=null ? 'Tjedni cilj izračunat je iz godišnjeg plana.' : 'Postavi godišnji plan ili tjedni cilj u Adminu.';
     const percent = achievement(company.actual,company.target);
     const remaining = percent == null ? null : Math.max(company.target-company.actual,0);
-    return `<div class="team-page">
-      ${window.TractoProductNews?.panel() || ''}
+    return `<div class="team-page team-company-dashboard">
       <div class="team-toolbar"><div><p>UPRAVLJANJE PRODAJOM</p><h1>TRACTO dashboard</h1>
         <span>Tjedni pregled firme i prodajnog tima</span></div>
         <div class="team-toolbar-actions">
@@ -321,10 +334,10 @@
         <div class="team-overview-title"><div><span>${demo?'OGLEDNI PODACI':'TJEDNI REZULTAT FIRME'}</span><h2>${weekLabel()}</h2></div>
           </div>
         <div class="team-totals">
-          <div><span>Promet firme</span><strong>${formatValue(company.actual,true)}</strong></div>
-          <div><span>Target firme</span><strong>${formatValue(company.target,true)}</strong></div>
+          <div><span>Promet firme</span>${overviewAmount(company.actual)}</div>
+          <div><span>Target firme</span>${overviewAmount(company.target)}</div>
           <div><span>Ostvarenje</span><strong>${pct(percent)}</strong></div>
-          <div><span>Do targeta</span><strong>${formatValue(remaining,true)}</strong></div>
+          <div><span>Do targeta</span>${overviewAmount(remaining)}</div>
         </div>
         ${progressScale(percent,'Ostvarenje tjednog cilja firme')}
         <p>${targetSource} ${demo?'':'Ostvareni promet bez PDV-a zasad se unosi ručno.'}</p>
@@ -341,6 +354,7 @@
           <a class="btn soft small" target="_top" href="/login?return_to=%2Fcrm.html%23crm%2Fsales">Prijavi se</a>
         </section>
       </section>
+      ${window.TractoProductNews?.panel() || ''}
       ${window.TractoLeadReview?.panel(null)||''}
       ${window.TractoSalesProcess?.exceptions() || ''}
       ${annualOverview(plan)}

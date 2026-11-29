@@ -153,13 +153,13 @@
 .team-trend-new{--trend-color:#b77900}
 .team-trend-target{--trend-color:#637991}
 .team-trend-scroll{overflow-x:auto}
-.team-trend svg{display:block;width:100%;min-width:420px;max-height:235px;margin:8px 0}
+.team-trend svg{display:block;width:100%;max-height:235px;margin:8px 0}
 .team-trend svg path,.team-trend svg circle{stroke:var(--trend-color);stroke-width:2.5;fill:none}
 .team-trend svg circle{fill:#fff}
 .team-trend-target path{stroke-dasharray:6 4}
 .team-trend-axis line{stroke:#e0e8f0}
 .team-trend-axis text,.team-trend-day{fill:#475c73;font-size:12px}
-.team-trend table{width:100%;min-width:390px;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.team-trend table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
 .team-trend table :is(th,td){padding:6px 7px;text-align:left;border-bottom:1px solid #e0e8f0}
 .team-trend td small{display:block;color:#475c73}
 .team-trend-above{color:#166534}.team-trend-below{color:#a42331}.team-trend-even{color:#1d3959}
@@ -237,4 +237,164 @@
 .crm-eracuni-config dd {
   margin: 2px 0 0;
   overflow-wrap: anywhere;
+}
+
+
+.team-company-dashboard {
+  container: tracto-dashboard / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.team-company-dashboard > *,
+.team-company-dashboard .team-trend,
+.team-company-dashboard .turnover-layout > *,
+.team-company-dashboard .team-quarter,
+.team-company-dashboard .team-totals > div {
+  min-width: 0;
+}
+.team-company-dashboard .team-totals > div {
+  container-type: inline-size;
+}
+.team-company-dashboard .team-totals strong {
+  font-size: clamp(0.9375rem, 14cqi, 1.875rem);
+}
+.team-company-dashboard .team-totals .team-total-long {
+  font-size: clamp(0.8125rem, 10.5cqi, 1.5rem);
+}
+.team-company-dashboard :is(strong, b, p, h1, h2, h3, dt, dd) {
+  overflow-wrap: anywhere;
+}
+.team-company-dashboard .team-toolbar-actions label {
+  min-width: 0;
+}
+.team-company-dashboard .team-toolbar-actions input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+}
+.team-company-dashboard .team-toolbar-actions :is(input, .btn),
+.team-company-dashboard .team-card-actions .btn,
+.team-company-dashboard .team-product-news .btn,
+.team-company-dashboard .turnover-filters :is(button, input, select) {
+  min-height: 44px;
+}
+.team-company-dashboard .team-metrics > div {
+  align-items: start;
+}
+.team-company-dashboard .team-metrics > div > * {
+  min-width: 0;
+}
+.team-company-dashboard .team-trend-chart-compact,
+.team-trend-cell-label {
+  display: none;
+}
+.team-trend-table {
+  white-space: normal;
+}
+.team-product-news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.team-product-news-grid small {
+  overflow-wrap: anywhere;
+}
+.team-product-news .cardhead {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.team-company-dashboard .turnover-filters label {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.team-company-dashboard .turnover-filters :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+}
+.team-company-dashboard .turnover-map-side table {
+  white-space: normal;
+}
+.team-company-dashboard .turnover-map-side table :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+@container tracto-dashboard (width < 38rem) {
+  .team-company-dashboard .team-toolbar {
+    align-items: start;
+  }
+  .team-company-dashboard .team-toolbar-actions {
+    justify-content: flex-start;
+  }
+  .team-company-dashboard .team-trend-chart-wide {
+    display: none;
+  }
+  .team-company-dashboard .team-trend-chart-compact {
+    display: block;
+  }
+  .team-trend-chart-compact :is(.team-trend-axis text,.team-trend-day) {
+    font-size: 14px;
+  }
+  .team-trend-table,
+  .team-trend-table tbody {
+    display: block;
+  }
+  .team-trend-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .team-trend-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 6px 12px;
+    padding: 10px;
+    border: 1px solid #e0e8f0;
+    border-radius: 8px;
+  }
+  .team-trend-table tbody tr + tr {
+    margin-top: 8px;
+  }
+  .team-trend .team-trend-table tbody :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  .team-trend .team-trend-table tbody th {
+    grid-column: 1 / -1;
+    font-size: 0.9375rem;
+    color: #173253;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .team-trend-cell-label {
+    display: block;
+    margin-bottom: 2px;
+    color: #475c73;
+    font-size: 0.75rem;
+  }
+}
+
+@container tracto-dashboard (width < 22rem) {
+  .team-company-dashboard .team-toolbar-actions label {
+    flex: 1 0 100%;
+  }
+  .team-company-dashboard .team-card-actions .btn {
+    width: 100%;
+  }
+  .team-company-dashboard .team-week-new-sales {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+
+
+@container tracto-dashboard (width < 20rem) {
+  .team-company-dashboard .team-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

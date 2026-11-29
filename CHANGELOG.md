@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- TRACTO dashboard na mobitelu prikazuje tjedni pregled prije novosti.
+  Grafikon i svi dnevni iznosi prilagođavaju se širini zaslona, kao i
+  kartice prodavatelja, godišnji pregled i filtri karte prometa.
+
 - Zaglavlje više ne prikazuje potvrdu nakon svakog spremanja. Sporo i
   neuspjelo spremanje prikazuju se u zajedničkom prikazu obavijesti.
   Kopija, uvoz i odjava dostupni su u korisničkom računu i na mobitelu.
