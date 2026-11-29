@@ -7,7 +7,15 @@
   const reference = (kind,id) => 'CRM-'+kind+'-'+id.slice(0,8).toUpperCase();
   const orderNumber = order => reference('NK',order.id);
   const quoteNumber = order => reference('PO',order.id);
-  const quoteContent = order => order.quote?.content || order;
+  const quoteContent = order => {
+    const content = order.quote?.content;
+    if (!content) return order;
+    // A sent standalone draft stays locked until conversion, so its address is still reliable.
+    if (order.quoteOnly && order.quote.sentAt && !order.quote.convertedAt && !Object.hasOwn(content,'deliverySnapshot')) {
+      return {...content,deliverySnapshot:order.deliverySnapshot ?? null};
+    }
+    return content;
+  };
   const amountDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split('-').reverse().join('.')+'.' : date;
   const total = order => order.items.reduce((sum,item) => sum + Math.round(item.quantity * item.netPrice * 100),0)/100;
   const status = document => document?.convertedAt ? 'Zatvorena · pretvorena u narudžbu' : document?.declinedAt ? 'Ponuda odbijena' : document?.sentAt ? 'Ponuda poslana' : document?.remote ? 'Nacrt u e-računima' : document?.attempted ? 'Prijenos za provjeru' : 'Lokalni nacrt';
@@ -209,7 +217,7 @@
     if (sent) {
       const {buyer,items,note,deliverySnapshot}=quoteContent(order);
       quote.sentAt=TractoPurchasePriority.today();
-      quote.content={buyer,items,note};
+      quote.content={buyer,items,note,deliverySnapshot:deliverySnapshot ?? null};
     } else {
       delete quote.sentAt;
       delete quote.content;
