@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Padajući izbornici u CRM-u imaju ujednačen razmak između strelice i ruba.
+
 - Karta kontakata na mobitelu koristi cijelu širinu zaslona.
 
 - TRACTO dashboard na mobitelu prikazuje tjedni pregled prije novosti.
