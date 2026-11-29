@@ -7,7 +7,6 @@
   ]);
   const endpoint = '/api/crm/state';
   const status = document.querySelector('#cloud-status');
-  const tools = document.querySelector('#cloud-tools');
   let state = {};
   let revision = 0;
   let pending = false;
@@ -16,6 +15,7 @@
   let starting = true;
   window.crmBooting=true;
   let timer;
+  let saveProgressTimer;
   let inFlight;
   let exporting = false;
 
@@ -41,11 +41,29 @@
       if (key==='tracto_demo_leads') queueMicrotask(()=>window.TractoMarketMap?.capture());
       pending=true;
       if (!blocked) {
-        status.textContent='Spremanje u oblak…';
+        showSlowSave();
         schedule(200);
       }
     }
   };
+
+  function saveNotice(message='', failed=false) {
+    if (window.TractoNotifications) window.TractoNotifications.save(message,failed);
+    else if (failed || !message || !status.textContent) status.textContent=message;
+  }
+
+  function showSlowSave() {
+    if (saveProgressTimer!==undefined) return;
+    saveProgressTimer = setTimeout(()=>{
+      saveProgressTimer = undefined;
+      if (pending || saving) saveNotice('Spremanje izmjena…');
+    },600);
+  }
+
+  function clearSaveProgress() {
+    clearTimeout(saveProgressTimer);
+    saveProgressTimer = undefined;
+  }
 
   function schedule(delay) {
     clearTimeout(timer);
@@ -64,24 +82,29 @@
   async function savePending() {
     saving=true;
     pending=false;
+    let failure = 'Izmjene još nisu spremljene. CRM će pokušati ponovno.';
     try {
       const result = await fetch(endpoint,{method:'PUT',cache:'no-store',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({revision,state})});
       if (result.status===409) {
         blocked=true;
-        throw new Error('Na drugom uređaju spremljene su novije izmjene. Preuzmi kopiju ovih izmjena prije ponovnog učitavanja.');
+        failure='Na drugom uređaju spremljene su novije izmjene. U korisničkom računu preuzmi kopiju prije ponovnog učitavanja.';
       }
       if ([401,403,413].includes(result.status)) {
         blocked=true;
-        throw new Error('Cloud nije prihvatio spremanje. Preuzmi kopiju prije ponovne prijave ili učitavanja.');
+        failure='Poslužitelj nije prihvatio izmjene. U korisničkom računu preuzmi kopiju prije ponovne prijave ili učitavanja.';
       }
-      if (!result.ok) throw new Error('Cloud trenutačno nije dostupan. Pokušat ćemo ponovno.');
+      if (!result.ok) throw new Error(failure);
       ({revision} = await result.json());
-      status.textContent=pending?'Spremanje u oblak…':'Spremljeno u oblaku';
+      if (!pending) {
+        clearSaveProgress();
+        saveNotice();
+      }
       return true;
-    } catch (error) {
+    } catch {
       pending=true;
-      status.textContent=error.message;
+      clearSaveProgress();
+      saveNotice(failure,true);
       return false;
     } finally {
       inFlight=undefined;
@@ -179,6 +202,16 @@
 
   window.TractoExports = {
     historyPanel,
+    accountActions() {
+      return `<section class="crm-account-data" data-crm-export-controls>
+        <h3>CRM podaci</h3>
+        <button type="button" class="btn soft full" data-crm-export="saved">Preuzmi kopiju CRM podataka</button>
+        <p class="crm-export-feedback" role="status"></p>
+        <label class="field" for="cloud-import">Uvezi kopiju stare verzije</label>
+        <input id="cloud-import" type="file" accept=".json,application/json" aria-describedby="crm-account-import-feedback">
+        <p id="crm-account-import-feedback" class="crm-export-feedback" role="status"></p>
+      </section>`;
+    },
     panel() {
       return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-title" data-crm-export-controls>
         <h2 id="crm-export-title">Kopije CRM podataka</h2>
@@ -198,12 +231,14 @@
     if (!button) return;
     return button.dataset.crmExport ? exportCopy(button) : loadExportHistory(button);
   });
-  document.querySelector('#cloud-import').addEventListener('change',async event => {
+  document.addEventListener('change',async event => {
+    if (event.target.id!=='cloud-import') return;
+    const feedback = document.querySelector('#crm-account-import-feedback');
     const file=event.target.files?.[0];
     event.target.value='';
     if (!file) return;
     if (revision || pending || saving) {
-      status.textContent='Uvoz je dostupan samo prije prvog spremanja u novu cloud bazu.';
+      feedback.textContent='Uvoz je dostupan samo prije prvog spremanja u novu cloud bazu.';
       return;
     }
     try {
@@ -222,7 +257,7 @@
       ({revision}=await result.json());
       location.reload();
     } catch (error) {
-      status.textContent=error.message;
+      feedback.textContent=error.message;
     } finally {
       saving=false;
       if (pending && !blocked) schedule(200);
@@ -239,16 +274,16 @@
     try {
       const result=await fetch(endpoint,{cache:'no-store'});
       if (result.status===401) {
-        status.textContent='Za pristup cloud CRM-u potrebna je prijava.';
+        status.textContent='Za pristup CRM-u potrebna je prijava.';
         document.querySelector('#cloud-login').hidden=false;
         return;
       }
       if (result.status===403) {
-        status.textContent='Ovaj CRM radni prostor dostupan je administratoru.';
+        status.textContent='Ovaj račun nema pristup CRM-u.';
         document.querySelector('#cloud-login').hidden=false;
         return;
       }
-      if (!result.ok) throw new Error('Cloud CRM trenutačno se ne može učitati.');
+      if (!result.ok) throw new Error('CRM se trenutačno ne može učitati.');
       const loaded = await result.json();
       ({state,revision}=loaded);
       window.crmIsAdmin=loaded.isAdmin===true;
@@ -272,10 +307,9 @@
       }
       starting=false;
       window.crmBooting=false;
+      status.textContent='';
       window.TractoMarketMap?.capture();
       render();
-      tools.hidden=false;
-      if (!pending) status.textContent=revision?'Spremljeno u oblaku':'Cloud je spreman';
     } catch (error) {
       console.error("TRACTO CRM startup:", error);
       window.crmBooting=false;

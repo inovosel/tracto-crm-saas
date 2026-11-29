@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Zaglavlje više ne prikazuje potvrdu nakon svakog spremanja. Sporo i
+  neuspjelo spremanje prikazuju se u zajedničkom prikazu obavijesti.
+  Kopija, uvoz i odjava dostupni su u korisničkom računu i na mobitelu.
+
 - Mobilni izbornik oslobađa širinu sadržaja i prikazuje pune nazive
   modula. Aktivna stranica je označena, a izbornik se može otvoriti
   i zatvoriti tipkovnicom.

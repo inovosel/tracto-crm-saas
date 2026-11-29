@@ -108,3 +108,28 @@
     display: block;
   }
 }
+
+@media (max-width: 760px) {
+  .crm-refresh .crm-toolbar .crm-profile {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+@media (max-width: 520px) {
+  .crm-refresh .crmbar:has(#crm-region:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    height: auto;
+    padding-block: 8px;
+  }
+  .crmbar:has(#crm-region:not([hidden])) .crm-toolbar {
+    grid-column: 1 / -1;
+  }
+  .crmbar:has(#crm-region:not([hidden])) #crm-region {
+    margin-right: auto;
+    width: auto;
+    max-width: 60%;
+    min-height: 44px;
+  }
+}

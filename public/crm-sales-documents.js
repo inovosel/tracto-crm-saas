@@ -217,7 +217,7 @@
 
   function printQuote(order) {
     const popup=window.open('','_blank','width=1000,height=800');
-    if (!popup) return toast('Dopusti otvaranje novog prozora za ispis ponude.');
+    if (!popup) return toast('Dopusti otvaranje novog prozora za ispis ponude.','error');
     popup.opener=null;
     const data=quoteContent(order);
     const number=quoteNumber(order);
@@ -264,7 +264,7 @@
     try {
       writeOrder({...order,quote});
     } catch {
-      return toast('Oznaka slanja trenutačno se ne može spremiti.');
+      return toast('Oznaka slanja trenutačno se ne može spremiti.','error');
     }
     crmRequestRender();
     showDocument(order.id,true);
@@ -290,7 +290,7 @@
       try {
         writeOrder({...order,brandOwnershipSnapshot:window.TractoBrandOwners?.snapshot(leads.find(r=>String(r.id)===String(order.customerId))||{}),items:accepted,quoteOnly:false,date:order.quoteOnly&&!order.attempted?convertedAt:order.date,quote});
       } catch {
-        return toast('Pretvorba ponude trenutačno se ne može spremiti.');
+        return toast('Pretvorba ponude trenutačno se ne može spremiti.','error');
       }
       crmRequestRender();
       toast('Ponuda je pretvorena u narudžbu kupca.');
@@ -699,7 +699,7 @@
       if (navigator.locks) await navigator.locks.request(key+'-'+id,run);
       else await run();
     } catch {
-      toast('Status prijenosa nije spremljen. Ponovni pokušaj koristi istu referencu narudžbe.');
+      toast('Status prijenosa nije spremljen. Ponovni pokušaj koristi istu referencu narudžbe.','error');
     } finally {
       active.delete(id);
       if (currentDocument?.id===id && $('#sales-document-preview')) {
@@ -816,7 +816,7 @@
     if (action==='create-quote') {
       if (!order.quote) {
         try {writeOrder({...order,quote:{date:TractoPurchasePriority.today()}});}
-        catch {toast('Ponuda se nije mogla spremiti u preglednik.');return;}
+        catch {toast('Ponuda se nije mogla spremiti u preglednik.','error');return;}
         if (['#crm/orders','#crm/quotes'].includes(location.hash)) crmRequestRender();
       }
       return showDocument(id,true);
