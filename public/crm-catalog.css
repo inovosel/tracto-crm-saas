@@ -1,0 +1,107 @@
+.crm-catalog,
+.crm-catalog-tools,
+.crm-catalog-tools form > * {
+  min-width: 0;
+}
+.crm-catalog-tools form {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) auto repeat(2, minmax(9rem, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.crm-catalog-field {
+  display: grid;
+  gap: 6px;
+}
+.crm-catalog-field label {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.crm-catalog-tools input,
+.crm-catalog-tools select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: 1rem/1.4 system-ui, sans-serif;
+}
+.crm-catalog-tools input,
+.crm-catalog-tools select,
+.crm-catalog-tools button,
+.crm-catalog-results-head button,
+.crm-catalog .pagination button {
+  min-height: 44px;
+}
+.crm-catalog-tools .filters {
+  margin: 16px 0 0;
+}
+.crm-catalog-tools .filter {
+  max-width: 100%;
+  white-space: normal;
+}
+.crm-catalog-management {
+  margin-top: 12px;
+}
+.crm-catalog-management > summary {
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  padding-block: 8px;
+}
+.crm-catalog-management .partner-card-section {
+  margin-top: 12px;
+}
+.crm-catalog-management .tablewrap {
+  overflow-x: auto;
+}
+.crm-catalog-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 14px;
+  scroll-margin-top: 70px;
+}
+.crm-catalog-results-head p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.crm-catalog .pagination {
+  flex-wrap: wrap;
+}
+.crm-catalog .pagination[hidden] {
+  display: none;
+}
+.crm-catalog :is(button, summary, input, select):focus-visible,
+.crm-catalog-results-head:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.crm-catalog .btn.blue:focus-visible {
+  outline-color: #102439;
+}
+@media (max-width: 1060px) {
+  .crm-catalog-tools form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crm-catalog-tools form > button {
+    justify-self: start;
+  }
+  .crm-catalog .tablewrap {
+    width: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .crm-catalog-tools form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .crm-catalog-field:not(:first-child) {
+    grid-column: 1 / -1;
+  }
+}

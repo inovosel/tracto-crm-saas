@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Katalog proizvoda najprije prikazuje pretragu i filtre. Pretraga i filtri
+  zadržavaju fokus tipkovnice, a broj rezultata dostupan je čitaču zaslona.
+  Ručni unos i uvoz nalaze se u odjeljku Upravljanje katalogom.
+
 - Postavke imaju odjeljak za JSON kopije i oporavak nespremljenih izmjena.
   Redovni izvoz iz baze evidentira račun, vrijeme i reviziju. Povijest
   je dostupna super administratoru.
