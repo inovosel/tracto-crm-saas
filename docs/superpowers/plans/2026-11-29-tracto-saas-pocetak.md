@@ -13,6 +13,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [ ] Zaključiti provjere iz matrice prije produkcijskog prijelaza.
 - [x] Dodati lokalne račune za prodavatelje. Svi imaju pristup poslovnim
   podacima. Super admin jedini upravlja računima drugih prodavatelja.
+- [x] Uvesti globalnu pretragu poslovnih zapisa s prečacem i odabirom
+  rezultata tipkovnicom.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
   zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
 - [x] Provjeriti PostgreSQL kopiju aktivne instance i obnovu u praznu

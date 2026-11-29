@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Globalna pretraga iz zaglavlja pronalazi kupce, kontakte, artikle,
+  narudžbe i ponude. Otvara se i prečacem Ctrl+K ili ⌘K.
+
 - Dodana je izrada PostgreSQL kopije dok CRM radi i obnova u zasebnu
   praznu instancu. Kopija uključuje poslovne podatke, račune i audit.
   Aktivne sesije ostaju izvan kopije.

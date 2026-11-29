@@ -35,8 +35,6 @@
   };
   const searchDelay = 250;
   let searchTimer;
-  const normalizeSearch = value => String(value??'').normalize('NFD').toLocaleLowerCase('hr')
-    .replace(/\p{M}/gu,'').replace(/đ/g,'d');
   const integrationStatus = () => integration===undefined ? 'Provjera dostupnosti prijenosa u e-račune…'
     : integration ? 'Dostupan je prijenos narudžbi u e-račune kao nacrta.'
     : 'Prijenos narudžbi u e-račune je isključen.';
@@ -368,6 +366,23 @@
     if (!quote) checkIntegration();
   }
 
+  window.TractoSalesSearch = {
+    entries() {
+      return list().flatMap(order=>{
+        const entries=[];
+        if (typeof order.id!=='string') return entries;
+        if (!order.quoteOnly && order.buyer?.name) entries.push({
+          kind:'orders', id:order.id, label:order.buyer.name, number:orderNumber(order),
+          reference:order.remote?.number||order.remote?.id,
+        });
+        const buyer=order.quote && quoteContent(order).buyer?.name;
+        if (buyer) entries.push({kind:'quotes',id:order.id,label:buyer,number:quoteNumber(order)});
+        return entries;
+      });
+    },
+    open:showDocument,
+  };
+
   const actionButton = (action,id,label,tone='soft') =>
     `<button type="button" class="btn ${tone} small" data-sales-doc="${action}" data-id="${esc(id)}">${label}</button>`;
 
@@ -387,7 +402,7 @@
     const quotes = kind==='quotes';
     const filters = filtersByKind[kind];
     const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
-    const query = normalizeSearch(filters.query.trim());
+    const query = crmNormalizeSearch(filters.query.trim());
     const matches = documents.map(order=>({
       order,
       document:quotes?order.quote:order,
@@ -396,7 +411,7 @@
     })).filter(({document,data,number})=>
       (filters.status==='all'||documentStatus(document)===filters.status)
       && (!query||[number,data.buyer.name,document.remote?.number,document.remote?.id]
-        .some(value=>normalizeSearch(value).includes(query)))
+        .some(value=>crmNormalizeSearch(value).includes(query)))
     );
     return {
       count:`${matches.length} od ${documents.length} ${quotes?'ponuda':'narudžbi'}`,

@@ -28,6 +28,14 @@ starom shemom zadržavaju postojeće vjerodajnice. Ako stara shema sadrži više
 računa, `ADMIN_EMAIL` mora identificirati postojeći račun koji postaje super
 administrator.
 
+## Globalna pretraga
+
+Otvori **Pretraži CRM** u zaglavlju ili pritisni **Ctrl+K** / **⌘K**.
+Traži po nazivu kupca ili kontakta, šifri artikla odnosno broju narudžbe
+ili ponude. Strelicama prelazi između rezultata, Enter ih otvara, a Escape
+zatvara prozor. Prikazuje se najviše pet rezultata po skupini.
+Za postojeće filtriranje popisa odaberi **Otvori popis potencijalnih kupaca**.
+
 ## Vlastiti server
 
 Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).
