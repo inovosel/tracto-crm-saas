@@ -45,6 +45,11 @@ dostupna u Adminu. Provjera poziva
 `ProductGetByCode` i u sučelje vraća samo ishod. Prijenos narudžbi u
 e-račune zasad ostaje isključen. [Službena referenca Product API-ja](https://e-racuni.com/Croatian/WikiPage?page=WS+API+Product&lang=Croatian&action=print)
 
+U **Prodaja i narudžbe** otvori spremljeni nacrt i odaberi **Provjeri
+podatke za e-račune**. CRM provjerava podatke kupca, šifre stavki,
+količine i neto cijene u spremljenom nacrtu. Ova provjera ostaje unutar
+CRM-a i ne potvrđuje postojanje artikala u e-računima.
+
 ## Pokretanje s PostgreSQL-om
 
 Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`

@@ -38,3 +38,19 @@
 
 .sales-quote-item{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
 .sales-quote-item input{margin:3px 0 0;flex:none;accent-color:#0871c8}
+
+.sales-readiness {
+  margin-top: 16px;
+}
+.sales-readiness-result:not(:empty) {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #eef5fc;
+  color: #15334c;
+  border: 1px solid #c8dbee;
+  border-radius: 8px;
+}
+.sales-readiness-result ul {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+}

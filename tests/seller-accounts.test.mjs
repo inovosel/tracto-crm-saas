@@ -204,6 +204,51 @@ test('only a super admin manages sellers and app data remains shared', async t =
   }
 });
 
+test('order readiness checks the shared saved draft without changing it or sending it', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'readiness-seller@example.test';
+  const created = await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Readiness seller', email, password: sellerPassword },
+  });
+  assert.equal(created.status, 201);
+  const seller = await crm.login(email, sellerPassword);
+  const complete = {
+    id: 'order-valid', buyer: { name: 'Synthetic buyer', taxNumber: '00000000000', street: 'Test 1',
+      postalCode: '10000', city: 'Zagreb', country: 'HR' },
+    items: [{ code: '00042', quantity: 2, netPrice: 8.75 }],
+  };
+  const incomplete = { id: 'order-invalid', buyer: { name: 'Synthetic buyer', country: 'SI' },
+    items: [{ code: '', quantity: 0, netPrice: -1 }] };
+  const stored = { ...state, tracto_sales_documents_v1: JSON.stringify([
+    complete, incomplete, { ...complete, id: 'quote', quoteOnly: true },
+    { ...complete, id: 'demo', demoScenario: true }, { ...complete, id: 'remote', remote: { id: 'sent' } },
+  ]) };
+  assert.equal((await crm.request('/api/crm/state', { method: 'PUT', cookie: seller, payload: { revision: 7, state: stored } })).status, 200);
+  const path = id => '/api/e-racuni/orders/' + id + '/readiness';
+  assert.equal((await crm.request(path(complete.id))).status, 401);
+  for (const cookie of [admin, seller]) {
+    const response = await crm.request(path(complete.id), { cookie });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ready: true, issues: [] });
+  }
+  const incompleteResponse = await crm.request(path(incomplete.id), { cookie: seller });
+  assert.equal(incompleteResponse.status, 200);
+  const report = await incompleteResponse.json();
+  assert.equal(report.ready, false);
+  assert.equal(report.issues.length, 4);
+  assert.match(report.issues.join(' '), /OIB/);
+  assert.match(report.issues.join(' '), /Stavka 1/);
+  for (const id of ['absent', 'quote', 'demo', 'remote']) {
+    assert.equal((await crm.request(path(id), { cookie: seller })).status, 404);
+  }
+  assert.equal((await crm.request(path(complete.id), { method: 'POST', cookie: seller })).status, 405);
+  assert.equal((await crm.request('/api/e-racuni/order', { method: 'POST', cookie: seller })).status, 503);
+  const after = await (await crm.request('/api/crm/state', { cookie: seller })).json();
+  assert.equal(after.revision, 8);
+  assert.deepEqual(after.state, stored);
+});
+
 test('both roles can export the same updated business data without account details', { timeout: 10_000 }, async t => {
   const crm = await isolatedCrm(t);
   const admin = await crm.login(adminEmail, adminPassword);

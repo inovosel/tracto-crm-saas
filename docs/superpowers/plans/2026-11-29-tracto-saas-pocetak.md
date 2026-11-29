@@ -20,7 +20,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [ ] Ponoviti prijenos na odobrenoj kopiji aktivnog volumena i potvrditi
   ostale poslovne radnje prije produkcijskog prijelaza.
 - [x] Dodati administratorsku provjeru veze s e-racuni.com čitanjem artikla.
-- [ ] Potvrditi provjeru u odobrenom e-računi testnom računu. Provjeriti
+- [x] Potvrditi vezu čitanjem artikla kroz konfigurirani TRACTO API račun.
+- [x] Dodati lokalnu provjeru podataka spremljene narudžbe.
+- [ ] Potvrditi prijenos u odobrenom e-računi testnom računu. Provjeriti
   nastaje li narudžba u stanju nacrta, kako se provjerava referenca narudžbe
   nakon prekinutog odgovora i kako se prenose cijene i adrese dostave.
 - [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.

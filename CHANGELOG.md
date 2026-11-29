@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana lokalna provjera spremljenog nacrta narudžbe, s popisom podataka
+  kupca i stavki koje treba ispraviti prije prijenosa u e-račune.
+
 - Provjera veze s e-računima prikazuje posebnu poruku kad probna šifra
   artikla nije pronađena.
 

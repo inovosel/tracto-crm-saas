@@ -5,6 +5,7 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { createERacuniCheck, isERacuniConfigured } from './eracuni.mjs';
+import { savedOrderReadiness } from './eracuni-order.mjs';
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -69,6 +70,14 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
    const {status,result}=await checkERacuni();
    return send(res,status,{result});
+ }
+ const readiness=p.match(/^\/api\/e-racuni\/orders\/([A-Za-z0-9_-]{1,90})\/readiness$/);
+ if(readiness){
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const row=await storage.get('SELECT state FROM snapshot WHERE id=1');
+   const report=savedOrderReadiness(JSON.parse(row.state),readiness[1]);
+   if(!report)return send(res,404,{error:'Spremljeni nacrt nije dostupan za provjeru.'});
+   return send(res,200,report);
  }
  if (p === sellersPath || p.startsWith(sellersPath + '/')) {
    if (!accounts.canManageAccounts(session)) return send(res,403,{error:'Računima upravlja super administrator.'});

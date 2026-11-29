@@ -23,6 +23,7 @@
   let checking;
   let currentDocument;
   const active = new Set();
+  const checkingOrders = new Set();
 
   function checkIntegration(refresh=false) {
     if (checking) return checking;
@@ -271,6 +272,7 @@
     const data = quote ? quoteContent(order) : order;
     const busy = active.has(id);
     const canSync = !order.demoScenario && integration===true && !quote && !order.quoteOnly && !busy && !order.remote;
+    const canCheck = !quote && !order.quoteOnly && !order.demoScenario && !order.remote && !order.attempted;
     const chooseItems = quote && canSelectQuoteItems(order);
     const label = quote ? 'Ponuda' : 'Narudžba kupca';
     openOverlay(label,`<section id="sales-document-preview">
@@ -312,7 +314,13 @@
           document.sentAt?'Poništi oznaku slanja':'Označi kao poslanu','soft'):''}
         ${quote&&!busy&&!document.declinedAt?actionButton(order.quote.convertedAt?'order':'convert-quote',id,order.quote.convertedAt?'Otvori narudžbu kupca':'Pretvori u narudžbu kupca','blue'):''}
         ${canSync?actionButton('sync-order',id,order.attempted?'Provjeri / ponovi prijenos':'Prenesi narudžbu u e-račune','blue'):''}
-      </div></section>`);
+      </div>
+      ${canCheck ? `<div class="sales-readiness" data-order-readiness="${esc(id)}">
+        <button type="button" class="btn soft" data-sales-doc="check-readiness" data-id="${esc(id)}"
+          ${checkingOrders.has(id) ? 'disabled' : ''}>Provjeri podatke za e-račune</button>
+        <div class="sales-readiness-result" role="status" aria-atomic="true"></div>
+      </div>` : ''}
+      </section>`);
     if (!quote) checkIntegration();
   }
 
@@ -551,6 +559,56 @@
     }
   }
 
+  async function checkReadiness(id) {
+    if (checkingOrders.has(id)) return;
+    const update = (message, issues = []) => {
+      const panel = $('#sales-document-preview [data-order-readiness]');
+      if (panel?.dataset.orderReadiness !== id) return;
+      panel.querySelector('button').disabled = checkingOrders.has(id);
+      const result = panel.querySelector('[role="status"]');
+      const title = document.createElement('strong');
+      title.textContent = message;
+      result.replaceChildren(title);
+      if (issues.length) {
+        const list = document.createElement('ul');
+        for (const issue of issues) {
+          const item = document.createElement('li');
+          item.textContent = issue;
+          list.append(item);
+        }
+        result.append(list);
+      }
+    };
+    checkingOrders.add(id);
+    update('Provjera spremljenog nacrta…');
+    let message = 'Provjera nije dovršena. Pokušaj ponovno.';
+    let issues = [];
+    try {
+      if (!await crmStore.flush()) {
+        message = 'Spremanje nacrta nije potvrđeno. Provjeri status spremanja i ponovi provjeru.';
+        return;
+      }
+      const response = await fetch(api+'orders/'+encodeURIComponent(id)+'/readiness', { cache:'no-store' });
+      if (response.status === 404) {
+        message = 'Spremljeni nacrt nije dostupan za provjeru. Ponovno otvori narudžbu.';
+      } else if (response.status === 401) {
+        message = 'Sesija je istekla. Prijavi se ponovno.';
+      } else if (response.ok) {
+        const report = await response.json();
+        if (typeof report.ready !== 'boolean' || !Array.isArray(report.issues)) return;
+        issues = report.issues;
+        message = report.ready
+          ? 'Podaci spremljenog nacrta prošli su lokalnu provjeru. Prijenos je i dalje isključen.'
+          : 'Prije prijenosa ispravi navedene podatke.';
+      }
+    } catch {
+      // The local fallback remains visible if the check cannot be completed.
+    } finally {
+      checkingOrders.delete(id);
+      update(message, issues);
+    }
+  }
+
   document.addEventListener('click',event => {
     if (event.target.closest('[data-action="sales-new-quote"]')) return editOrder(null,'',[],'quote');
     const button = event.target.closest('[data-sales-doc]');
@@ -558,6 +616,7 @@
     const {salesDoc:action,id} = button.dataset;
     const order = orderById(id);
     if (!order) return;
+    if (action==='check-readiness') return void checkReadiness(id);
     if (action==='print-quote'&&order.quote) return printQuote(order);
     if (action==='convert-quote') return void convertQuote(order);
     if (action==='mark-sent-quote'||action==='undo-sent-quote') return updateQuoteSent(order,action==='mark-sent-quote');
