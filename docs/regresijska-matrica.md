@@ -26,3 +26,9 @@ Pri popravku pokriti novoposlane ponude i starije zapise koji još imaju očuvan
 ## Uvjet za produkcijski prijelaz
 
 Za svaku postojeću korisničku radnju zabilježiti korake, očekivani rezultat i potvrdu trajnog zapisa gdje je primjenjivo. Svaka otvorena ili neuspjela provjera ostaje vidljiva do razrješenja. Aktivni CRM na portu 8088 tijekom ovog testa nije mijenjan.
+
+## Ponovljena provjera nakon popravka
+
+Na izdvojenoj Docker kopiji nova poslana ponuda zadržala je adresu u pregledu i ispisu. Nakon djelomične pretvorbe u narudžbu povijesna ponuda prikazuje obje izvorne stavke i izvornu adresu. Naknadna promjena adrese na narudžbi ostala je u narudžbi nakon ponovnog učitavanja i nije promijenila raniju ponudu. Šest regresijskih scenarija dodano je u automatske testove.
+
+Pri dodatnoj provjeri spremanja nacrta narudžbe izazvan je konflikt revizije paralelnim upisom. Aplikacija je prikazala konflikt, ali i poruku „Nacrt narudžbe je spremljen.”. Odbačena adresa nije pronađena nakon ponovnog otvaranja, a sljedeći pokušaj sa svježom revizijom prošao je. Potvrda spremanja nacrta pri konfliktu ostaje otvorena provjera.
