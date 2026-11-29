@@ -1,0 +1,29 @@
+# Početak implementacije TRACTO SaaS
+
+Cilj je uspostaviti izvorni repozitorij i provjerljiv početak razvoja iz
+postojeće samostalne verzije. Aktivni CRM na 8088 određuje funkcije, dizajn i
+očekivano ponašanje. V2 služi kao izvor ideja.
+
+- [x] Ponoviti osnovne HTTP provjere izvorne verzije na izdvojenoj testnoj bazi.
+- [x] Odvojiti stvarne kontakte, referentne skupove, tajne i bazu od Git povijesti.
+- [ ] Potvrditi regresiju spremanja adrese i primijeniti popravak.
+- [ ] Postaviti privatni GitHub repozitorij i automatiziranu provjeru.
+- [ ] Pokriti pojedinačne CRM radnje matricom funkcionalne jednakosti prije
+  produkcijskog prijelaza.
+- [ ] Dodati lokalne račune za prodavatelje. Svi imaju pristup poslovnim
+  podacima. Super admin jedini upravlja računima drugih prodavatelja.
+- [ ] Pripremiti testni prijenos aktivnog SQLite volumena u PostgreSQL.
+- [ ] Dovršiti jedinu novu integraciju prvog izdanja, e-racuni.com, prema
+  službenom API-ju i stvarnom TRACTO procesu.
+- [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.
+
+## Provjere privatnosti prije produkcije
+
+- Evidentirati svrhe i pravne osnove za uvezene kontakte, uključujući kontakte
+  iz javnih izvora. Odrediti kategorije podataka kojima prodavatelji trebaju
+  pristup i zabilježiti obrazloženje zajedničkog pristupa.
+- Definirati rokove čuvanja i postupke ispravka, izvoza i brisanja podataka.
+  Rokovi obuhvaćaju audit zapise, ručne izvoze i sigurnosne kopije.
+- Ograničiti osobne podatke u logovima i slati e-racuni.com samo podatke
+  potrebne za odabranu radnju. Koristiti sintetičke podatke u CI i stagingu.
+- Provjeriti ugovorne uloge i uvjete za VPS i računovodstvenu integraciju.

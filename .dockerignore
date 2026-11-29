@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+data
+instance-data
+tests
+.github
+docs
+**/.DS_Store

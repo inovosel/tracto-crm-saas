@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+/data/
+/instance-data/
+/*.sqlite*
+/.playwright-cli/
+/test-results/
+.DS_Store
+__pycache__/

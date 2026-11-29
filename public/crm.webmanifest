@@ -1,0 +1,26 @@
+{
+  "id": "/crm.html",
+  "name": "TRACTO CRM",
+  "short_name": "TRACTO CRM",
+  "description": "Privatna cloud aplikacija za prodaju Tracto",
+  "lang": "hr",
+  "start_url": "/crm.html#crm",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f5fa",
+  "theme_color": "#102439",
+  "icons": [
+    {
+      "src": "/crm-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/crm-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

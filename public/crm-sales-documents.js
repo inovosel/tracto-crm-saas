@@ -1,0 +1,549 @@
+/* Local document drafts are separate from completed purchases and booked turnover. */
+(() => {
+  const key = 'tracto_sales_documents_v1';
+  const api = '/api/e-racuni/';
+  const list = () => readStore(key, []);
+  const orderById = id => list().find(order => order.id === id);
+  const reference = (kind,id) => 'CRM-'+kind+'-'+id.slice(0,8).toUpperCase();
+  const orderNumber = order => reference('NK',order.id);
+  const quoteNumber = order => reference('PO',order.id);
+  const quoteContent = order => order.quote?.content || order;
+  const amountDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split('-').reverse().join('.')+'.' : date;
+  const total = order => order.items.reduce((sum,item) => sum + Math.round(item.quantity * item.netPrice * 100),0)/100;
+  const status = document => document?.convertedAt ? 'Zatvorena · pretvorena u narudžbu' : document?.declinedAt ? 'Ponuda odbijena' : document?.sentAt ? 'Ponuda poslana' : document?.remote ? 'Nacrt u e-računima' : document?.attempted ? 'Prijenos za provjeru' : 'Lokalni nacrt';
+  let integration;
+  let checking;
+  let currentDocument;
+  const active = new Set();
+
+  function checkIntegration(refresh=false) {
+    if (checking) return checking;
+    if (integration!==undefined && (!refresh || integration)) return Promise.resolve(integration);
+    checking=fetch(api+'status',{headers:{Accept:'application/json'},cache:'no-store'}).then(async response => {
+      integration = response.ok && (await response.json()).enabled === true;
+    }).catch(() => {integration = false;}).finally(() => {
+      checking=undefined;
+      if ($('#sales-erp-status')) $('#sales-erp-status').textContent = integration
+        ? 'Prijenos narudžbi u e-račune je dostupan. Narudžbe se prenose kao nacrti.'
+        : 'API prijenos nije aktivan. Nacrti se spremaju u cloud CRM-u.';
+      if (currentDocument && !currentDocument.quote && $('#sales-document-preview')) showDocument(currentDocument.id);
+    }).then(()=>integration);
+    return checking;
+  }
+
+  function writeOrder(order) {
+    const orders = list();
+    const index = orders.findIndex(entry => entry.id === order.id);
+    if (index < 0) orders.unshift(order);
+    else orders[index] = order;
+    crmStore.setItem(key, JSON.stringify(orders));
+  }
+
+  const field = (name,label,value='',extra='') =>
+    `<label class="field">${label}<input name="${name}" value="${esc(value ?? '')}" ${extra}></label>`;
+
+  function priceTerms(base,discount) {
+    const baseText=String(base??'').trim();
+    const discountText=String(discount??'').trim();
+    const decimal=/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/;
+    const basePrice=baseText===''?null:Number(baseText);
+    const discountRate=Number(discountText);
+    if ((baseText&&(!decimal.test(baseText)||basePrice>999999)) ||
+        (discountText&&(!decimal.test(discountText)||discountRate>100)) ||
+        (basePrice===null&&discountRate!==0)) return null;
+    const netPrice=basePrice===null?null:
+      Math.round(Math.round(basePrice*100)*(10000-Math.round(discountRate*100))/10000)/100;
+    return {basePrice,discountRate,netPrice};
+  }
+
+  function productTerms(buyer,id) {
+    const saved=buyer?.productPricing?.[id];
+    return priceTerms(saved?.basePrice,saved?.discountRate) ?? priceTerms();
+  }
+
+  function pricingFields(terms,suffix='') {
+    const required=suffix?' required':'';
+    return `${field('base'+suffix,'Jed. cijena bez PDV-a (€)',terms.basePrice,
+        'type="number" inputmode="decimal" min="0" max="999999" step="0.01" data-crm-base'+required)}
+      ${field('discount'+suffix,'Rabat (%)',terms.discountRate,
+        'type="number" inputmode="decimal" min="0" max="100" step="0.01" data-crm-discount')}`;
+  }
+
+  const priceDisplay = terms => terms?.netPrice==null?'—':money(terms.netPrice);
+  window.crmProductPricing={read:priceTerms,forProduct:productTerms,fields:pricingFields,display:priceDisplay};
+
+  function buyerFields(buyer={}) {
+    return field('name','Naziv kupca',buyer.name,'required maxlength="160"')+
+      field('taxNumber','OIB / PDV ID',buyer.taxNumber,'maxlength="24"')+
+      field('street','Ulica i kućni broj',buyer.street,'maxlength="160"')+
+      field('postalCode','Poštanski broj',buyer.postalCode,'maxlength="16"')+
+      field('city','Mjesto',buyer.city,'maxlength="90"')+
+      field('country','Država (ISO oznaka)',buyer.country||'HR','required pattern="[A-Za-z]{2}" maxlength="2"');
+  }
+
+  function buyerFor(id) {
+    const lead = leads.find(entry => String(entry.id) === String(id));
+    if (!lead) return {};
+    const raw = lead.tabidooId ? window.TRACTO_TABIDOO?.partners.find(p=>String(p.id)===String(lead.tabidooId))?.raw : null;
+    const address = lead.businessAddress || raw?.['Adresa i sjedište poduzeća'] || '';
+    const match = address.match(/^(.+),\s*(\d{4,5})\s+(.+)$/u);
+    return {name:lead.name,taxNumber:lead.oib || raw?.OIB || '',street:match?.[1]||address,
+      postalCode:match?.[2]||'',city:match?.[3]||lead.region||'',
+      country:lead.country || TractoRegions.entries.find(region=>region.id===TractoRegions.territory(lead))?.country || ''};
+  }
+
+  function editOrder(order, customerId, initialItems=[], mode='order') {
+    if (order?.attempted || (order?.quoteOnly && order.quote?.sentAt)) return;
+    if (order?.items.some(item => !findProduct(item.productId))) {
+      toast('Dio artikala više nije u katalogu. Ovaj nacrt ostaje dostupan za pregled.');
+      return;
+    }
+    const id = order?.id || crypto.randomUUID();
+    const initialId = order?.customerId ?? customerId ?? '';
+    const quote = mode==='quote';
+    const showOnSave = !order && (quote || (initialItems.length>0 && (location.hash.startsWith('#crm/partner/') || location.hash==='#crm/qualification')));
+    orderDraft = order ? order.items.map(item => ({id:item.productId,qty:item.quantity,basePrice:item.basePrice??item.netPrice,discountRate:item.discountRate??0})) : initialItems;
+    openOverlay(order?'Uredi narudžbu kupca':quote?'Nova ponuda':'Nova narudžba kupca',
+      `<form id="sales-order-draft" data-id="${id}" data-mode="${mode}" data-show-on-save="${showOnSave}">
+      <p class="note">${quote?'Provjeri količine i cijene bez PDV-a. Ponudu možeš ispisati, spremiti u PDF ili kasnije pretvoriti u narudžbu.'
+        :showOnSave?'Provjeri količine i cijene bez PDV-a prije spremanja nacrta.'
+        :'Spremi narudžbu kupca kao nacrt. Zatim iz nje možeš izraditi ponudu.'}</p>
+      <label class="field">CRM kupac<select name="customerId"><option value="">Ručni unos</option>
+      ${leads.map(lead=>`<option value="${esc(lead.id)}" ${String(lead.id)===String(initialId)?'selected':''}>${esc(lead.name)}</option>`).join('')}</select></label>
+      <div id="sales-buyer-fields">${buyerFields(order?.buyer || buyerFor(initialId))}</div><div id="sales-delivery-fields">${window.TractoDelivery?.fields(initialId,order?.deliverySnapshot)||''}</div>
+      <label class="field">Pretraži artikle<input id="order-product-search" autocomplete="off" placeholder="Naziv, šifra ili brend…"></label>
+      <div id="order-product-results"></div><div id="order-draft-lines"></div>
+      <label class="field">Napomena na dokumentu<textarea name="note" maxlength="1000">${esc(order?.note||'')}</textarea></label>
+      <p role="alert" class="note" data-sales-error></p><button class="btn blue full">${quote?'Spremi nacrt ponude':'Spremi nacrt narudžbe'}</button></form>`);
+    updateOrderResults('');
+    renderOrderDraft();
+  }
+
+  newOrder = function (id,productId,quantity) {
+    const first = productId ? findProduct(productId) : null;
+    editOrder(null,id,first?[{id:first.id,qty:quantity||1}]:[]);
+  };
+
+  window.crmNewQuoteFor = id => {
+    const record = leads.find(entry=>String(entry.id)===String(id));
+    if (record && ['lead','customer'].includes(crmStage(record))) editOrder(null,record.id,[],'quote');
+  };
+
+  window.crmDocumentFromProducts = (customerId,productIds,mode,quantity=1) => {
+    const buyer = leads.find(record=>String(record.id)===String(customerId));
+    const selected=[...new Set(productIds)].map(findProduct);
+    if (!buyer || !['lead','customer'].includes(crmStage(buyer)) || !['quote','order'].includes(mode)) return;
+    if (!selected.length || selected.length>100 || selected.some(product=>!product)) {
+      toast('Odaberi od 1 do 100 artikala dostupnih u katalogu.');
+      return;
+    }
+    editOrder(null,buyer.id,selected.map(product=>({id:product.id,qty:quantity})),mode);
+  };
+  const priorResults = updateOrderResults;
+  updateOrderResults = function (query) {
+    if (!$('#sales-order-draft')) return priorResults(query);
+    const q = query.trim().toLowerCase();
+    const matching = [...catalogIndex.values()].filter(p => p.sku &&
+      (!q || [p.sku,p.name,p.brand].join(' ').toLowerCase().includes(q)));
+    matching.sort((a,b) => Number(String(b.sku).toLowerCase()===q)-Number(String(a.sku).toLowerCase()===q));
+    $('#order-product-results').innerHTML = matching.slice(0,8).map(p =>
+      `<button type="button" class="order-result" data-action="order-add" data-id="${p.id}">
+      <span><strong>${esc(p.name)}</strong><small>${esc(p.sku)}</small></span><b aria-hidden="true">＋</b></button>`
+    ).join('') || '<p class="note">Nema artikala sa šifrom za taj pojam.</p>';
+  };
+
+  const priorDraft = renderOrderDraft;
+  renderOrderDraft = function () {
+    const form=$('#sales-order-draft');
+    if (!form) return priorDraft();
+    const buyer=leads.find(record=>String(record.id)===form.elements.customerId.value);
+    $('#order-draft-lines').innerHTML = orderDraft.map(line => {
+      const p = findProduct(line.id);
+      if (line.basePrice===undefined) Object.assign(line,productTerms(buyer,line.id));
+      return `<fieldset class="sales-draft-line" data-sales-line="${p.id}"><legend>${esc(p.name)}${p.sku?' · '+esc(p.sku):''}</legend>
+      <div class="sales-draft-fields">
+      ${field('qty-'+p.id,'Količina',line.qty,'type="number" min="0.001" max="999999" step="0.001" required data-sales-qty="'+p.id+'"')}
+      ${pricingFields(line,'-'+p.id)}
+      </div><p class="note">Jedinično nakon rabata: <strong data-crm-final>${priceDisplay(priceTerms(line.basePrice,line.discountRate))}</strong></p>
+      <button type="button" class="btn soft small" data-action="order-remove" data-id="${p.id}">Ukloni stavku</button></fieldset>`;
+    }).join('');
+  };
+
+  function printQuote(order) {
+    const popup=window.open('','_blank','width=1000,height=800');
+    if (!popup) return toast('Dopusti otvaranje novog prozora za ispis ponude.');
+    popup.opener=null;
+    const data=quoteContent(order);
+    const number=quoteNumber(order);
+    const address=[data.buyer.street,data.buyer.postalCode,data.buyer.city,data.buyer.country].filter(Boolean).join(' · ');
+    const css=esc(new URL('/crm-sales-documents.css?v=quote-print-1',location.href).href);
+    const logo=esc(new URL('/assets/logos/tracto-official.svg',location.href).href);
+    popup.document.open();
+    popup.document.write(`<!doctype html><html lang="hr"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1"><title>Ponuda ${esc(number)}</title>
+      <link rel="stylesheet" href="${css}"></head><body class="quote-print-page">
+      <div class="quote-print-toolbar"><button type="button" id="quote-print-button">Ispiši ili spremi kao PDF</button></div>
+      <main class="quote-print-sheet">
+        <header class="quote-print-header">
+          <div><img src="${logo}" alt="TRACTO"><p>Tracto d.o.o. · tracto.hr</p></div>
+          <div><h1>Informativna ponuda</h1><strong>${esc(number)}</strong><p>Datum ${esc(amountDate(order.quote.date))}</p></div>
+        </header>
+        <section class="quote-print-buyer"><h2>Kupac</h2><strong>${esc(data.buyer.name)}</strong>
+          ${address?`<p>${esc(address)}</p>`:''}${data.buyer.taxNumber?`<p>OIB / PDV ID ${esc(data.buyer.taxNumber)}</p>`:''}</section>
+        ${window.TractoDelivery?.summary(data)||''}<table><thead><tr><th scope="col">Artikl</th><th scope="col">Količina</th><th scope="col">Jed. bez PDV-a</th>
+          <th scope="col">Rabat</th><th scope="col">Jed. nakon rabata</th><th scope="col">Iznos bez PDV-a</th></tr></thead>
+          <tbody>${data.items.map(item=>`<tr><td><strong>${esc(item.name)}</strong>${item.code?`<small>${esc(item.code)}</small>`:''}</td>
+            <td>${esc(item.quantity)}</td><td>${money(item.basePrice??item.netPrice)}</td>
+            <td>${esc(item.discountRate??0)} %</td><td>${money(item.netPrice)}</td>
+            <td>${money(Math.round(item.quantity*item.netPrice*100)/100)}</td></tr>`).join('')}</tbody></table>
+        <div class="quote-print-total"><span>Ukupno bez PDV-a</span><strong>${money(total(data))}</strong></div>
+        ${data.note?`<section class="quote-print-note"><h2>Napomena</h2><p>${esc(data.note)}</p></section>`:''}
+      </main></body></html>`);
+    popup.document.close();
+    popup.document.querySelector('#quote-print-button').addEventListener('click',()=>popup.print());
+  }
+
+  function updateQuoteSent(order,sent) {
+    if (!order.quote || order.quote.convertedAt || order.quote.declinedAt || active.has(order.id) || Boolean(order.quote.sentAt)===sent) return;
+    const quote={...order.quote};
+    if (sent) {
+      const {buyer,items,note,deliverySnapshot}=quoteContent(order);
+      quote.sentAt=TractoPurchasePriority.today();
+      quote.content={buyer,items,note};
+    } else {
+      delete quote.sentAt;
+      delete quote.content;
+      delete quote.followupDate;
+    }
+    try {
+      writeOrder({...order,quote});
+    } catch {
+      return toast('Oznaka slanja trenutačno se ne može spremiti.');
+    }
+    crmRequestRender();
+    showDocument(order.id,true);
+    toast(sent?'Ponuda je označena kao poslana.':'Oznaka slanja je poništena.');
+  }
+
+  const canSelectQuoteItems = order => order.quoteOnly && !order.attempted && !order.remote && !order.quote?.convertedAt && !order.quote?.declinedAt;
+
+  async function convertQuote(order) {
+    if (!order.quote || order.quote.declinedAt || active.has(order.id)) return;
+    if (!order.quote.convertedAt) {
+      const convertedAt=TractoPurchasePriority.today();
+      const {buyer,items,note,deliverySnapshot}=quoteContent(order);
+      const quote={...order.quote,convertedAt,content:{buyer,items,note,deliverySnapshot}};
+      let accepted=order.items;
+      if (canSelectQuoteItems(order)) {
+        const preview=$('#sales-document-preview');
+        if (currentDocument?.id!==order.id || !currentDocument.quote || !preview) return showDocument(order.id,true);
+        const selected=new Set([...preview.querySelectorAll('[data-quote-item]:checked')].map(input=>Number(input.value)));
+        accepted=items.filter((_,index)=>selected.has(index));
+        if (!accepted.length) return toast('Označi barem jednu prihvaćenu stavku.');
+      }
+      try {
+        writeOrder({...order,brandOwnershipSnapshot:window.TractoBrandOwners?.snapshot(leads.find(r=>String(r.id)===String(order.customerId))||{}),items:accepted,quoteOnly:false,date:order.quoteOnly&&!order.attempted?convertedAt:order.date,quote});
+      } catch {
+        return toast('Pretvorba ponude trenutačno se ne može spremiti.');
+      }
+      crmRequestRender();
+      toast('Ponuda je pretvorena u narudžbu kupca.');
+    }
+    showDocument(order.id);
+    if (!order.remote) await syncOrder(order.id,true);
+  }
+
+  function showDocument(id, quote=false) {
+    const order = orderById(id);
+    if (!order || (quote && !order.quote)) return;
+    currentDocument = {id,quote};
+    const document = quote ? order.quote : order;
+    const data = quote ? quoteContent(order) : order;
+    const busy = active.has(id);
+    const canSync = !order.demoScenario && integration===true && !quote && !order.quoteOnly && !busy && !order.remote;
+    const chooseItems = quote && canSelectQuoteItems(order);
+    const label = quote ? 'Ponuda' : 'Narudžba kupca';
+    openOverlay(label,`<section id="sales-document-preview">
+      <div class="successbox"><strong>${quote?quoteNumber(order):orderNumber(order)}</strong> · ${status(document)}
+        ${quote&&document.sentAt ? `<br>Poslana ${esc(amountDate(document.sentAt))}` : ''}
+        ${document.remote ? `<br>e-računi · ${esc(document.remote.number || document.remote.id)}` : ''}
+        ${quote && (!order.quoteOnly || order.remote) ? `<br>Vezna narudžba · ${orderNumber(order)}${order.remote ? ' / '+esc(order.remote.number||order.remote.id) : ''}` : ''}</div>
+      <p class="note"><strong>${esc(data.buyer.name)}</strong><br>${esc([data.buyer.street,data.buyer.postalCode,data.buyer.city,data.buyer.country].filter(Boolean).join(' · '))}</p>${window.TractoDelivery?.summary(data)||''}
+      ${chooseItems?'<p class="note"><strong>Prihvaćene stavke</strong> · Ostavi označene samo artikle koje je kupac prihvatio.</p>':''}
+      ${data.items.map((item,index)=>{
+        const description=`<span>${esc(item.name)}<br><small>${esc(item.code)} · ${item.quantity} × ${money(item.netPrice)}${item.discountRate?
+          ` · osnovica ${money(item.basePrice)} · rabat ${item.discountRate} %`:''}</small></span>`;
+        return `<div class="orderline">${chooseItems?`<label class="sales-quote-item">
+          <input type="checkbox" data-quote-item value="${index}" checked>${description}</label>`:description}
+          <strong>${money(Math.round(item.quantity*item.netPrice*100)/100)}</strong></div>`;
+      }).join('')}
+      <div class="total"><span>${quote?'Ukupno ponuda bez PDV-a':'Ukupno bez PDV-a'}</span><strong>${money(total(data))}</strong></div>
+      ${data.note?`<p class="note">${esc(data.note)}</p>`:''}
+            ${quote && document.declinedAt ? `<p class="note">Razlog odbijanja · ${esc(document.declineReason)}</p>` : ''}
+      ${quote && document.sentAt && !document.convertedAt && !document.declinedAt && !busy ? `
+        <details><summary>Zabilježi odgovor na ponudu</summary>
+          <form id="quote-followup" data-id="${esc(id)}">
+            <label class="field">Ishod<select name="response" required><option value="">Odaberi ishod</option><option value="pending">Kupac još odlučuje</option><option value="declined">Kupac je odbio ponudu</option></select></label>
+            <label class="field" data-followup-date>Sljedeća provjera<input type="date" name="next" min="${TractoPurchasePriority.today()}" value="${esc((document.followupDate>=TractoPurchasePriority.today()?document.followupDate:'')||window.TractoSalesProcess?.workday(TractoPurchasePriority.today(),1)||'')}"></label>
+            <label class="field">Bilješka ili razlog odbijanja<textarea name="note" required maxlength="1000"></textarea></label>
+            <p class="note" role="alert" data-followup-error></p><button class="btn soft small">Spremi odgovor</button>
+          </form>
+        </details>` : ''}
+      ${quote && document.followupNote ? `<p class="note">Zadnja bilješka · ${esc(document.followupNote)}</p>` : ''}
+      ${document.error?`<p role="alert" class="note">${esc(document.error)}</p>`:''}
+      ${quote?'<p class="note">Informativna ponuda. U e-račune prenosi se narudžba kupca nakon pretvorbe.</p>':
+        !order.remote&&integration===false?'<p class="note">Narudžba je spremljena u CRM-u. Prijenos će biti dostupan kad se aktivira veza s e-računima.</p>':''}
+      ${busy?'<p class="note" role="status">Prijenos je u tijeku…</p>':''}
+      <div class="buttons">
+        ${!quote&&!order.attempted&&!(order.quoteOnly&&order.quote?.sentAt)?actionButton('edit',id,'Uredi narudžbu','soft'):''}
+        ${!quote?actionButton(order.quote?'quote':'create-quote',id,order.quote?'Otvori ponudu':'Izradi nacrt ponude','soft'):''}
+        ${quote?actionButton('print-quote',id,'Ispis / PDF','soft'):''}
+        ${quote&&!busy&&!document.convertedAt&&!document.declinedAt?actionButton(document.sentAt?'undo-sent-quote':'mark-sent-quote',id,
+          document.sentAt?'Poništi oznaku slanja':'Označi kao poslanu','soft'):''}
+        ${quote&&!busy&&!document.declinedAt?actionButton(order.quote.convertedAt?'order':'convert-quote',id,order.quote.convertedAt?'Otvori narudžbu kupca':'Pretvori u narudžbu kupca','blue'):''}
+        ${canSync?actionButton('sync-order',id,order.attempted?'Provjeri / ponovi prijenos':'Prenesi narudžbu u e-račune','blue'):''}
+      </div></section>`);
+    if (!quote) checkIntegration();
+  }
+
+  const actionButton = (action,id,label,tone='soft') =>
+    `<button type="button" class="btn ${tone} small" data-sales-doc="${action}" data-id="${esc(id)}">${label}</button>`;
+
+  window.crmBuyerDocuments = id => list().filter(order => String(order.customerId) === String(id));
+  window.crmDocumentsByBuyer = () => {
+    const documents = new Map();
+    for (const order of list()) {
+      const id = String(order.customerId);
+      if (!documents.has(id)) documents.set(id,[]);
+      documents.get(id).push(order);
+    }
+    return documents;
+  };
+  window.crmSentQuoteItems = documents => documents.filter(order=>order.quote?.sentAt)
+    .map(order=>quoteContent(order).items);
+  function documentsPage(quotes) {
+    const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
+    return heading(quotes?'Ponude kupcima':'Narudžbe kupaca',
+      quotes?'Izradi ponudu, ispiši je ili pretvori u narudžbu kupca.':'Izradite narudžbu kupca i iz nje pripremite ponudu.',
+      quotes?'sales-new-quote':'neworder',quotes?'Nova ponuda':'Nova narudžba kupca')+
+      `<div class="buttons"><a class="btn ${quotes?'soft':'blue'} small" href="#crm/orders">Narudžbe kupaca</a>
+        <a class="btn ${quotes?'blue':'soft'} small" href="#crm/quotes">Ponude kupcima</a>
+        <a class="btn soft small" href="#crm/requests">Upiti iz webshopa</a></div>
+      <p id="sales-erp-status" class="note" role="status">${integration === undefined ? 'Provjera e-računi API-ja…'
+        :integration ? 'Prijenos narudžbi u e-račune je dostupan. Narudžbe se prenose kao nacrti.'
+        :'API prijenos nije aktivan. Nacrti se spremaju u cloud CRM-u.'}</p>
+      <section class="card tablecard"><div class="tablewrap"><table><thead><tr>
+      <th>Dokument</th><th>Kupac</th><th>Datum</th><th>Ukupno bez PDV-a</th><th>Status</th><th>Veza / akcija</th></tr></thead><tbody>
+      ${documents.map(order => {
+        const document = quotes ? order.quote : order;
+        const data = quotes ? quoteContent(order) : order;
+        return `<tr><td><strong>${quotes?quoteNumber(order):orderNumber(order)}</strong>${document.remote?`<small>e-računi · ${esc(document.remote.number||document.remote.id)}</small>`:''}</td>
+        <td>${esc(data.buyer.name)}</td><td>${esc(document.date)}</td><td>${money(total(data))}</td>
+        <td>${status(document)}</td><td>${actionButton(quotes?'quote':'order',order.id,'Otvori')}
+        ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'):actionButton(order.quote?'quote':'create-quote',order.id,order.quote?'Ponuda':'Izradi ponudu')}</td></tr>`;
+      }).join('')||`<tr><td colspan="6" class="empty">${quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.'}</td></tr>`}
+      </tbody></table></div></section>`;
+  }
+
+  const legacyOrders = renderOrders;
+  renderOrders = function () {
+    if (!orders.length) return documentsPage(false);
+    const previous = legacyOrders();
+    return documentsPage(false)+`<details class="sales-legacy"><summary>Prethodne ogledne i webshop narudžbe (${orders.length})</summary>
+      ${previous.slice(previous.indexOf('<section'))}</details>`;
+  };
+
+  const priorRender = render;
+  render = function () {
+    currentDocument = null;
+    if (location.hash === '#crm/quotes') {
+      closeOverlay();
+      $('#app').innerHTML = crmShell(documentsPage(true));
+      document.title = 'TRACTO CRM — Ponude kupcima';
+      window.scrollTo(0,0);
+    } else priorRender();
+    if (['#crm/orders','#crm/quotes'].includes(location.hash)) checkIntegration();
+  };
+
+  document.addEventListener('input',event => {
+    const input=event.target;
+    if (!input.matches('[data-crm-base], [data-crm-discount], [data-sales-qty]')) return;
+    const fields=input.closest('[data-sales-line], [data-partner-price]');
+    if (!fields) return;
+    const base=fields.querySelector('[data-crm-base]').value;
+    const discount=fields.querySelector('[data-crm-discount]').value;
+    fields.querySelector('[data-crm-final]').textContent=priceDisplay(priceTerms(base,discount));
+    const line=orderDraft.find(item=>item.id===Number(fields.dataset.salesLine));
+    if (!line) return;
+    line.basePrice=base;
+    line.discountRate=discount;
+    if (input.dataset.salesQty) line.qty=input.value;
+  });
+  document.addEventListener('change',event => {
+    if (event.target.matches('#sales-order-draft [name=customerId]')) {
+      $('#sales-buyer-fields').innerHTML = buyerFields(buyerFor(event.target.value));
+      if ($('#sales-delivery-fields')) $('#sales-delivery-fields').innerHTML=window.TractoDelivery?.fields(event.target.value)||'';
+      const buyer=leads.find(record=>String(record.id)===event.target.value);
+      for (const line of orderDraft) Object.assign(line,productTerms(buyer,line.id));
+      renderOrderDraft();
+    }
+  });
+
+  document.addEventListener('submit',event => {
+    const form = event.target;
+    if (form.id !== 'sales-order-draft') return;
+    event.preventDefault();
+    const error = form.querySelector('[data-sales-error]');
+    const values = Object.fromEntries(new FormData(form));
+    const existing = orderById(form.dataset.id);
+    if (existing?.attempted || (existing?.quoteOnly && existing.quote?.sentAt)) {
+      error.textContent = 'Nacrt više nije dostupan za izmjene.';
+      return;
+    }
+    const items = orderDraft.map(line => {
+      const product = findProduct(line.id);
+      const terms=priceTerms(values['base-'+line.id],values['discount-'+line.id]);
+      return {productId:line.id,code:product.sku,name:product.name,
+        quantity:Number(values['qty-'+line.id]),...terms};
+    });
+    const buyer = Object.fromEntries(['name','taxNumber','street','postalCode','city','country']
+      .map(field=>[field,values[field].trim()]));
+    buyer.country = buyer.country.toUpperCase();
+    if (!buyer.name || !items.length || items.length>100 || items.some(item=>!(item.quantity>0)||!Number.isFinite(item.netPrice))) {
+      error.textContent = 'Upiši kupca i dodaj od 1 do 100 stavki s količinom i neto cijenom.';
+      return;
+    }
+    const order = {...existing,id:form.dataset.id,date:existing?.date||TractoPurchasePriority.today(),
+      customerId:values.customerId,buyer,items,brandOwnershipSnapshot:existing?.brandOwnershipSnapshot||window.TractoBrandOwners?.snapshot(leads.find(r=>String(r.id)===String(values.customerId))||{}),deliverySnapshot:window.TractoDelivery?.snapshot(values)||null,note:values.note.trim()};
+    const quote=form.dataset.mode==='quote';
+    if (quote && !order.quote) {
+      order.quote={date:order.date};
+      order.quoteOnly=true;
+    }
+    try {writeOrder(order);} catch {error.textContent='Nacrt se nije mogao spremiti u preglednik.';return;}
+    if (form.dataset.showOnSave==='true') {
+      crmRequestRender();
+      showDocument(order.id,quote);
+      toast(quote?'Nacrt ponude je spremljen.':'Nacrt narudžbe je spremljen.');
+      return;
+    }
+    closeOverlay();
+    if (location.hash==='#crm/orders') crmRequestRender();
+    else location.hash='#crm/orders';
+    toast('Nacrt narudžbe je spremljen.');
+  });
+
+  document.addEventListener('change', event => {
+    if (!event.target.matches('#quote-followup [name="response"]')) return;
+    const next = event.target.form.elements.next;
+    const declined = event.target.value==='declined';
+    next.disabled = declined;
+    next.closest('label').style.display = declined?'none':'';
+  });
+
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (form.id!=='quote-followup') return;
+    event.preventDefault();
+    const order = orderById(form.dataset.id);
+    if (!order?.quote?.sentAt || order.quote.convertedAt || order.quote.declinedAt) return;
+    const {response,next,note} = Object.fromEntries(new FormData(form));
+    const today = TractoPurchasePriority.today();
+    const declined = response==='declined';
+    if (!note?.trim() || (!declined && (response!=='pending' || TractoPurchasePriority.day(next)===null || next<today))) {
+      form.querySelector('[data-followup-error]').textContent='Unesi bilješku i datum sljedeće provjere ako kupac još odlučuje.';
+      return;
+    }
+    const quote = {...order.quote};
+    if (declined) {
+      quote.declinedAt = today;
+      quote.declineReason = note.trim();
+    } else {
+      quote.followupDate = next;
+      quote.followupNote = note.trim();
+    }
+    try {writeOrder({...order,quote});}
+    catch {form.querySelector('[data-followup-error]').textContent='Odgovor se trenutačno ne može spremiti.';return;}
+    crmRequestRender();
+    showDocument(order.id,true);
+    toast(declined?'Ponuda je zaključena kao odbijena.':'Sljedeća provjera je spremljena.');
+  });
+
+  async function syncOrder(id,automatic=false) {
+    if (active.has(id)) return;
+    active.add(id);
+    const run=async()=>{
+      const order=orderById(id);
+      if (!order || order.quoteOnly || order.remote || order.demoScenario) return;
+      if (!await checkIntegration(true)) {
+        if (!automatic) toast('Narudžba je u CRM-u. API prijenos u e-račune nije aktivan.');
+        return;
+      }
+      if (order.items.some(item=>!String(item.code||'').trim())) {
+        toast('Za prijenos u e-račune svaki artikl mora imati šifru.');
+        return;
+      }
+      if (!order.buyer.street || !/^\d{5}$/.test(order.buyer.postalCode) || !order.buyer.city ||
+          !/^\d{11}$/.test(order.buyer.taxNumber) || order.buyer.country!=='HR') {
+        toast('Za prijenos unesi OIB, potpunu adresu i državu HR.');
+        return;
+      }
+      const retry=Boolean(order.attempted);
+      writeOrder({...order,attempted:true,error:undefined});
+      if (!await crmStore.flush()) {
+        writeOrder({...order,error:'Spremanje u CRM nije potvrđeno. Ponovi prijenos nakon što se podaci spreme.'});
+        return;
+      }
+      try {
+        const {buyer,items,note}=order;
+        const response=await fetch(api+'order',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id,buyer,items,note,retry})});
+        const result=await response.json();
+        if (!response.ok || !result.document?.id) throw new Error(result.error||'Prijenos još nije potvrđen.');
+        writeOrder({...orderById(id),remote:result.document,error:undefined});
+        toast('Narudžba je prenesena u e-račune kao nacrt.');
+      } catch (error) {
+        writeOrder({...orderById(id),error:error.message || 'Prijenos još nije potvrđen. Ponovi prijenos.'});
+      }
+      await crmStore.flush();
+    };
+    try {
+      if (currentDocument?.id===id && $('#sales-document-preview')) showDocument(id);
+      if (navigator.locks) await navigator.locks.request(key+'-'+id,run);
+      else await run();
+    } catch {
+      toast('Status prijenosa nije spremljen. Ponovni pokušaj koristi istu referencu narudžbe.');
+    } finally {
+      active.delete(id);
+      if (currentDocument?.id===id && $('#sales-document-preview')) {
+        crmRequestRender();
+        showDocument(id);
+      }
+    }
+  }
+
+  document.addEventListener('click',event => {
+    if (event.target.closest('[data-action="sales-new-quote"]')) return editOrder(null,'',[],'quote');
+    const button = event.target.closest('[data-sales-doc]');
+    if (!button) return;
+    const {salesDoc:action,id} = button.dataset;
+    const order = orderById(id);
+    if (!order) return;
+    if (action==='print-quote'&&order.quote) return printQuote(order);
+    if (action==='convert-quote') return void convertQuote(order);
+    if (action==='mark-sent-quote'||action==='undo-sent-quote') return updateQuoteSent(order,action==='mark-sent-quote');
+    if (action==='edit') return editOrder(order);
+    if (action==='order'||action==='quote') return showDocument(id,action==='quote');
+    if (action==='create-quote') {
+      if (!order.quote) {
+        try {writeOrder({...order,quote:{date:TractoPurchasePriority.today()}});}
+        catch {toast('Ponuda se nije mogla spremiti u preglednik.');return;}
+        if (['#crm/orders','#crm/quotes'].includes(location.hash)) crmRequestRender();
+      }
+      return showDocument(id,true);
+    }
+    if (action==='sync-order') void syncOrder(id);
+  });
+
+  if (['#crm/orders','#crm/quotes'].includes(location.hash)) crmRequestRender();
+})();

@@ -1,0 +1,11 @@
+services:
+  crm:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
+    volumes:
+      - crm_data:/app/data
+    restart: unless-stopped
+volumes:
+  crm_data:

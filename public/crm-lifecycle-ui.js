@@ -1,0 +1,4 @@
+(()=>{
+ const originalDetail=detail;detail=function(id){originalDetail(id);const l=leads.find(l=>l.id===id);if(!l)return;const st=crmStage(l),drawer=$('#overlay .drawer');drawer?.querySelector('.drawerhead')?.insertAdjacentHTML('afterend',`<div class="lifecycle-detail"><span class="lifecycle-label ${st}">${{lead:'Potencijalni kupac · u prodajnom lijevku',customer:'Kupac · izvan prodajnog lijevka',contact:'Kontakt · samo u imeniku'}[st]}</span>${st==='contact'?`<button class="btn blue small" data-lifecycle="make-lead" data-id="${l.id}">Pretvori u potencijalnog kupca →</button>`:''}${st!=='customer'?`<button class="btn blue small" data-lifecycle="make-customer" data-id="${l.id}">Pretvori u kupca →</button>`:''}${st==='lead'?'<small>Nakon prve narudžbe automatski prelazi u kupce.</small>':''}${st==='customer'&&l.firstOrderId?`<small>Prva narudžba: ${esc(l.firstOrderId)}</small>`:''}</div>`)};
+
+})();

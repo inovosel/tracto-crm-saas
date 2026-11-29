@@ -1,0 +1,40 @@
+.sales-draft-line{border:1px solid #d6e2f0;border-radius:9px;padding:12px;margin:12px 0;min-width:0}
+.sales-draft-line legend{font-size:12px;font-weight:700;color:#1d395c;padding:0 4px}
+.sales-draft-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sales-draft-fields .field{min-width:0}
+.sales-legacy{margin-top:18px}
+.sales-legacy summary{color:#175aa6;font-weight:700;cursor:pointer;padding:8px 0}
+#sales-document-preview .buttons{display:flex;gap:8px;flex-wrap:wrap}
+[data-sales-error]{color:#a42331}
+
+@media(min-width:560px){.sales-draft-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.quote-print-page{margin:0;background:#eef2f5;color:#152a40;font:14px/1.45 Arial,sans-serif}
+.quote-print-toolbar,.quote-print-sheet{box-sizing:border-box;max-width:210mm;margin:12px auto;padding:14px 24px}
+.quote-print-toolbar{text-align:right}
+.quote-print-toolbar button{background:#174e7b;color:#fff;border:0;border-radius:6px;padding:10px 14px;font:inherit;cursor:pointer}
+.quote-print-sheet{background:#fff;padding:12mm;min-height:245mm}
+.quote-print-header{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #174e7b;padding-bottom:12px}
+.quote-print-header img{max-width:45mm;height:12mm;object-fit:contain;object-position:left}
+.quote-print-header h1{margin:0;font-size:26px}
+.quote-print-header p,.quote-print-buyer p{margin:4px 0}
+.quote-print-buyer{margin:18px 0;overflow-wrap:anywhere}
+.quote-print-sheet h2{margin:0 0 4px;font-size:13px}
+.quote-print-sheet table{width:100%;border-collapse:collapse;font-size:11px}
+.quote-print-sheet th,.quote-print-sheet td{padding:7px 5px;border-bottom:1px solid #cad4de;text-align:right;vertical-align:top}
+.quote-print-sheet th:first-child,.quote-print-sheet td:first-child{text-align:left;overflow-wrap:anywhere}
+.quote-print-sheet td small{display:block}
+.quote-print-sheet th{background:#edf2f7}
+.quote-print-total{display:flex;justify-content:flex-end;gap:18px;margin:14px 0;padding:10px 5px;border-top:2px solid #174e7b}
+.quote-print-note p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{
+  @page{size:A4;margin:13mm}
+  .quote-print-page{background:#fff}
+  .quote-print-toolbar{display:none}
+  .quote-print-sheet{margin:0;padding:0;min-height:0;max-width:none}
+  .quote-print-sheet thead{display:table-header-group}
+  .quote-print-sheet tr,.quote-print-header,.quote-print-total{break-inside:avoid}
+}
+
+.sales-quote-item{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.sales-quote-item input{margin:3px 0 0;flex:none;accent-color:#0871c8}

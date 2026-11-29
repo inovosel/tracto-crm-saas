@@ -1,0 +1,42 @@
+# TRACTO CRM — samostalna testna verzija
+
+Izvorni statički CRM iz dostavljenog ZIP-a, novi Node.js 22 server i vlastita SQLite baza. Nema ChatGPT prijave, Cloudflare baze ni npm instalacije. Testna verzija ima jednog administratora; Google OAuth, zaposleničke ovlasti, Gmail i e-računi nisu implementirani. Ne koristiti kao produkcijski sustav bez dodatne provjere.
+
+## Pokretanje
+1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
+2. Kopiraj `.env.example` u `.env`. Postavi svoj e-mail i jedinstvenu jaku lozinku (najmanje 12 znakova). APP_URL ostavi za lokalni test.
+3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs`.
+4. Otvori http://localhost:8080 i prijavi se. Lozinka se pohranjuje kao scrypt hash; varijable služe za stvaranje prvog računa, ne mijenjaju postojeću lozinku.
+
+## Vlastiti server
+Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
+
+## Podaci
+SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
+
+## Backup
+Za konzistentnu kopiju zaustavi CRM pa kopiraj cijeli data direktorij, uključujući eventualne WAL/SHM datoteke. Docker: `docker compose stop crm`, zatim `docker compose run --rm --no-deps crm tar -C /app/data -czf - . > crm-backup.tar.gz`, zatim `docker compose start crm`. Čuvaj kopiju privatno. Za povrat zaustavi aplikaciju i vrati cijeli direktorij u isti volume uz ispravne dozvole. Ne koristi `docker compose down -v` ako želiš sačuvati podatke.
+
+## Izvorni repozitorij i podaci instalacije
+
+Ovaj repozitorij polazi od samostalne verzije na portu 8088. Uključuje prazne
+razvojne podatke za Tabidoo i referentne baze. Oni omogućuju pokretanje za
+razvoj i CI. Za potpunu provjeru postojeće funkcionalnosti koristi izvorne
+datoteke montirane na iste URL-ove.
+
+1. Napravi privatni direktorij `instance-data` (dozvole direktorija `0700`).
+2. Iz autorizirane kopije izvornog `public/` prenesi `tabidoo-data.js`,
+   `crm-distributors-europe.json` te svih osam `crm-prospect-*.json`.
+   Datoteke moraju biti čitljive korisniku kontejnera. Za prenosivu
+   konfiguraciju pojedinačnih bind mountova koristi `0644` unutar
+   direktorija `0700` čiji pristup kontrolira vlasnik instalacije.
+3. Kopiraj `.env.example` u `.env`, postavi vlastite vrijednosti i uskladi
+   `PORT=8088` s `APP_URL=http://localhost:8088` za lokalno pokretanje.
+4. Pokreni `docker compose -p tracto-saas-dev -f compose.yaml -f compose.instance.yaml up -d --build`
+   na portu koji pripada toj instalaciji. Datoteke iz `instance-data`
+   montiraju se samo za čitanje i moraju postojati prije pokretanja.
+   Za paralelan rad s postojećom instancom koristi drugi port i odgovarajući origin.
+
+`.env`, SQLite baza i `instance-data/` isključeni su iz Gita i Docker
+build konteksta. Za prijenos postojeće baze koristi konzistentnu kopiju
+aktivnog SQLite volumena. Radna kopija i staging imaju vlastite volumene.

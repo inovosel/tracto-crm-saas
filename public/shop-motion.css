@@ -1,0 +1,24 @@
+/* Card and image motion stays in the storefront and respects reduced motion. */
+@media (hover:hover) and (pointer:fine){
+ #app>main :is(.category,.product,.brandtile,.resource-tile,.brand-directory>a,.news-grid>.feature-card,.download-file){position:relative;transition:transform 240ms cubic-bezier(.2,.75,.25,1),box-shadow 240ms ease,border-color 240ms ease;transform-origin:center;isolation:isolate}
+ #app>main :is(.category,.product,.brandtile,.resource-tile,.brand-directory>a,.news-grid>.feature-card,.download-file):is(:hover,:has(:focus-visible)){transform:translateY(-5px) scale(1.025);box-shadow:0 17px 35px -15px #17322255;z-index:5}
+ #app>main :is(.category>img,.prod-image img,.brandtile img,.brand-directory>a img,.download-file img,.news-image){transition:transform 400ms cubic-bezier(.2,.75,.25,1);transform-origin:center}
+ #app>main .category:is(:hover,:has(:focus-visible))>img{transform:scale(1.09)}
+ #app>main .product:is(:hover,:has(:focus-visible)) .prod-image img{transform:scale(1.1)}
+ #app>main :is(.brandtile,.brand-directory>a,.download-file):is(:hover,:has(:focus-visible)) img{transform:scale(1.07)}
+ #app>main .news-grid>.feature-card:is(:hover,:has(:focus-visible)) .news-image{transform:scale(1.035)}
+ #app>main .product:is(:hover,:has(:focus-visible)){border-color:#bdcf9b}
+}
+@media (hover:none),(pointer:coarse){
+ #app>main :is(.category,.product,.brandtile,.resource-tile,.brand-directory>a,.news-grid>.feature-card,.download-file):hover{transform:none}
+ #app>main .category:hover>img{transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+ #app>main :is(.category,.product,.brandtile,.resource-tile,.brand-directory>a,.news-grid>.feature-card,.download-file),
+ #app>main :is(.category>img,.prod-image img,.brandtile img,.brand-directory>a img,.download-file img,.news-image){transition:none!important}
+ #app>main :is(.category,.product,.brandtile,.resource-tile,.brand-directory>a,.news-grid>.feature-card,.download-file):is(:hover,:has(:focus-visible)),
+ #app>main .category:is(:hover,:has(:focus-visible))>img,
+ #app>main .product:is(:hover,:has(:focus-visible)) .prod-image img,
+ #app>main :is(.brandtile,.brand-directory>a,.download-file):is(:hover,:has(:focus-visible)) img,
+ #app>main .news-grid>.feature-card:is(:hover,:has(:focus-visible)) .news-image{transform:none!important}
+}
