@@ -1,6 +1,8 @@
 const crmCatalogInitial = { category:'all', q:'', brand:'all', subcategory:'all', page:1 };
 const crmCatalogState = { ...crmCatalogInitial };
 const crmCatalogPageSize = 20;
+const crmCatalogSearchDelay = 250;
+let crmCatalogSearchTimer;
 let crmCatalogManagementOpen = false;
 
 function crmCatalogResults() {
@@ -8,7 +10,7 @@ function crmCatalogResults() {
   const pool = products.filter(product=>category==='all'||product.cat===category);
   const brands = [...new Set(pool.map(product=>product.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const subcategories = [...new Set(pool.map(product=>product.subcategory).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
-  const query = q.toLowerCase();
+  const query = q.trim().toLowerCase();
   const matches = pool.filter(product=>
     (brand==='all'||product.brand===brand)
     && (subcategory==='all'||product.subcategory===subcategory)
@@ -45,7 +47,6 @@ function renderCrmCatalog() {
           <label for="crm-catalog-query">Pretraži proizvode</label>
           <input id="crm-catalog-query" type="search" name="q" value="${esc(q)}" placeholder="Naziv ili šifra">
         </div>
-        <button type="submit" class="btn blue">Pretraži</button>
         <div class="crm-catalog-field">
           <label for="crm-catalog-brand">Brend</label>
           <select id="crm-catalog-brand" name="brand">${crmCatalogOptions('Svi brendovi',results.brands,brand)}</select>
@@ -99,10 +100,35 @@ function updateCrmCatalog(root, refreshOptions) {
 }
 
 function applyCrmCatalogFilters(form) {
+  cancelCrmCatalogSearch();
   const {q,brand,subcategory} = form.elements;
-  Object.assign(crmCatalogState,{q:q.value.trim(),brand:brand.value,subcategory:subcategory.value,page:1});
+  Object.assign(crmCatalogState,{q:q.value,brand:brand.value,subcategory:subcategory.value,page:1});
   updateCrmCatalog(form.closest('.crm-catalog'),false);
 }
+
+function cancelCrmCatalogSearch() {
+  clearTimeout(crmCatalogSearchTimer);
+  crmCatalogSearchTimer = undefined;
+}
+
+function queueCrmCatalogSearch(event) {
+  const input = event.target;
+  if(input.id!=='crm-catalog-query'||event.isComposing) return;
+  crmCatalogState.q = input.value;
+  crmCatalogState.page = 1;
+  cancelCrmCatalogSearch();
+  const form = input.form;
+  crmCatalogSearchTimer = setTimeout(()=>{
+    crmCatalogSearchTimer = undefined;
+    if(form.isConnected) applyCrmCatalogFilters(form);
+  },crmCatalogSearchDelay);
+}
+
+document.addEventListener('input',queueCrmCatalogSearch);
+document.addEventListener('compositionstart',event=>{
+  if(event.target.id==='crm-catalog-query') cancelCrmCatalogSearch();
+});
+document.addEventListener('compositionend',queueCrmCatalogSearch);
 
 document.addEventListener('submit',event=>{
   if(event.target.id!=='crm-catalog-filters') return;
@@ -117,6 +143,8 @@ document.addEventListener('change',event=>{
 document.addEventListener('click',event=>{
   const control = event.target.closest('[data-crm-catalog-category], [data-crm-catalog-reset], [data-crm-catalog-step]');
   if(!control) return;
+  const searchPending = crmCatalogSearchTimer!==undefined;
+  cancelCrmCatalogSearch();
   const root = control.closest('.crm-catalog');
   const query = root.querySelector('#crm-catalog-query');
   if(control.hasAttribute('data-crm-catalog-reset')) {
@@ -125,10 +153,10 @@ document.addEventListener('click',event=>{
     updateCrmCatalog(root,true);
     query.focus();
   } else if(control.hasAttribute('data-crm-catalog-category')) {
-    Object.assign(crmCatalogState,{category:control.dataset.crmCatalogCategory,q:query.value.trim(),brand:'all',subcategory:'all',page:1});
+    Object.assign(crmCatalogState,{category:control.dataset.crmCatalogCategory,q:query.value,brand:'all',subcategory:'all',page:1});
     updateCrmCatalog(root,true);
   } else {
-    crmCatalogState.page += Number(control.dataset.crmCatalogStep);
+    if(!searchPending) crmCatalogState.page += Number(control.dataset.crmCatalogStep);
     updateCrmCatalog(root,false);
     root.querySelector('.crm-catalog-results-head').focus();
   }

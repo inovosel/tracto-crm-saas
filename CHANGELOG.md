@@ -9,6 +9,7 @@
 
 - Katalog proizvoda najprije prikazuje pretragu i filtre. Pretraga i filtri
   zadržavaju fokus tipkovnice, a broj rezultata dostupan je čitaču zaslona.
+  Pretraga se osvježava 250 ms nakon zadnjeg unosa.
   Ručni unos i uvoz nalaze se u odjeljku Upravljanje katalogom.
 
 - Postavke imaju odjeljak za JSON kopije i oporavak nespremljenih izmjena.
