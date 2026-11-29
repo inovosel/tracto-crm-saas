@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodan probni prijenos SQLite kopije u praznu PostgreSQL bazu, uz test
+  očuvanja podataka, računa i audita te poništavanja neuspjelog uvoza.
+
 - Dodana online sigurnosna kopija SQLite baze i obnova u prazan Docker
   volumen. Obnova čuva poslovne podatke, račune i audit bez starih sesija.
 

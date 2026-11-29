@@ -14,7 +14,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   podacima. Super admin jedini upravlja računima drugih prodavatelja.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
   zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
-- [ ] Pripremiti testni prijenos aktivnog SQLite volumena u PostgreSQL.
+- [x] Pripremiti i provjeriti prijenos sintetičke SQLite kopije u PostgreSQL.
+- [ ] Ponoviti prijenos na odobrenoj kopiji aktivnog volumena i potvrditi
+  poslovne radnje nakon povezivanja CRM poslužitelja s PostgreSQL-om.
 - [ ] Dovršiti jedinu novu integraciju prvog izdanja, e-racuni.com, prema
   službenom API-ju i stvarnom TRACTO procesu.
 - [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.

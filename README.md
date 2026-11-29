@@ -91,6 +91,35 @@ instalacije bez Dockera koristi `node db-backup.mjs create PUTANJA` ili
 `DATA_DIR=./obnova node db-backup.mjs restore PUTANJA`. Na obnovljenu bazu
 aplikaciju usmjeri vrijednošću `DATA_DIR`.
 
+## Probni prijenos na PostgreSQL
+
+Trenutačni CRM koristi SQLite. Alat za migraciju prenosi kopiju trenutačne
+SQLite sheme u zasebnu, praznu PostgreSQL bazu i stvara shemu `tracto`.
+Prenosi poslovno stanje i reviziju, račune s postojećim hashovima
+lozinki, prodajne profile i audit. Tablica sesija ostaje prazna. Poslovno
+stanje u PostgreSQL-u zadržava postojeći JSON format.
+
+1. Ako kopija potječe iz starije verzije CRM-a, prvo je obnovi i pokreni
+   trenutačnu verziju nad tom kopijom. Zatim izradi novu SQLite kopiju
+   postupkom opisanom iznad.
+2. Pripremi praznu probnu PostgreSQL bazu i korisnika s ovlasti za stvaranje
+   sheme u toj bazi. Na računalu koje pokreće prijenos trebaju Node.js 22.13+
+   i PostgreSQL klijent `psql`. Ako baza traži lozinku, koristi lokalnu
+   `.pgpass` datoteku s dozvolama `0600`.
+3. Poveži se s probnom bazom i provjeri broj uvezenih računa, reviziju
+   poslovnog stanja i broj audit zapisa.
+
+```sh
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=tracto_rehearsal PGUSER=tracto_migration
+node migrate-postgres.mjs ./backups/ODABRANA_KOPIJA/crm.sqlite
+psql -X -c 'SELECT revision FROM tracto.snapshot; SELECT count(*) FROM tracto.users; SELECT count(*) FROM tracto.seller_account_audit;'
+```
+
+Uvoz je jedna transakcija. Popunjena odredišna baza ili nevaljana kopija
+zaustavljaju prijenos. PostgreSQL probnu bazu zaštiti kao i SQLite kopiju.
+Za produkcijski prijelaz preostaje povezati poslužitelj s PostgreSQL-om
+i ponoviti provjere CRM radnji na toj bazi.
+
 ## Izvorni repozitorij i podaci instalacije
 
 Ovaj repozitorij polazi od samostalne verzije na portu 8088. Uključuje prazne

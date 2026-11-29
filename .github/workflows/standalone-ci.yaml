@@ -10,6 +10,20 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tracto_test
+          POSTGRES_USER: tracto_test
+          POSTGRES_PASSWORD: temporary-ci-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U tracto_test -d tracto_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +35,14 @@ jobs:
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run regression tests
         run: node --test tests/*.test.mjs
+      - name: Rehearse migration to a disposable PostgreSQL database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGDATABASE: tracto_test
+          PGUSER: tracto_test
+          PGPASSWORD: temporary-ci-password
+        run: node --test tests/postgres-migration.integration.mjs
       - name: Run HTTP smoke tests with disposable SQLite data
         shell: bash
         run: |
