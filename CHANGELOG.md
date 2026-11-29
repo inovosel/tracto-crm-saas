@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana online sigurnosna kopija SQLite baze i obnova u prazan Docker
+  volumen. Obnova čuva poslovne podatke, račune i audit bez starih sesija.
+
 - Dodana regresijska provjera koja uspoređuje poslovne podatke u JSON
   izvozu super administratora i prodavatelja nakon prodavateljeve izmjene.
 

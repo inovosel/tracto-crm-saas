@@ -34,8 +34,62 @@ Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0
 ## Podaci
 SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
 
-## Backup
-Za konzistentnu kopiju zaustavi CRM pa kopiraj cijeli data direktorij, uključujući eventualne WAL/SHM datoteke. Docker: `docker compose stop crm`, zatim `docker compose run --rm --no-deps crm tar -C /app/data -czf - . > crm-backup.tar.gz`, zatim `docker compose start crm`. Čuvaj kopiju privatno. Za povrat zaustavi aplikaciju i vrati cijeli direktorij u isti volume uz ispravne dozvole. Ne koristi `docker compose down -v` ako želiš sačuvati podatke.
+## Sigurnosna kopija i obnova
+
+Kopija se može izraditi dok CRM radi. Sadrži poslovne podatke, račune,
+hashove lozinki i audit, bez aktivnih sesija. Za svaku naredbu na izvoru
+koristi isti Compose projekt i datoteke kojima je instalacija pokrenuta.
+Primjer u nastavku koristi zadani projekt, a za imenovani dodaj `-p IME`.
+
+```sh
+(
+  set -eu
+  umask 077
+  mkdir -p backups
+  backup_dir=$(mktemp -d "./backups/tracto-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+  container_dir=$(docker compose exec -T crm mktemp -d /tmp/tracto-sqlite.XXXXXX)
+  trap 'docker compose exec -T crm rm -f -- "$container_dir/crm.sqlite"; docker compose exec -T crm rmdir -- "$container_dir"' EXIT
+  docker compose exec -T crm node db-backup.mjs create "$container_dir/crm.sqlite"
+  docker compose cp "crm:$container_dir/crm.sqlite" "$backup_dir/crm.sqlite"
+  chmod 600 "$backup_dir/crm.sqlite"
+  printf '%s\n' "$backup_dir/crm.sqlite"
+)
+```
+
+Za probnu obnovu koristi novi Compose projekt i prazan volumen. Primjer
+koristi port `18097`, koji mora biti slobodan. Prije pokretanja obnovljene
+instance izdvoji instalaciju tako da njezin `APP_URL` odgovara tom portu.
+Za test je dovoljna lokalna datoteka `compose.restore.yaml`.
+
+```yaml
+services:
+  crm:
+    environment:
+      PORT: "18097"
+      APP_URL: http://localhost:18097
+```
+
+```sh
+export PORT=18097
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml build crm
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml run --rm --no-deps -T crm sh -c '
+  set -eu
+  umask 077
+  file=$(mktemp)
+  trap "rm -f -- \"\$file\"" EXIT
+  cat > "$file"
+  node db-backup.mjs restore "$file"
+' < ./backups/ODABRANA_KOPIJA/crm.sqlite
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml up -d
+```
+
+Alat odbija obnovu ako u odredišnom volumenu već postoji SQLite baza ili
+njezine pomoćne datoteke. Nakon obnove prijavi se postojećim računom i
+provjeri reprezentativne zapise. `.env` i `instance-data/` čuvaj zasebno
+u šifriranoj pohrani s ograničenim pristupom, kao i kopiju baze. Za
+instalacije bez Dockera koristi `node db-backup.mjs create PUTANJA` ili
+`DATA_DIR=./obnova node db-backup.mjs restore PUTANJA`. Na obnovljenu bazu
+aplikaciju usmjeri vrijednošću `DATA_DIR`.
 
 ## Izvorni repozitorij i podaci instalacije
 

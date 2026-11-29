@@ -12,6 +12,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   produkcijskog prijelaza.
 - [x] Dodati lokalne račune za prodavatelje. Svi imaju pristup poslovnim
   podacima. Super admin jedini upravlja računima drugih prodavatelja.
+- [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
+  zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
 - [ ] Pripremiti testni prijenos aktivnog SQLite volumena u PostgreSQL.
 - [ ] Dovršiti jedinu novu integraciju prvog izdanja, e-racuni.com, prema
   službenom API-ju i stvarnom TRACTO procesu.

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, scryptSync } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -335,4 +335,83 @@ test('upgrading a database with existing seller accounts leaves their profiles u
   assert.equal(sellers[0].id, 'existing-seller');
   assert.equal(sellers[0].salesProfileId, null);
   assert.deepEqual(ownState.state, state);
+});
+
+function backupCommand(directory, command, file) {
+  return spawnSync(process.execPath, ['db-backup.mjs', command, file], {
+    cwd: new URL('../', import.meta.url),
+    env: { ...process.env, DATA_DIR: directory },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+}
+
+test('an online SQLite backup restores data, accounts and audit without old sessions', { timeout: 15_000 }, async t => {
+  const crm = await isolatedCrm(t);
+  const directory = dirname(crm.databasePath);
+  const file = join(directory, 'CRM backup.sqlite');
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'backup-seller@example.test';
+  const created = await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin,
+    payload: { name: 'Backup seller', email, password: sellerPassword, salesProfileId: '2' },
+  });
+  assert.equal(created.status, 201);
+  const seller = await crm.login(email, sellerPassword);
+  const stored = { ...state, tracto_demo_activities: '[{"text":"Synthetic WAL update"}]' };
+  const saved = await crm.request('/api/crm/state', {
+    method: 'PUT', cookie: seller, payload: { revision: 7, state: stored },
+  });
+  assert.equal(saved.status, 200);
+  assert.ok(statSync(crm.databasePath + '-wal').size > 0);
+
+  const backup = backupCommand(directory, 'create', file);
+  assert.equal(backup.status, 0, backup.stderr);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  const bytes = readFileSync(file);
+  assert.notEqual(backupCommand(directory, 'create', file).status, 0);
+  assert.deepEqual(readFileSync(file), bytes);
+  assert.notEqual(backupCommand(directory, 'restore', file).status, 0);
+  assert.equal((await crm.request('/api/crm/state', { cookie: seller })).status, 200);
+
+  const restored = await isolatedCrm(t, path => {
+    const result = backupCommand(dirname(path), 'restore', file);
+    assert.equal(result.status, 0, result.stderr);
+    return {};
+  });
+  assert.equal((await restored.request('/api/crm/state', { cookie: seller })).status, 401);
+  assert.equal((await restored.request('/api/crm/state', { cookie: admin })).status, 401);
+  const restoredSeller = await restored.login(email, sellerPassword);
+  const loaded = await (await restored.request('/api/crm/state', { cookie: restoredSeller })).json();
+  assert.deepEqual(loaded.state, stored);
+  assert.equal(loaded.revision, 8);
+  assert.equal(loaded.account.salesProfileId, '2');
+  assert.ok(await restored.login(adminEmail, adminPassword));
+  const db = new DatabaseSync(restored.databasePath, { readOnly: true });
+  try {
+    assert.deepEqual(db.prepare('SELECT action FROM seller_account_audit ORDER BY id').all().map(row => row.action),
+      ['created', 'profile_linked']);
+  } finally {
+    db.close();
+  }
+});
+
+test('restore rejects an invalid copy and a destination with SQLite sidecars', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'tracto-restore-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const badCopy = join(directory, 'invalid.sqlite');
+  const target = join(directory, 'crm.sqlite');
+  writeFileSync(badCopy, 'Invalid database');
+  const invalid = backupCommand(directory, 'restore', badCopy);
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /SQLite|baza/);
+  assert.equal(existsSync(target), false);
+
+  const sidecar = target + '-wal';
+  writeFileSync(sidecar, 'existing WAL');
+  const occupied = backupCommand(directory, 'restore', badCopy);
+  assert.notEqual(occupied.status, 0);
+  assert.match(occupied.stderr, /prazan|prazni/);
+  assert.equal(readFileSync(sidecar, 'utf8'), 'existing WAL');
+  assert.equal(existsSync(target), false);
 });

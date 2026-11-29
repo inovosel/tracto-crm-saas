@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 /data/
+/backups/
 /instance-data/
 /*.sqlite*
 /.playwright-cli/
