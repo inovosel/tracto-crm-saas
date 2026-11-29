@@ -50,7 +50,13 @@ function loadBackup(file) {
     }
     const auditQuery = db.prepare('SELECT id,actor_id,seller_id,action,occurred_at FROM seller_account_audit');
     auditQuery.setReadBigInts(true);
-    return { snapshot, users, audit: auditQuery.all() };
+    let exports = [];
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='crm_export_audit'").get()) {
+      const exportQuery = db.prepare('SELECT id,actor_id,revision,occurred_at FROM crm_export_audit');
+      exportQuery.setReadBigInts(true);
+      exports = exportQuery.all();
+    }
+    return { snapshot, users, audit: auditQuery.all(), exports };
   } finally {
     db.close();
   }
@@ -73,12 +79,13 @@ try {
   if (!file || extra.length || !process.env.PGDATABASE || !process.env.PGUSER || !process.env.PGHOST) {
     throw new Error('Postavi PGHOST, PGDATABASE i PGUSER za praznu probnu PostgreSQL bazu i zadaj SQLite kopiju.');
   }
-  const { snapshot, users, audit } = loadBackup(file);
+  const { snapshot, users, audit, exports } = loadBackup(file);
   const sql = [
     schema,
     tableCopy('snapshot', ['id', 'revision', 'state'], snapshot),
     tableCopy('users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id'], users),
     tableCopy('seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit),
+    tableCopy('crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at'], exports),
     `SELECT setval(pg_get_serial_sequence('tracto.seller_account_audit', 'id'), COALESCE(MAX(id), 1), COUNT(*) > 0)
      FROM tracto.seller_account_audit;
      COMMIT;`,
@@ -92,7 +99,7 @@ try {
   if (importResult.status !== 0) {
     throw new Error('PostgreSQL prijenos nije potvrđen. Provjeri vezu, ovlasti, praznu ciljnu bazu i integritet kopije.');
   }
-  console.log(`Uvezeno je poslovno stanje revizije ${snapshot[0].revision}, ${users.length} računa i ${audit.length} audit zapisa.`);
+  console.log(`Uvezeno je poslovno stanje revizije ${snapshot[0].revision}, ${users.length} računa i ${audit.length + exports.length} audit zapisa.`);
 } catch (error) {
   console.error('Probna migracija na PostgreSQL nije dovršena. ' + error.message);
   process.exitCode = 1;

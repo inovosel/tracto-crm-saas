@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
@@ -65,6 +65,29 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  }
  if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
+ if(p==='/api/crm/exports'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   const snapshot=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor)return null;
+     const row=await db.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const state=JSON.parse(row.state);
+     await db.run('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at) VALUES (?,?,?,?)',
+       randomUUID(),actor.id,row.revision,Date.now());
+     return {format:'tracto-crm-v1',state};
+   });
+   if(!snapshot)return send(res,401,{error:'Potrebna je prijava.'});
+   res.setHeader('Content-Disposition','attachment; filename="tracto-crm-kopija.json"');
+   return send(res,200,snapshot);
+ }
+ if(p==='/api/admin/crm-exports'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest izvoza dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt"
+     FROM crm_export_audit audit JOIN users ON users.id=audit.actor_id
+     ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
+   return send(res,200,{exports:rows.map(row=>({...row,revision:Number(row.revision),occurredAt:Number(row.occurredAt)}))});
+ }
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}

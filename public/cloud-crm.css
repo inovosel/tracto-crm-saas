@@ -19,3 +19,31 @@
  .new-lead-modal .drawerhead h2{font-size:20px}
  .new-lead-modal input,.new-lead-modal select,.new-lead-modal textarea{font-size:16px}
 }
+
+.crm-export-panel {
+  margin-bottom: 20px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.crm-export-panel h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.crm-export-panel p {
+  margin: 8px 0;
+}
+.crm-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.crm-export-feedback:empty {
+  margin: 0;
+}
+.crm-export-panel table {
+  width: 100%;
+}
+.crm-export-panel td {
+  overflow-wrap: anywhere;
+}

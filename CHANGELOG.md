@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Postavke imaju odjeljak za JSON kopije i oporavak nespremljenih izmjena.
+  Redovni izvoz iz baze evidentira račun, vrijeme i reviziju. Povijest
+  je dostupna super administratoru.
+
 - Uz stavke spremljenog nacrta dodana provjera šifre u katalogu e-računa,
   bez slanja narudžbe, podataka kupca, količina i cijena.
 

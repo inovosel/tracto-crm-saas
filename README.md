@@ -85,6 +85,13 @@ prenesenom shemom.
 ## Podaci
 SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
 
+U **Postavke → Kopije CRM podataka** preuzmi redovnu JSON kopiju iz baze
+ili kopiju iz preglednika radi oporavka nespremljenih izmjena. Redovni
+izvoz u evidenciji čuva ID računa, vrijeme i reviziju baze. Super
+administrator vidi do 50 posljednjih redovnih izvoza u **Povijesti
+izvoza**. Kopija iz preglednika radi i bez veze te se tada ne
+evidentira na serveru.
+
 ## SQLite sigurnosna kopija i obnova
 
 Kopija se može izraditi dok CRM radi. Sadrži poslovne podatke, račune,

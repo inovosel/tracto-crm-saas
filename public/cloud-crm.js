@@ -17,6 +17,7 @@
   window.crmBooting=true;
   let timer;
   let inFlight;
+  let exporting = false;
 
   window.crmStore = {
     async flush() {
@@ -89,15 +90,114 @@
     }
   }
 
-  function download() {
-    const file = new Blob([JSON.stringify({format:'tracto-crm-v1',state})],{type:'application/json'});
+  function download(file) {
     const url = URL.createObjectURL(file);
     const link = Object.assign(document.createElement('a'),{href:url,download:'tracto-crm-kopija.json'});
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
-  document.querySelector('#cloud-export').addEventListener('click',download);
+  async function exportCopy(button) {
+    if (exporting) return;
+    const feedback = button.closest('[data-crm-export-controls]').querySelector('[role="status"]');
+    exporting = true;
+    button.disabled = true;
+    try {
+      if (button.dataset.crmExport === 'saved' && !pending && !saving && !blocked) {
+        feedback.textContent = 'Priprema JSON kopije…';
+        try {
+          const response = await fetch('/api/crm/exports', {
+            method:'POST', cache:'no-store', signal:AbortSignal.timeout(8000),
+          });
+          if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+            download(await response.blob());
+            feedback.textContent = 'JSON kopija iz baze je pripremljena.';
+            return;
+          }
+        } catch {
+          // Keep the browser copy available if the server cannot deliver the export.
+        }
+      }
+      download(new Blob([JSON.stringify({format:'tracto-crm-v1',state})],{type:'application/json'}));
+      feedback.textContent = 'Pripremljena je kopija iz preglednika. Taj izvoz nije evidentiran na serveru.';
+    } finally {
+      button.disabled = false;
+      exporting = false;
+    }
+  }
+
+  const exportDate = new Intl.DateTimeFormat('hr-HR', {dateStyle:'short',timeStyle:'medium'});
+  async function loadExportHistory(button) {
+    if (button.disabled || window.crmCanManageAccounts !== true) return;
+    const section = button.closest('[data-crm-export-history]');
+    const feedback = section.querySelector('[role="status"]');
+    const table = section.querySelector('table');
+    button.disabled = true;
+    feedback.textContent = 'Učitavanje povijesti izvoza…';
+    try {
+      const response = await fetch('/api/admin/crm-exports', {cache:'no-store'});
+      if (response.status === 401 || response.status === 403) {
+        feedback.textContent = 'Za pregled povijesti prijavi se kao super administrator.';
+        return;
+      }
+      if (!response.ok) throw new Error('Export history unavailable');
+      const {exports} = await response.json();
+      const rows = exports.map(entry => {
+        const row = document.createElement('tr');
+        for (const value of [exportDate.format(entry.occurredAt), entry.actorName, entry.revision]) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
+        return row;
+      });
+      table.tBodies[0].replaceChildren(...rows);
+      table.hidden = !rows.length;
+      feedback.textContent = rows.length ? '' : 'Još nema evidentiranih izvoza.';
+      button.textContent = 'Osvježi povijest';
+    } catch {
+      feedback.textContent = 'Povijest se nije mogla učitati. Pokušaj ponovno.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function historyPanel() {
+    if (window.crmCanManageAccounts !== true) return '';
+    return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-history-title"
+      data-crm-export-history>
+      <h2 id="crm-export-history-title">Povijest izvoza</h2>
+      <p>Posljednjih 50 izvoza JSON kopije iz baze.</p>
+      <button type="button" class="btn soft" data-crm-export-history-load>Učitaj povijest</button>
+      <p class="crm-export-feedback" role="status"></p>
+      <div class="tablewrap"><table hidden aria-labelledby="crm-export-history-title">
+        <thead><tr><th scope="col">Vrijeme</th><th scope="col">Korisnik</th><th scope="col">Revizija baze</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>`;
+  }
+
+  window.TractoExports = {
+    historyPanel,
+    panel() {
+      return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-title" data-crm-export-controls>
+        <h2 id="crm-export-title">Kopije CRM podataka</h2>
+        <p>JSON kopija obuhvaća poslovne podatke cijelog radnog prostora.</p>
+        <div class="crm-export-actions">
+          <button type="button" class="btn blue" data-crm-export="saved">Preuzmi JSON kopiju</button>
+          <button type="button" class="btn soft" data-crm-export="browser" aria-describedby="crm-browser-copy-help">Kopija iz preglednika</button>
+        </div>
+        <p id="crm-browser-copy-help">Kopiju iz preglednika koristi za nespremljene izmjene ili kad server nije dostupan.</p>
+        <p class="crm-export-feedback" role="status"></p>
+      </section>${historyPanel()}`;
+    },
+  };
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-crm-export], [data-crm-export-history-load]');
+    if (!button) return;
+    return button.dataset.crmExport ? exportCopy(button) : loadExportHistory(button);
+  });
   document.querySelector('#cloud-import').addEventListener('change',async event => {
     const file=event.target.files?.[0];
     event.target.value='';

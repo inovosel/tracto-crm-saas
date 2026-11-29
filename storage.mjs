@@ -13,6 +13,15 @@ export function createSqliteStorage(database, credentials) {
     INSERT OR IGNORE INTO snapshot VALUES (1,0,'{}');
   `);
   initializeSqliteAccounts(database, credentials);
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS crm_export_audit (
+      id TEXT PRIMARY KEY NOT NULL,
+      actor_id TEXT NOT NULL REFERENCES users(id),
+      revision INTEGER NOT NULL CHECK (revision >= 0),
+      occurred_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS crm_export_audit_recent ON crm_export_audit(occurred_at DESC,id DESC);
+  `);
 
   const queries = {
     get: (sql, ...params) => database.prepare(sql).get(...params),

@@ -278,6 +278,10 @@ test('both roles can export the same updated business data without account detai
   });
   assert.equal(saved.status, 200);
 
+  assert.equal((await crm.request('/api/crm/exports', { method: 'POST' })).status, 401);
+  assert.equal((await crm.request('/api/crm/exports', { method: 'POST', cookie: seller, requestOrigin: 'https://example.test' })).status, 403);
+  assert.equal((await crm.request('/api/crm/exports', { cookie: seller })).status, 405);
+  assert.equal((await crm.request('/api/admin/crm-exports', { cookie: seller })).status, 403);
   const source = readFileSync(new URL('../public/cloud-crm.js', import.meta.url), 'utf8');
   for (const [role, cookie] of [['super_admin', admin], ['seller', seller]]) {
     const response = await crm.request('/api/crm/state', { cookie });
@@ -287,10 +291,16 @@ test('both roles can export the same updated business data without account detai
     let exportClick;
     let downloaded;
     const link = { click() { downloaded = this.download; } };
+    const feedback = {};
+    const button = {
+      dataset: { crmExport: 'saved' },
+      closest(selector) {
+        return selector === '[data-crm-export-controls]' ? { querySelector: () => feedback } : this;
+      },
+    };
     const nodes = {
       '#cloud-status': {},
       '#cloud-tools': {},
-      '#cloud-export': { addEventListener(_, listener) { exportClick = listener; } },
       '#cloud-import': { addEventListener() {} },
       '#cloud-scripts': { dataset: { scripts: '' } },
     };
@@ -298,22 +308,38 @@ test('both roles can export the same updated business data without account detai
     let ready;
     const rendered = new Promise(resolve => { ready = resolve; });
     runInNewContext(source, {
-      Blob,
+      Blob, AbortSignal,
       URL: { createObjectURL(blob) { file = blob; return 'blob:synthetic'; } },
       window: {},
-      document: { querySelector: selector => nodes[selector], createElement: () => link },
+      document: {
+        querySelector: selector => nodes[selector], createElement: () => link,
+        addEventListener(name, listener) { if (name === 'click') exportClick = listener; },
+      },
       location: { hash: '#crm' },
-      fetch: async () => ({ ok: true, json: async () => data }),
+      fetch: async (url, options) => {
+        if (url === '/api/crm/state') return { ok: true, json: async () => data };
+        assert.equal(url, '/api/crm/exports');
+        assert.equal(options.method, 'POST');
+        return crm.request(url, { method: options.method, cookie });
+      },
       render: ready,
       addEventListener() {},
       setTimeout() {},
     });
     await rendered;
-    exportClick();
+    await exportClick({ target: button });
     assert.equal(downloaded, 'tracto-crm-kopija.json');
-    assert.equal(file.type, 'application/json');
+    assert.match(file.type, /^application\/json(?:;|$)/);
     assert.deepEqual(JSON.parse(await file.text()), { format: 'tracto-crm-v1', state: updated });
+    assert.match(feedback.textContent, /JSON kopija iz baze/);
   }
+  const history = await crm.request('/api/admin/crm-exports', { cookie: admin });
+  assert.equal(history.status, 200);
+  const { exports } = await history.json();
+  assert.deepEqual(exports.map(row => row.actorName).sort(), ['Administrator', 'Export seller']);
+  assert.ok(exports.every(row => row.revision === 8 && Number.isSafeInteger(row.occurredAt)));
+  assert.ok(exports.every(row => Object.keys(row).sort().join(',') === 'actorName,occurredAt,revision'));
+  assert.equal((await (await crm.request('/api/crm/state', { cookie: admin })).json()).revision, 8);
 });
 
 test('an admin can link and transfer one existing profile without changing CRM ownership', async t => {

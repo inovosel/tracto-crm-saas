@@ -32,4 +32,11 @@ CREATE TABLE IF NOT EXISTS tracto.sessions (
   email text NOT NULL REFERENCES tracto.users(email),
   expires bigint NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tracto.crm_export_audit (
+  id text PRIMARY KEY,
+  actor_id text NOT NULL REFERENCES tracto.users(id),
+  revision bigint NOT NULL CHECK (revision >= 0),
+  occurred_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_export_audit_recent ON tracto.crm_export_audit(occurred_at DESC,id DESC);
 `;

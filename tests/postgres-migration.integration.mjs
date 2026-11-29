@@ -81,6 +81,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     adminEmail: 'pilot-admin@example.test', adminPassword: 'synthetic admin password',
   }));
   const actor = db.prepare("SELECT id FROM users WHERE role='super_admin'").get();
+  db.prepare('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at) VALUES (?,?,?,?)')
+    .run('synthetic-export', actor.id, 23, 1730000000000);
   const seller = await accounts.addSeller(actor, {
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
@@ -135,6 +137,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   const initial = await (await api('/api/crm/state', admin)).json();
   assert.equal(initial.revision, 23);
   assert.deepEqual(initial.state, JSON.parse(state));
+  const migratedHistory = await (await api('/api/admin/crm-exports', admin)).json();
+  assert.deepEqual(migratedHistory.exports, [{ actorName: 'Administrator', revision: 23, occurredAt: 1730000000000 }]);
   const sellerPath = '/api/admin/sellers/' + seller.id;
   assert.equal((await api(sellerPath, admin, 'PATCH', { active: true })).status, 200);
   const session = await login(seller.email, 'synthetic seller password');
@@ -151,6 +155,11 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.equal((await api('/api/crm/state', session)).status, 401);
   const renamed = await login('changed@example.test', 'synthetic seller password');
   assert.equal((await api('/api/crm/state', renamed)).status, 200);
+  const copy = await api('/api/crm/exports', renamed, 'POST');
+  assert.equal(copy.status, 200);
+  assert.deepEqual(await copy.json(), { format: 'tracto-crm-v1', state: updated.state });
+  const history = await (await api('/api/admin/crm-exports', admin)).json();
+  assert.deepEqual(history.exports.map(row => [row.actorName,row.revision]), [[seller.name,24], ['Administrator',23]]);
   assert.equal(psql('SELECT revision FROM tracto.snapshot'), '24');
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(action ORDER BY id) FROM tracto.seller_account_audit')),
     ['created', 'profile_linked', 'deactivated', 'reactivated', 'updated']);

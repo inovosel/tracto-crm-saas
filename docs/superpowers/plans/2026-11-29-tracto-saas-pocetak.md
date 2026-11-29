@@ -36,8 +36,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   pristup i zabilježiti obrazloženje zajedničkog pristupa.
 - Definirati rokove čuvanja i postupke ispravka, izvoza i brisanja podataka.
   Rokovi obuhvaćaju audit zapise, ručne izvoze i sigurnosne kopije.
-- Postojeća JSON kopija uključuje poslovne podatke cijelog radnog prostora.
-  Preuzimanje se odvija u pregledniku i trenutačno nema zapis u auditu.
+- JSON kopija uključuje poslovne podatke cijelog radnog prostora. Redovni
+  izvoz iz baze bilježi ID računa, vrijeme i reviziju. Za oporavak lokalnih
+  izmjena dostupan je izvoz iz preglednika bez servernog zapisa.
 - Ograničiti osobne podatke u logovima i slati e-racuni.com samo podatke
   potrebne za odabranu radnju. Koristiti sintetičke podatke u CI i stagingu.
 - Provjeriti ugovorne uloge i uvjete za VPS i računovodstvenu integraciju.

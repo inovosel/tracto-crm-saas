@@ -484,6 +484,7 @@
         <a class="btn soft" href="#crm">TRACTO dashboard →</a></div></header>
       ${window.TractoSellerAccounts?.panel() || ''}
       ${window.TractoERacuniAdmin?.panel() || ''}
+      ${window.TractoExports?.historyPanel() || ''}
       ${window.TractoSalesProcess?.settings() || ''}
       ${weeklyPdfArchive(settings)}
       <section class="card partner-card-section team-annual-admin">
