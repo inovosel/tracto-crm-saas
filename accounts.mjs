@@ -2,7 +2,11 @@ import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 
 const adminRole = 'super_admin';
 const sellerRole = 'seller';
-const sellerFields = 'id, name, email, role, active';
+const salesProfiles = ['1', '2', '3', '4'];
+const profileColumn = `sales_profile_id TEXT CHECK (
+  sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id IN (${salesProfiles.map(id => `'${id}'`).join(', ')}))
+)`;
+const sellerFields = 'id, name, email, role, active, sales_profile_id AS salesProfileId';
 
 export class AccountRequestError extends Error {
   constructor(status, message) {
@@ -37,7 +41,8 @@ function normalizeEmail(value) {
 }
 
 function parseSeller(input, create) {
-  const allowed = create ? ['name', 'email', 'password'] : ['name', 'email', 'password', 'active'];
+  const allowed = ['name', 'email', 'password', 'salesProfileId'];
+  if (!create) allowed.push('active');
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
       Object.keys(input).some(key => !allowed.includes(key)) || !Object.keys(input).length) {
     throw new AccountRequestError(400, 'Podaci o računu nisu valjani.');
@@ -59,6 +64,12 @@ function parseSeller(input, create) {
     if (typeof input.active !== 'boolean') throw new AccountRequestError(400, 'Neispravan status računa.');
     values.active = input.active;
   }
+  if (Object.hasOwn(input, 'salesProfileId')) {
+    if (input.salesProfileId !== null && !salesProfiles.includes(input.salesProfileId)) {
+      throw new AccountRequestError(400, 'Odaberi postojeći prodajni profil.');
+    }
+    values.salesProfileId = input.salesProfileId;
+  }
   return values;
 }
 
@@ -71,7 +82,8 @@ function createUsersTable(db) {
       salt TEXT NOT NULL,
       hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('super_admin', 'seller')),
-      active INTEGER NOT NULL CHECK (active IN (0, 1))
+      active INTEGER NOT NULL CHECK (active IN (0, 1)),
+      ${profileColumn}
     )
   `);
 }
@@ -79,7 +91,8 @@ function createUsersTable(db) {
 function initialize(db, adminEmail, adminPassword) {
   transact(db, () => {
     const columns = db.prepare('PRAGMA table_info(users)').all();
-    if (columns.length && !columns.some(column => column.name === 'id')) {
+    const hasAccountIds = columns.some(column => column.name === 'id');
+    if (columns.length && !hasAccountIds) {
       const legacy = db.prepare('SELECT email,salt,hash FROM users').all();
       const administrator = legacy.length === 1 ? legacy[0]
         : legacy.find(user => user.email.toLowerCase() === adminEmail);
@@ -97,6 +110,10 @@ function initialize(db, adminEmail, adminPassword) {
       db.exec('DROP TABLE legacy_users');
     }
     createUsersTable(db);
+    if (hasAccountIds && !columns.some(column => column.name === 'sales_profile_id')) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${profileColumn}`);
+    }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_sales_profile_id ON users(sales_profile_id)');
     db.exec('DELETE FROM sessions WHERE NOT EXISTS (SELECT 1 FROM users WHERE users.email=sessions.email)');
 
     if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
@@ -126,7 +143,7 @@ export function createAccounts(db, { adminEmail, adminPassword }) {
   const findSeller = db.prepare(`SELECT ${sellerFields} FROM users WHERE id=? AND role=?`);
   const activeLogin = db.prepare('SELECT email,salt,hash FROM users WHERE email=? AND active=1');
   const activeSession = db.prepare(`
-    SELECT users.id, users.name, users.role FROM sessions
+    SELECT users.id, users.name, users.role, users.sales_profile_id AS salesProfileId FROM sessions
     JOIN users ON users.email=sessions.email
     WHERE sessions.token=? AND sessions.expires>? AND users.active=1
   `);
@@ -136,6 +153,14 @@ export function createAccounts(db, { adminEmail, adminPassword }) {
   function assertEmailAvailable(email, id) {
     const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
     if (existing && existing.id !== id) throw new AccountRequestError(409, 'Adresa e-pošte već se koristi.');
+  }
+
+  function assertProfileAvailable(profileId, id) {
+    if (profileId === null) return;
+    const existing = db.prepare('SELECT id FROM users WHERE sales_profile_id=?').get(profileId);
+    if (existing && existing.id !== id) {
+      throw new AccountRequestError(409, 'Prodajni profil već je povezan s drugim računom.');
+    }
   }
 
   return {
@@ -149,12 +174,16 @@ export function createAccounts(db, { adminEmail, adminPassword }) {
       const values = parseSeller(input, true);
       return transact(db, () => {
         assertEmailAvailable(values.email);
+        const profileId = values.salesProfileId ?? null;
+        assertProfileAvailable(profileId);
         const id = randomUUID();
         const { salt, hash } = passwordCredentials(values.password);
         revokeSessions.run(values.email, values.email);
-        db.prepare('INSERT INTO users (id,email,name,salt,hash,role,active) VALUES (?,?,?,?,?,?,1)')
-          .run(id, values.email, values.name, salt, hash, sellerRole);
-        audit.run(actor.id, id, 'created', Date.now());
+        db.prepare('INSERT INTO users (id,email,name,salt,hash,role,active,sales_profile_id) VALUES (?,?,?,?,?,?,1,?)')
+          .run(id, values.email, values.name, salt, hash, sellerRole, profileId);
+        const now = Date.now();
+        audit.run(actor.id, id, 'created', now);
+        if (profileId !== null) audit.run(actor.id, id, 'profile_linked', now);
         return serialize(findSeller.get(id, sellerRole));
       });
     },
@@ -166,13 +195,16 @@ export function createAccounts(db, { adminEmail, adminPassword }) {
         const email = values.email ?? existing.email;
         const name = values.name ?? existing.name;
         const active = values.active ?? Boolean(existing.active);
+        const profileId = values.salesProfileId === undefined ? existing.salesProfileId : values.salesProfileId;
         assertEmailAvailable(email, id);
         const activeChanged = active !== Boolean(existing.active);
         const credentialsChanged = email !== existing.email || values.password !== undefined;
-        if (!activeChanged && !credentialsChanged && name === existing.name) return serialize(existing);
+        const profileChanged = profileId !== existing.salesProfileId;
+        if (profileChanged) assertProfileAvailable(profileId, id);
+        if (!activeChanged && !credentialsChanged && !profileChanged && name === existing.name) return serialize(existing);
 
-        db.prepare('UPDATE users SET email=?,name=?,active=? WHERE id=? AND role=?')
-          .run(email, name, Number(active), id, sellerRole);
+        db.prepare('UPDATE users SET email=?,name=?,active=?,sales_profile_id=? WHERE id=? AND role=?')
+          .run(email, name, Number(active), profileId, id, sellerRole);
         if (values.password !== undefined) {
           const { salt, hash } = passwordCredentials(values.password);
           db.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt, hash, id);
@@ -181,6 +213,12 @@ export function createAccounts(db, { adminEmail, adminPassword }) {
         const now = Date.now();
         if (activeChanged) audit.run(actor.id, id, active ? 'reactivated' : 'deactivated', now);
         if (credentialsChanged || name !== existing.name) audit.run(actor.id, id, 'updated', now);
+        if (profileChanged) {
+          let action = 'profile_changed';
+          if (profileId === null) action = 'profile_unlinked';
+          if (existing.salesProfileId === null) action = 'profile_linked';
+          audit.run(actor.id, id, action, now);
+        }
         return serialize(findSeller.get(id, sellerRole));
       });
     },

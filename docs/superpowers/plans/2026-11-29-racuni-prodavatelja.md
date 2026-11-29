@@ -13,7 +13,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
 - [x] Dodati zatvorenu administraciju računa. Super admin prikazuje popis, dodaje prodavatelja, mijenja njegov e-mail ili lozinku te deaktivira i ponovno aktivira račun. Put za dodavanje prodavatelja uvijek postavlja ulogu seller.
 - [x] Provjeriti ovlast na serveru za svaku administrativnu radnju i isti origin za svaku promjenu. Lozinke, hashovi i sesijski tokeni ostaju izvan odgovora i audita. Audit sadrži račune izvršitelja i cilja, vrstu radnje i vrijeme.
 - [x] Potvrditi da anonimni zahtjev i prodavatelj dobiju odbijen pristup rutama za upravljanje računima. Potvrditi jednako poslovno stanje kroz API, opoziv aktivnih sesija i prijavu nakon ponovnog aktiviranja ili promjene lozinke.
-- [ ] Dovršiti regresiju poslovnih radnji za obje uloge, uključujući pretragu i izvoz istog zapisa kroz sučelje. Povezivanje korisničkih računa s postojećim prodajnim profilima i dodjelama ostaje zaseban korak.
+- [x] Povezati račune s postojećim prodajnim profilima i omogućiti prečac do vlastitog prodajnog pregleda. Pokriti prijenos profila, ovlasti i migraciju postojećih računa.
+- [ ] Dovršiti regresiju poslovnih radnji za obje uloge, uključujući pretragu i izvoz istog zapisa kroz sučelje.
 
 ## Provjera lokalne faze
 

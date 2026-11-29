@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Računi prodavatelja mogu se povezati s postojećim prodajnim profilima.
+  Povezani računi imaju prečac **Moj prodajni dan**, a promjene veze
+  evidentiraju se u auditu računa.
+
 - Dodani su lokalni računi prodavatelja i zasebna ovlast super administratora
   za upravljanje računima. Deaktivacija i promjene podataka za prijavu
   poništavaju sesije, uz očuvanje poslovnih podataka i audita promjena računa.

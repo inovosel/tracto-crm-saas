@@ -8,6 +8,12 @@
     return `<fieldset style="border:0;padding:0;margin:0;min-inline-size:0">
       <label class="field">Ime i prezime<input name="name" autocomplete="name" maxlength="100" required value="${esc(seller?.name)}"></label>
       <label class="field">E-mail<input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(seller?.email)}"></label>
+      <label class="field">Prodajni profil (neobavezno)
+        <select name="salesProfileId">
+          <option value="" ${seller?.salesProfileId ? '' : 'selected'}>Bez prodajnog profila</option>
+          ${window.crmSellerOptions(seller?.salesProfileId)}
+        </select>
+      </label>
       <label class="field">${seller ? 'Nova lozinka (neobavezno)' : 'Početna lozinka'}
         <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" ${seller ? '' : 'required'}>
       </label>
@@ -51,8 +57,9 @@
   function displayList(section, sellers) {
     section.querySelector('[data-seller-account-list]').innerHTML = sellers.length
       ? `<div class="tablewrap"><table>
-        <thead><tr><th scope="col">Ime</th><th scope="col">E-mail</th><th scope="col">Status</th><th scope="col">Radnja</th></tr></thead>
+        <thead><tr><th scope="col">Ime</th><th scope="col">E-mail</th><th scope="col">Prodajni profil</th><th scope="col">Status</th><th scope="col">Radnja</th></tr></thead>
         <tbody>${sellers.map(seller => `<tr><td>${esc(seller.name)}</td><td>${esc(seller.email)}</td>
+          <td>${esc(window.crmSellerName(seller.salesProfileId) || '—')}</td>
           <td>${seller.active ? 'Aktivan' : 'Deaktiviran'}</td>
           <td><button type="button" class="btn soft small" data-seller-account-edit="${esc(seller.id)}"
             aria-label="Uredi račun: ${esc(seller.name)}">Uredi</button></td></tr>`).join('')}</tbody></table></div>`
@@ -115,6 +122,9 @@
       if (!id || value !== form.elements.namedItem(name).defaultValue) data[name] = value;
     }
     if (!id || values.get('password')) data.password = values.get('password');
+    const profile = form.elements.namedItem('salesProfileId');
+    const initialProfile = Array.from(profile.options).find(option => option.defaultSelected)?.value ?? '';
+    if (profile.value !== initialProfile) data.salesProfileId = profile.value || null;
     if (id && values.has('active') !== form.elements.namedItem('active').defaultChecked) {
       data.active = values.has('active');
     }

@@ -16,8 +16,12 @@ deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
 istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
 
 Deaktivacija, promjena e-maila i postavljanje nove lozinke poništavaju
-aktivne sesije tog prodavatelja. Prodajni zapisi i njihova povijest ostaju u bazi. Računi za prijavu još se ne povezuju automatski s postojećim prodajnim
-profilima i dodjelama.
+aktivne sesije tog prodavatelja. Super administrator može povezati račun s
+jednim od četiri postojeća prodajna profila. Povezani prodavatelj u
+korisničkom računu ima prečac **Moj prodajni dan**. Deaktivacija zadržava
+vezu s profilom. Za prijenos najprije odaberi **Bez prodajnog profila** na
+prethodnom računu, a zatim poveži novi račun. Pristup poslovnim podacima,
+dodjele i povijest zapisa ostaju isti.
 
 Prije nadogradnje napravi konzistentnu kopiju SQLite baze. Instalacije sa
 starom shemom zadržavaju postojeće vjerodajnice. Ako stara shema sadrži više

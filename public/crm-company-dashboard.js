@@ -337,7 +337,7 @@
         <div class="team-grid">${sellers(settings).map(seller => sellerCard(seller,{...report,weights:stored.weights},thresholds)).join('')}</div>
         <section class="card team-seller-access" aria-labelledby="team-access-title">
           <div><h3 id="team-access-title">Prijava prodavatelja</h3>
-          <p>Pristup privatnom CRM-u ide preko pozivnice na poslovni e-mail i prijave vlastitim korisničkim računom. Pristup za prodajni tim čeka povezivanje računa i pravila pristupa.</p></div>
+          <p>Prodavatelji se prijavljuju vlastitim računom. Super administrator može povezati račun s postojećim prodajnim profilom.</p></div>
           <a class="btn soft small" target="_top" href="/login?return_to=%2Fcrm.html%23crm%2Fsales">Prijavi se</a>
         </section>
       </section>

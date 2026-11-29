@@ -13,7 +13,7 @@ const adminEmail = 'legacy-admin@example.test';
 const adminPassword = 'legacy admin test password';
 const sellerPassword = 'seller test password';
 const resetPassword = 'reset seller test password';
-const state = { tracto_demo_leads: '[{"id":901,"name":"Synthetic customer"}]' };
+const state = { tracto_demo_leads: '[{"id":901,"name":"Synthetic customer","sellerId":"2","brandOwners":{"traclab":"2"}}]' };
 
 async function availablePort() {
   const socket = createServer().listen(0, '127.0.0.1');
@@ -44,11 +44,11 @@ function seedLegacyDatabase(path) {
   }
 }
 
-async function isolatedCrm(t) {
+async function isolatedCrm(t, seed = seedLegacyDatabase) {
   const directory = mkdtempSync(join(tmpdir(), 'tracto-account-test-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const databasePath = join(directory, 'crm.sqlite');
-  const { legacySession, orphanSession } = seedLegacyDatabase(databasePath);
+  const { legacySession, orphanSession } = seed(databasePath);
   const port = await availablePort();
   const origin = 'http://127.0.0.1:' + port;
 
@@ -122,7 +122,7 @@ test('a legacy administrator survives repeated migration with its session and bu
     assert.equal(response.status, 200);
     const result = await response.json();
     assert.equal(result.canManageAccounts, true);
-    assert.deepEqual(result.account, { name: 'Administrator', role: 'super_admin' });
+    assert.deepEqual(result.account, { name: 'Administrator', role: 'super_admin', salesProfileId: null });
     assert.equal(result.revision, 7);
     assert.deepEqual(result.state, state);
     const signedIn = await crm.login(adminEmail, adminPassword);
@@ -145,7 +145,7 @@ test('only a super admin manages sellers and app data remains shared', async t =
   response = await crm.request(endpoint, { method: 'POST', cookie: admin, payload });
   assert.equal(response.status, 201);
   const { seller } = await response.json();
-  assert.deepEqual(seller, { id: seller.id, role: 'seller', name: 'Synthetic seller', email: 'seller@example.test', active: true });
+  assert.deepEqual(seller, { id: seller.id, role: 'seller', name: 'Synthetic seller', email: 'seller@example.test', active: true, salesProfileId: null });
   assert.ok(seller.id);
   assert.equal((await crm.request('/api/crm/state', { cookie: crm.orphanSession })).status, 401);
   assert.equal((await crm.request(endpoint, { method: 'POST', cookie: admin, payload })).status, 409);
@@ -158,7 +158,7 @@ test('only a super admin manages sellers and app data remains shared', async t =
   response = await crm.request('/api/crm/state', { cookie: session });
   const sellerState = await response.json();
   assert.deepEqual(sellerState.state, state);
-  assert.deepEqual(sellerState.account, { name: 'Synthetic seller', role: 'seller' });
+  assert.deepEqual(sellerState.account, { name: 'Synthetic seller', role: 'seller', salesProfileId: null });
   assert.equal(sellerState.canManageAccounts, false);
   assert.equal(sellerState.isAdmin, true);
   assert.equal((await crm.request('/api/crm/state', { method: 'PUT', cookie: session, payload: { revision: 7, state } })).status, 200);
@@ -190,4 +190,92 @@ test('only a super admin manages sellers and app data remains shared', async t =
   } finally {
     db.close();
   }
+});
+
+test('an admin can link and transfer one existing profile without changing CRM ownership', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const endpoint = '/api/admin/sellers';
+  const first = { name: 'First synthetic seller', email: 'first@example.test', password: sellerPassword };
+  const second = { name: 'Second synthetic seller', email: 'second@example.test', password: sellerPassword };
+  const create = payload => crm.request(endpoint, { method: 'POST', cookie: admin, payload });
+  const update = (id, payload, cookie = admin) => crm.request(endpoint + '/' + id, { method: 'PATCH', cookie, payload });
+
+  assert.equal((await create({ ...first, salesProfileId: '5' })).status, 400);
+  assert.equal((await create({ ...first, salesProfileId: 2 })).status, 400);
+  let response = await create({ ...first, salesProfileId: '2' });
+  assert.equal(response.status, 201);
+  const { seller: owner } = await response.json();
+  assert.equal(owner.salesProfileId, '2');
+  assert.equal((await create({ ...second, salesProfileId: '2' })).status, 409);
+
+  const firstCookie = await crm.login(first.email, sellerPassword);
+  async function sharedState(cookie, expectedProfile) {
+    const result = await (await crm.request('/api/crm/state', { cookie })).json();
+    assert.equal(result.account.salesProfileId, expectedProfile);
+    assert.equal(result.canManageAccounts, false);
+    assert.deepEqual(result.state, state);
+    assert.equal(result.revision, 7);
+  }
+  await sharedState(firstCookie, '2');
+  assert.equal((await update(owner.id, { salesProfileId: '3' }, firstCookie)).status, 403);
+
+  response = await create(second);
+  assert.equal(response.status, 201);
+  const { seller: nextOwner } = await response.json();
+  assert.equal((await update(owner.id, { active: false })).status, 200);
+  assert.equal((await update(nextOwner.id, { salesProfileId: '2' })).status, 409);
+  response = await update(owner.id, { salesProfileId: null });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).seller.salesProfileId, null);
+  assert.equal((await update(nextOwner.id, { salesProfileId: '2' })).status, 200);
+  const secondCookie = await crm.login(second.email, sellerPassword);
+  await sharedState(secondCookie, '2');
+  await crm.restart();
+  await sharedState(secondCookie, '2');
+  assert.equal((await update(nextOwner.id, { salesProfileId: '3' })).status, 200);
+  await sharedState(secondCookie, '3');
+
+  const db = new DatabaseSync(crm.databasePath, { readOnly: true });
+  try {
+    const audit = db.prepare('SELECT action FROM seller_account_audit ORDER BY id').all();
+    assert.deepEqual(audit.map(row => row.action), [
+      'created', 'profile_linked', 'created', 'deactivated', 'profile_unlinked', 'profile_linked', 'profile_changed',
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test('upgrading a database with existing seller accounts leaves their profiles unlinked', async t => {
+  const crm = await isolatedCrm(t, path => {
+    const sessions = seedLegacyDatabase(path);
+    const db = new DatabaseSync(path);
+    try {
+      const salt = randomBytes(16).toString('hex');
+      const passwordHash = scryptSync(sellerPassword, salt, 64).toString('hex');
+      db.exec(`
+        ALTER TABLE users RENAME TO previous_users;
+        CREATE TABLE users(id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, role TEXT NOT NULL, active INTEGER NOT NULL);
+        INSERT INTO users SELECT 'existing-admin', email, 'Administrator', salt, hash, 'super_admin', 1 FROM previous_users;
+        DROP TABLE previous_users;
+      `);
+      db.prepare('INSERT INTO users VALUES (?,?,?,?,?,?,1)').run(
+        'existing-seller', 'existing-seller@example.test', 'Existing seller', salt, passwordHash, 'seller'
+      );
+    } finally {
+      db.close();
+    }
+    return sessions;
+  });
+  const sellerCookie = await crm.login('existing-seller@example.test', sellerPassword);
+  const ownState = await (await crm.request('/api/crm/state', { cookie: sellerCookie })).json();
+  assert.deepEqual(ownState.account, { name: 'Existing seller', role: 'seller', salesProfileId: null });
+  const response = await crm.request('/api/admin/sellers', { cookie: crm.legacySession });
+  assert.equal(response.status, 200);
+  const { sellers } = await response.json();
+  assert.equal(sellers[0].id, 'existing-seller');
+  assert.equal(sellers[0].salesProfileId, null);
+  assert.deepEqual(ownState.state, state);
 });
