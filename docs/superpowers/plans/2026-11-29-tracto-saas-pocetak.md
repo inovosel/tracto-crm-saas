@@ -6,8 +6,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 
 - [x] Ponoviti osnovne HTTP provjere izvorne verzije na izdvojenoj testnoj bazi.
 - [x] Odvojiti stvarne kontakte, referentne skupove, tajne i bazu od Git povijesti.
-- [ ] Potvrditi regresiju spremanja adrese i primijeniti popravak.
-- [ ] Postaviti privatni GitHub repozitorij i automatiziranu provjeru.
+- [x] Potvrditi regresiju spremanja adrese i primijeniti popravak.
+- [x] Postaviti privatni GitHub repozitorij i konfiguraciju za automatsku provjeru.
 - [ ] Pokriti pojedinačne CRM radnje matricom funkcionalne jednakosti prije
   produkcijskog prijelaza.
 - [ ] Dodati lokalne račune za prodavatelje. Svi imaju pristup poslovnim

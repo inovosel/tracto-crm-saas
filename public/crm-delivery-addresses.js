@@ -7,8 +7,44 @@
  function snapshot(values){const address=String(values.shippingAddress||'').trim(),label=String(values.shippingLabel||'').trim();return address?{label,address}:null}
  function summary(order){const x=order?.deliverySnapshot;return x?.address?`<section class="quote-print-note"><h3>Adresa dostave${x.label?' · '+esc(x.label):''}</h3><p>${esc(x.address)}</p></section>`:''}
  const previous=render;render=function(){previous();const root=document.querySelector('[data-partner-record]');if(!root)return;const record=leads.find(x=>String(x.id)===root.dataset.partnerRecord);if(record&&!root.querySelector('[data-delivery-card]'))root.querySelector('.partner-card-hero')?.insertAdjacentHTML('afterend',card(record))};
- document.addEventListener('click',e=>{const edit=e.target.closest('[data-delivery-edit]'),add=e.target.closest('[data-delivery-add]'),remove=e.target.closest('[data-delivery-remove]');if(edit){const record=leads.find(x=>String(x.id)===edit.dataset.deliveryEdit);if(!record)return;openOverlay('Adrese dostave · '+record.name,`<form id="delivery-locations" data-id="${esc(record.id)}"><p>Do 10 lokacija. Upiši punu adresu sa gradom i državom.</p><div data-delivery-rows>${(addresses(record).length?addresses(record):[{}]).map(row).join('')}</div><button class="btn soft small" type="button" data-delivery-add>Dodaj lokaciju</button><p role="alert"></p><button class="btn blue full">Spremi adrese</button></form>`,true)}if(add){const form=add.closest('form');if(form.querySelectorAll('[data-delivery-row]').length>=10){form.querySelector('[role=alert]').textContent='Najviše 10 lokacija.';return}form.querySelector('[data-delivery-rows]').insertAdjacentHTML('beforeend',row())}if(remove)remove.closest('[data-delivery-row]').remove()});
- document.addEventListener('submit',e=>{if(e.target.id!=='delivery-locations')return;e.preventDefault();const form=e.target,record=leads.find(x=>String(x.id)===form.dataset.id);if(!record)return;try{const list=read(form);record.deliveryAddresses=list;record.deliveryAddress=list[0]?.address||'';save();closeOverlay();crmRequestRender();toast('Adrese dostave spremljene.')}catch(error){form.querySelector('[role=alert]').textContent=error.message}});
+ document.addEventListener('click',e=>{const edit=e.target.closest('[data-delivery-edit]'),add=e.target.closest('[data-delivery-add]'),remove=e.target.closest('[data-delivery-remove]');if(edit){const record=leads.find(x=>String(x.id)===edit.dataset.deliveryEdit);if(!record)return;openOverlay('Adrese dostave · '+record.name,`<form id="delivery-locations" data-id="${esc(record.id)}"><p>Do 10 lokacija. Upiši punu adresu sa gradom i državom.</p><fieldset data-delivery-fields aria-label="Lokacije dostave" style="border:0;padding:0;margin:0;min-inline-size:0"><div data-delivery-rows>${(addresses(record).length?addresses(record):[{}]).map(row).join('')}</div><button class="btn soft small" type="button" data-delivery-add>Dodaj lokaciju</button></fieldset><p role="alert"></p><button type="submit" class="btn blue full">Spremi adrese</button></form>`,true)}if(add){const form=add.closest('form');if(form.querySelectorAll('[data-delivery-row]').length>=10){form.querySelector('[role=alert]').textContent='Najviše 10 lokacija.';return}form.querySelector('[data-delivery-rows]').insertAdjacentHTML('beforeend',row())}if(remove)remove.closest('[data-delivery-row]').remove()});
+ document.addEventListener('submit', async event => {
+   const form = event.target;
+   if (form.id !== 'delivery-locations') return;
+   event.preventDefault();
+
+   const record = leads.find(item => String(item.id) === form.dataset.id);
+   const submit = form.querySelector('button[type=submit]');
+   if (!record || submit.disabled) return;
+
+   const fields = form.querySelector('[data-delivery-fields]');
+   const errorMessage = form.querySelector('[role=alert]');
+   errorMessage.textContent = '';
+
+   try {
+     const list = read(form);
+     submit.disabled = true;
+     fields.disabled = true;
+     record.deliveryAddresses = list;
+     record.deliveryAddress = list[0]?.address || '';
+     save();
+
+     if (!await crmStore.flush()) {
+       errorMessage.textContent = 'Spremanje adresa nije potvrđeno. Provjeri status spremanja.';
+       return;
+     }
+     if (form.isConnected) {
+       closeOverlay();
+       crmRequestRender();
+     }
+     toast('Adrese dostave spremljene.');
+   } catch (error) {
+     errorMessage.textContent = error.message;
+   } finally {
+     fields.disabled = false;
+     submit.disabled = false;
+   }
+ });
  document.addEventListener('change',e=>{if(!e.target.matches('[data-order-delivery]'))return;const form=e.target.closest('form'),record=leads.find(x=>String(x.id)===form.elements.customerId.value),location=addresses(record)[Number(e.target.value)];if(e.target.value==='custom'||!location)return;form.elements.shippingAddress.value=location.address;form.elements.shippingLabel.value=location.label});
  window.TractoDelivery={addresses,read,fields,snapshot,summary};
 })();

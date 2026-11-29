@@ -1,0 +1,33 @@
+name: Standalone CRM
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.mjs
+          find public -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run regression tests
+        run: node --test tests/*.test.mjs
+      - name: Run HTTP smoke tests with disposable SQLite data
+        shell: bash
+        run: |
+          smoke_dir=$(mktemp -d)
+          ADMIN_EMAIL=audit@example.test ADMIN_PASSWORD=tracto-audit-temp-2026 \
+            APP_URL=http://127.0.0.1:18094 PORT=18094 DATA_DIR="$smoke_dir" node server.mjs > "$smoke_dir/server.log" 2>&1 &
+          smoke_pid=$!
+          trap 'kill "$smoke_pid" 2>/dev/null || true; rm -rf "$smoke_dir"' EXIT
+          curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/login >/dev/null
+          python3 tests/http-smoke.py http://127.0.0.1:18094 full
