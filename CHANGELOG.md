@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Narudžbe i ponude mogu se pretražiti po kupcu ili broju dokumenta te
+  filtrirati po statusu. Mobilni prikaz zadržava sva polja i radnje bez
+  bočnog pomicanja. Lokalna provjera nacrta nalazi se iznad stavki.
+
 - Katalog proizvoda najprije prikazuje pretragu i filtre. Pretraga i filtri
   zadržavaju fokus tipkovnice, a broj rezultata dostupan je čitaču zaslona.
   Ručni unos i uvoz nalaze se u odjeljku Upravljanje katalogom.

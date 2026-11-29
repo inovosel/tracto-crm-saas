@@ -18,7 +18,27 @@
   };
   const amountDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split('-').reverse().join('.')+'.' : date;
   const total = order => order.items.reduce((sum,item) => sum + Math.round(item.quantity * item.netPrice * 100),0)/100;
-  const status = document => document?.convertedAt ? 'Zatvorena · pretvorena u narudžbu' : document?.declinedAt ? 'Ponuda odbijena' : document?.sentAt ? 'Ponuda poslana' : document?.remote ? 'Nacrt u e-računima' : document?.attempted ? 'Prijenos za provjeru' : 'Lokalni nacrt';
+  const statusLabels = {
+    draft:'Lokalni nacrt',
+    attempted:'Prijenos za provjeru',
+    remote:'Nacrt u e-računima',
+    sent:'Ponuda poslana',
+    declined:'Ponuda odbijena',
+    converted:'Zatvorena · pretvorena u narudžbu',
+  };
+  const documentStatus = document => document?.convertedAt ? 'converted' : document?.declinedAt ? 'declined'
+    : document?.sentAt ? 'sent' : document?.remote ? 'remote' : document?.attempted ? 'attempted' : 'draft';
+  const status = document => statusLabels[documentStatus(document)];
+  const filtersByKind = {
+    orders:{ query:'', status:'all' },
+    quotes:{ query:'', status:'all' },
+  };
+  const normalizeSearch = value => String(value??'').normalize('NFD').toLocaleLowerCase('hr')
+    .replace(/\p{M}/gu,'').replace(/đ/g,'d');
+  const integrationStatus = () => integration===undefined ? 'Provjera dostupnosti prijenosa u e-račune…'
+    : integration ? 'Dostupan je prijenos narudžbi u e-račune kao nacrta.'
+    : 'Prijenos narudžbi u e-račune je isključen.';
+
   let integration;
   let checking;
   let currentDocument;
@@ -47,9 +67,7 @@
       integration = response.ok && (await response.json()).enabled === true;
     }).catch(() => {integration = false;}).finally(() => {
       checking=undefined;
-      if ($('#sales-erp-status')) $('#sales-erp-status').textContent = integration
-        ? 'Prijenos narudžbi u e-račune je dostupan. Narudžbe se prenose kao nacrti.'
-        : 'API prijenos nije aktivan. Nacrti se spremaju u cloud CRM-u.';
+      if ($('#sales-erp-status')) $('#sales-erp-status').textContent = integrationStatus();
       if (currentDocument && !currentDocument.quote && $('#sales-document-preview')) showDocument(currentDocument.id);
     }).then(()=>integration);
     return checking;
@@ -296,6 +314,13 @@
         ${document.remote ? `<br>e-računi · ${esc(document.remote.number || document.remote.id)}` : ''}
         ${quote && (!order.quoteOnly || order.remote) ? `<br>Vezna narudžba · ${orderNumber(order)}${order.remote ? ' / '+esc(order.remote.number||order.remote.id) : ''}` : ''}</div>
       <p class="note"><strong>${esc(data.buyer.name)}</strong><br>${esc([data.buyer.street,data.buyer.postalCode,data.buyer.city,data.buyer.country].filter(Boolean).join(' · '))}</p>${window.TractoDelivery?.summary(data)||''}
+      ${canCheck ? `<section class="sales-readiness" data-order-readiness="${esc(id)}" aria-labelledby="sales-readiness-heading">
+        <h3 id="sales-readiness-heading">Provjera prije prijenosa</h3>
+        <p>Provjeri podatke spremljenog nacrta u CRM-u. Šifre artikala možeš zasebno provjeriti uz svaku stavku.</p>
+        <button type="button" class="btn soft" data-sales-doc="check-readiness" data-id="${esc(id)}"
+          aria-disabled="${checkingOrders.has(id)}">Provjeri podatke za e-račune</button>
+        <div class="sales-readiness-result" role="status" aria-atomic="true"></div>
+      </section>` : ''}
       ${chooseItems?'<p class="note"><strong>Prihvaćene stavke</strong> · Ostavi označene samo artikle koje je kupac prihvatio.</p>':''}
       ${data.items.map((item,index)=>{
         const number = index + 1;
@@ -337,11 +362,6 @@
         ${quote&&!busy&&!document.declinedAt?actionButton(order.quote.convertedAt?'order':'convert-quote',id,order.quote.convertedAt?'Otvori narudžbu kupca':'Pretvori u narudžbu kupca','blue'):''}
         ${canSync?actionButton('sync-order',id,order.attempted?'Provjeri / ponovi prijenos':'Prenesi narudžbu u e-račune','blue'):''}
       </div>
-      ${canCheck ? `<div class="sales-readiness" data-order-readiness="${esc(id)}">
-        <button type="button" class="btn soft" data-sales-doc="check-readiness" data-id="${esc(id)}"
-          ${checkingOrders.has(id) ? 'disabled' : ''}>Provjeri podatke za e-račune</button>
-        <div class="sales-readiness-result" role="status" aria-atomic="true"></div>
-      </div>` : ''}
       </section>`);
     if (!quote) checkIntegration();
   }
@@ -361,29 +381,118 @@
   };
   window.crmSentQuoteItems = documents => documents.filter(order=>order.quote?.sentAt)
     .map(order=>quoteContent(order).items);
-  function documentsPage(quotes) {
+  function salesDocumentResults(kind) {
+    const quotes = kind==='quotes';
+    const filters = filtersByKind[kind];
     const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
-    return heading(quotes?'Ponude kupcima':'Narudžbe kupaca',
-      quotes?'Izradi ponudu, ispiši je ili pretvori u narudžbu kupca.':'Izradite narudžbu kupca i iz nje pripremite ponudu.',
-      quotes?'sales-new-quote':'neworder',quotes?'Nova ponuda':'Nova narudžba kupca')+
-      `<div class="buttons"><a class="btn ${quotes?'soft':'blue'} small" href="#crm/orders">Narudžbe kupaca</a>
-        <a class="btn ${quotes?'blue':'soft'} small" href="#crm/quotes">Ponude kupcima</a>
-        <a class="btn soft small" href="#crm/requests">Upiti iz webshopa</a></div>
-      <p id="sales-erp-status" class="note" role="status">${integration === undefined ? 'Provjera e-računi API-ja…'
-        :integration ? 'Prijenos narudžbi u e-račune je dostupan. Narudžbe se prenose kao nacrti.'
-        :'API prijenos nije aktivan. Nacrti se spremaju u cloud CRM-u.'}</p>
-      <section class="card tablecard"><div class="tablewrap"><table><thead><tr>
-      <th>Dokument</th><th>Kupac</th><th>Datum</th><th>Ukupno bez PDV-a</th><th>Status</th><th>Veza / akcija</th></tr></thead><tbody>
-      ${documents.map(order => {
-        const document = quotes ? order.quote : order;
-        const data = quotes ? quoteContent(order) : order;
-        return `<tr><td><strong>${quotes?quoteNumber(order):orderNumber(order)}</strong>${document.remote?`<small>e-računi · ${esc(document.remote.number||document.remote.id)}</small>`:''}</td>
-        <td>${esc(data.buyer.name)}</td><td>${esc(document.date)}</td><td>${money(total(data))}</td>
-        <td>${status(document)}</td><td>${actionButton(quotes?'quote':'order',order.id,'Otvori')}
-        ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'):actionButton(order.quote?'quote':'create-quote',order.id,order.quote?'Ponuda':'Izradi ponudu')}</td></tr>`;
-      }).join('')||`<tr><td colspan="6" class="empty">${quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.'}</td></tr>`}
-      </tbody></table></div></section>`;
+    const query = normalizeSearch(filters.query);
+    const matches = documents.map(order=>({
+      order,
+      document:quotes?order.quote:order,
+      data:quotes?quoteContent(order):order,
+      number:quotes?quoteNumber(order):orderNumber(order),
+    })).filter(({document,data,number})=>
+      (filters.status==='all'||documentStatus(document)===filters.status)
+      && (!query||[number,data.buyer.name,document.remote?.number,document.remote?.id]
+        .some(value=>normalizeSearch(value).includes(query)))
+    );
+    return {
+      count:`${matches.length} od ${documents.length} ${quotes?'ponuda':'narudžbi'}`,
+      rows:matches.map(({order,document,data,number})=>
+        `<tr role="row"><th scope="row" role="rowheader"><strong>${number}</strong>${document.remote?`<small>e-računi · ${esc(document.remote.number||document.remote.id)}</small>`:''}</th>
+        <td role="cell" class="sales-document-buyer">${salesMobileLabel('Kupac')}${esc(data.buyer.name)}</td>
+        <td role="cell">${salesMobileLabel('Datum')}${esc(amountDate(document.date))}</td>
+        <td role="cell" class="sales-document-amount">${salesMobileLabel('Ukupno bez PDV-a')}<span>${money(total(data))}</span></td>
+        <td role="cell" class="sales-document-stage">${salesMobileLabel('Status')}<span>${status(document)}</span></td>
+        <td role="cell" class="sales-document-actions"><div>
+          ${actionButton(quotes?'quote':'order',order.id,'Otvori')}
+          ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'):actionButton(order.quote?'quote':'create-quote',order.id,order.quote?'Ponuda':'Izradi ponudu')}
+        </div></td></tr>`
+      ).join('') || `<tr role="row"><td role="cell" colspan="6" class="empty sales-document-empty">${documents.length
+        ? (quotes?'Nema ponuda za odabrane filtre.':'Nema narudžbi za odabrane filtre.')
+        : (quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.')}</td></tr>`,
+    };
   }
+
+  function salesMobileLabel(label) {
+    return `<span class="sales-document-mobile-label" aria-hidden="true">${label}</span>`;
+  }
+
+  function documentsPage(quotes) {
+    const kind = quotes?'quotes':'orders';
+    const filters = filtersByKind[kind];
+    const results = salesDocumentResults(kind);
+    const title = quotes?'Ponude kupcima':'Narudžbe kupaca';
+    const searchLabel = quotes?'Pretraži ponude':'Pretraži narudžbe';
+    const choices = quotes?['draft','sent','declined','converted']:['draft','attempted','remote'];
+    return heading(title,
+      quotes?'Izradi ponudu, ispiši je ili pretvori u narudžbu kupca.':'Izradi narudžbu kupca i iz nje pripremi ponudu.',
+      quotes?'sales-new-quote':'neworder',quotes?'Nova ponuda':'Nova narudžba kupca')+
+      `<nav class="buttons" aria-label="Prodajni dokumenti">
+        <a class="btn ${quotes?'soft':'blue'} small" href="#crm/orders" ${quotes?'':'aria-current="page"'}>Narudžbe kupaca</a>
+        <a class="btn ${quotes?'blue':'soft'} small" href="#crm/quotes" ${quotes?'aria-current="page"':''}>Ponude kupcima</a>
+        <a class="btn soft small" href="#crm/requests">Upiti iz webshopa</a>
+      </nav>
+      <p id="sales-erp-status" class="sales-erp-status" role="status">${integrationStatus()}</p>
+      <section class="card sales-document-list" data-sales-document-list="${kind}">
+        <form id="sales-document-filters" role="search" aria-label="${searchLabel}">
+          <div class="sales-document-field">
+            <label for="sales-document-query">${searchLabel}</label>
+            <input id="sales-document-query" name="query" type="search" value="${esc(filters.query)}" placeholder="Kupac ili broj">
+          </div>
+          <button type="submit" class="btn blue">Pretraži</button>
+          <div class="sales-document-field">
+            <label for="sales-document-stage">Status</label>
+            <select id="sales-document-stage" name="stage">
+              <option value="all">Svi statusi</option>
+              ${choices.map(value=>`<option value="${value}" ${filters.status===value?'selected':''}>${statusLabels[value]}</option>`).join('')}
+            </select>
+          </div>
+        </form>
+        <div class="sales-document-summary">
+          <p class="sales-document-count" role="status" aria-atomic="true">${results.count}</p>
+          <button type="button" form="sales-document-filters" class="btn soft small" data-sales-filter-reset>Poništi filtre</button>
+        </div>
+        <div class="sales-document-table">
+          <table role="table" aria-label="${title}">
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader">Dokument</th><th scope="col" role="columnheader">Kupac</th>
+              <th scope="col" role="columnheader">Datum</th><th scope="col" role="columnheader">Ukupno bez PDV-a</th>
+              <th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Radnje</th>
+            </tr></thead>
+            <tbody role="rowgroup">${results.rows}</tbody>
+          </table>
+        </div>
+      </section>`;
+  }
+
+  function applySalesDocumentFilters(form) {
+    const root = form.closest('[data-sales-document-list]');
+    const kind = root.dataset.salesDocumentList;
+    const {query,stage} = form.elements;
+    Object.assign(filtersByKind[kind],{query:query.value.trim(),status:stage.value});
+    const results = salesDocumentResults(kind);
+    root.querySelector('.sales-document-count').textContent = results.count;
+    root.querySelector('tbody').innerHTML = results.rows;
+  }
+
+  document.addEventListener('submit',event=>{
+    if (event.target.id!=='sales-document-filters') return;
+    event.preventDefault();
+    applySalesDocumentFilters(event.target);
+  });
+  document.addEventListener('change',event=>{
+    if (event.target.id==='sales-document-stage') applySalesDocumentFilters(event.target.form);
+  });
+  document.addEventListener('click',event=>{
+    const reset = event.target.closest('[data-sales-filter-reset]');
+    if (!reset) return;
+    const form = reset.form;
+    form.elements.query.value = '';
+    form.elements.stage.value = 'all';
+    applySalesDocumentFilters(form);
+    form.elements.query.focus();
+  });
 
   const legacyOrders = renderOrders;
   renderOrders = function () {
@@ -586,7 +695,7 @@
     const update = (message, issues = []) => {
       const panel = $('#sales-document-preview [data-order-readiness]');
       if (panel?.dataset.orderReadiness !== id) return;
-      panel.querySelector('button').disabled = checkingOrders.has(id);
+      panel.querySelector('button').setAttribute('aria-disabled',String(checkingOrders.has(id)));
       const result = panel.querySelector('[role="status"]');
       const title = document.createElement('strong');
       title.textContent = message;
@@ -620,7 +729,7 @@
         if (typeof report.ready !== 'boolean' || !Array.isArray(report.issues)) return;
         issues = report.issues;
         message = report.ready
-          ? 'Podaci spremljenog nacrta prošli su lokalnu provjeru. Prijenos je i dalje isključen.'
+          ? 'Podaci spremljenog nacrta prošli su lokalnu provjeru.'
           : 'Prije prijenosa ispravi navedene podatke.';
       }
     } catch {
