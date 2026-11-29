@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Dodana je izrada PostgreSQL kopije dok CRM radi i obnova u zasebnu
+  praznu instancu. Kopija uključuje poslovne podatke, račune i audit.
+  Aktivne sesije ostaju izvan kopije.
+
 - Zasebne Compose instance sada koriste vlastite konfiguracije i volumene
   iz zajedničkog repozitorija. Dodane su upute za VPS i automatska provjera
   odvajanja računa, sesija, izvora i spremljenih podataka.

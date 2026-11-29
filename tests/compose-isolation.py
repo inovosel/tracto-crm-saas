@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import stat
 import subprocess
 import tempfile
 import urllib.error
@@ -13,6 +14,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / 'scripts' / 'compose-instance.sh'
+PG_BACKUP = ROOT / 'scripts' / 'postgres-backup.sh'
 STATE = '/api/crm/state'
 
 
@@ -94,6 +96,56 @@ def save_marker(base, cookie, name):
     return marker
 
 
+def verify_postgres_restore(source, base, cookie, temporary, suffix):
+    auth = {'Cookie': cookie, 'Origin': base, 'Content-Type': 'application/json'}
+    status, _, body = request(base, '/api/admin/sellers', method='POST', headers=auth,
+                               data=json.dumps({'name': 'Backup seller', 'email': 'backup-seller@example.test',
+                                                'password': 'synthetic-restore-password', 'salesProfileId': '2'}).encode())
+    assert status == 201, status
+    seller = json.loads(body)['seller']
+    assert request(base, '/api/crm/exports', method='POST', headers=auth)[0] == 200
+
+    def exports(origin, session):
+        status, _, body = request(origin, '/api/admin/crm-exports', headers={'Cookie': session})
+        assert status == 200, status
+        return json.loads(body)['exports']
+
+    expected_state = snapshot(base, cookie)
+    expected_exports = exports(base, cookie)
+    archive = temporary / 'beta postgres.dump'
+    assert PG_BACKUP.is_file(), 'PostgreSQL backup launcher is missing'
+
+    def backup(action, project, path, check=True):
+        name, directory, _ = project
+        return subprocess.run([str(PG_BACKUP), action, name, str(directory), str(path)], check=check)
+
+    backup('create', source, archive)
+    assert stat.S_IMODE(archive.stat().st_mode) == 0o600
+    assert backup('create', source, archive, check=False).returncode != 0
+    assert snapshot(base, cookie) == expected_state
+
+    target = (f'test-{suffix}-restore', temporary / 'restore config', True)
+    restored_base = prepare(target[1], 'restore', available_ports()[0])
+    try:
+        compose(*target, 'up', '-d', '--wait', '--wait-timeout', '60', 'postgres')
+        invalid = temporary / 'invalid.dump'
+        invalid.write_text('invalid archive')
+        assert backup('restore', target, invalid, check=False).returncode != 0
+        backup('restore', target, archive)
+        compose(*target, 'up', '-d', '--build', '--wait', '--wait-timeout', '60', 'crm')
+        assert request(restored_base, STATE, headers={'Cookie': cookie})[0] == 401
+        restored_cookie = login(restored_base, 'beta', 303)
+        assert snapshot(restored_base, restored_cookie) == expected_state
+        assert exports(restored_base, restored_cookie) == expected_exports
+        status, _, body = request(restored_base, '/api/admin/sellers', headers={'Cookie': restored_cookie})
+        assert status == 200 and seller in json.loads(body)['sellers']
+        assert backup('restore', target, archive, check=False).returncode != 0
+        assert snapshot(restored_base, restored_cookie) == expected_state
+        print('PASS PostgreSQL live backup and restore preserve state, accounts and audit without old sessions', flush=True)
+    finally:
+        compose(*target, 'down', '-v', '--rmi', 'local', '--timeout', '2', check=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--postgres-beta', action='store_true')
@@ -127,6 +179,8 @@ def main():
             assert snapshot(alpha, alpha_cookie)['state']['tracto_demo_activities'] == alpha_marker
             assert snapshot(beta, beta_cookie)['state']['tracto_demo_activities'] == beta_marker
             print('PASS separate credentials, sessions, reference files and persistent state', flush=True)
+            if postgres_beta:
+                verify_postgres_restore(projects[1], beta, beta_cookie, Path(tmp), suffix)
         finally:
             for project in projects:
                 compose(*project, 'down', '-v', '--rmi', 'local', '--timeout', '2', check=False)

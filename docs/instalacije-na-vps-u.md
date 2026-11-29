@@ -68,7 +68,7 @@ jednu instancu zamijeni kolačić druge. [RFC 6265, odjeljak 8.5](https://www.rf
 
 - Pokreći `ps`, `logs`, `exec` i `cp` preko iste skripte s pripadajućim
   imenom i direktorijem. Primijeni postupak za [SQLite kopije](../README.md)
-  ili dokumentirani `pg_dump` i obnovu za PostgreSQL.
+  ili [PostgreSQL kopije](../README.md#postgresql-sigurnosna-kopija-i-obnova).
 - Čuvaj kopije u zasebnim, privatnim lokacijama za svakog klijenta. Odredi
   rokove čuvanja kopija i redovno provjeri obnovu na izdvojenoj instanci.
 - `python3 tests/compose-isolation.py` provjerava izolaciju dviju testnih

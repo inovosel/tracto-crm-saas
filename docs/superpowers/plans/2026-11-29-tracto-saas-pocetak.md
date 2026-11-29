@@ -15,6 +15,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   podacima. Super admin jedini upravlja računima drugih prodavatelja.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
   zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
+- [x] Provjeriti PostgreSQL kopiju aktivne instance i obnovu u praznu
+  instancu sa sintetičkim podacima i praznom tablicom sesija.
 - [x] Pripremiti i provjeriti prijenos sintetičke SQLite kopije u PostgreSQL.
 - [x] Povezati CRM poslužitelj s PostgreSQL-om kroz opcionalnu Compose
   konfiguraciju i provjeriti HTTP tokove na novoj i probno migriranoj instanci.

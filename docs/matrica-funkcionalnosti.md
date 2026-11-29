@@ -20,7 +20,7 @@ relevantne.
 | Artikli, brendovi i novosti | Katalog, pretraga po šifri, ručni unos i CSV uvoz provjereni su u Chromeu | Usporediti artikle i varijante. Probati XLSX, ažuriranje podataka i prikaz novosti nakon uvoza. |
 | Webshop upiti, kampanje i mail tokovi | Inventar putanja i modula. HTTP provjera lokalne instance obuhvaća stanje nedostupne Gmail integracije. | Provjeriti radni tijek upita, kampanje i Gmail prečace s postojećim poslovnim postavkama. |
 | Kopije, uvoz i povijest izvoza | Provjeren izvoz za obje uloge, administratorska povijest i oporavak iz preglednika | Ponoviti uvoz u praznu instancu i obnovu kopije koja pripada konkretnom klijentu. |
-| Zasebne instance, baze i migracija | Provjerene odvojene Compose instance, obnova SQLite kopije i migracija sintetičkih podataka u PostgreSQL | Ponoviti obnovu i usporedbu ključnih podataka na odobrenoj kopiji aktivnog volumena. |
+| Zasebne instance, baze i migracija | Provjerene odvojene Compose instance, obnova SQLite i PostgreSQL kopija te migracija sintetičkih podataka u PostgreSQL | Ponoviti obnovu i usporedbu ključnih podataka na odobrenoj kopiji aktivnog volumena. |
 | e-računi | Čitanje konfigurirane šifre, lokalna provjera nacrta i provjera šifre stavke | Na odobrenom testnom računu utvrditi status prenesene narudžbe, ponašanje nakon prekida i preslikavanje cijena i adresa. |
 
 Pri pojedinoj provjeri zabilježi ulogu, korištenu kopiju, očekivani ishod,

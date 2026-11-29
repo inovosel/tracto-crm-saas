@@ -46,7 +46,7 @@ jobs:
           PGUSER: tracto_test
           PGPASSWORD: temporary-ci-password
         run: node --test tests/postgres-migration.integration.mjs
-      - name: Check isolation between two Compose instances
+      - name: Check Compose isolation and PostgreSQL restore
         run: python3 tests/compose-isolation.py --postgres-beta
       - name: Run HTTP smoke tests with disposable SQLite data
         shell: bash

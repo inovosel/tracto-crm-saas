@@ -152,6 +152,41 @@ instalacije bez Dockera koristi `node db-backup.mjs create PUTANJA` ili
 `DATA_DIR=./obnova node db-backup.mjs restore PUTANJA`. Na obnovljenu bazu
 aplikaciju usmjeri vrijednošću `DATA_DIR`.
 
+## PostgreSQL sigurnosna kopija i obnova
+
+U Docker instalaciji alat koristi PostgreSQL klijent iz kontejnera.
+Kopija se izrađuje dok je CRM dostupan. Obuhvaća poslovno stanje, račune,
+hashove lozinki, prodajne profile i audit. Tablica aktivnih sesija u kopiji
+ostaje prazna. `pg_dump` čita konzistentan prikaz baze tijekom rada CRM-a.
+[PostgreSQL 17 dokumentacija za pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
+
+Za izvor koristi identifikator i direktorij postojeće PostgreSQL instance.
+Pripremi privatni direktorij za kopije i odaberi novo ime arhive.
+
+```sh
+umask 077
+mkdir -p backups
+backup_file="./backups/tracto-$(date -u +%Y%m%dT%H%M%SZ).dump"
+scripts/postgres-backup.sh create tracto /srv/tracto/tracto "$backup_file"
+```
+
+Za obnovu pripremi novi direktorij instance s vlastitom `.env` datotekom,
+portom i adresom. Podigni samo PostgreSQL kako bi odredište ostalo prazno
+do obnove. Upotrijebi pouzdanu arhivu izrađenu ovim alatom.
+
+```sh
+scripts/compose-instance.sh tracto-proba /srv/tracto/tracto-proba --postgres up -d --wait postgres
+scripts/postgres-backup.sh restore tracto-proba /srv/tracto/tracto-proba "$backup_file"
+scripts/compose-instance.sh tracto-proba /srv/tracto/tracto-proba --postgres up -d --build --wait
+```
+
+Obnova u jednoj transakciji odbija odredište koje već ima CRM shemu.
+Nakon obnove prijavi se izvornim CRM računom i provjeri poslovne podatke,
+prodajne profile i audit. Postavke `.env`, PostgreSQL lozinke i
+`instance-data/` čuvaju se odvojeno. Arhiva uključuje osobne podatke i
+hashove lozinki. Čuvaj je u šifriranoj pohrani s ograničenim pristupom.
+[PostgreSQL 17 dokumentacija za pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html)
+
 ## Probni prijenos na PostgreSQL
 
 Alat za migraciju prenosi kopiju trenutačne
@@ -179,9 +214,7 @@ psql -X -c 'SELECT revision FROM tracto.snapshot; SELECT count(*) FROM tracto.us
 Uvoz je jedna transakcija. Popunjena odredišna baza ili nevaljana kopija
 zaustavljaju prijenos. PostgreSQL probnu bazu zaštiti kao i SQLite kopiju.
 Prije produkcijskog prijelaza ponovi postupak na odobrenoj kopiji stvarnih
-podataka i potvrdi CRM radnje. Za kopije PostgreSQL instance koristi
-`pg_dump` i probnu obnovu s `pg_restore`. Postupak za SQLite iznad
-odnosi se na SQLite instancu.
+podataka i potvrdi CRM radnje. Za PostgreSQL kopije koristi [postupak iznad](#postgresql-sigurnosna-kopija-i-obnova).
 
 ## Izvorni repozitorij i podaci instalacije
 
