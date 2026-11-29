@@ -32,7 +32,11 @@ function mount({ configured, fetch }) {
 test('the admin panel explains missing settings before any request', () => {
   const ui = mount({ configured: false, fetch: () => assert.fail('unexpected request') });
   assert.match(ui.render(), /Veza nije postavljena/);
-  assert.match(ui.render(), /API korisničko ime.*tajni ključ.*token.*šifru/s);
+  assert.match(ui.render(), /<section[^>]+aria-labelledby="eracuni-settings-heading"/);
+  assert.match(ui.render(), /<h2 id="eracuni-settings-heading">e-računi<\/h2>/);
+  for (const name of ['ERACUNI_API_USERNAME', 'ERACUNI_API_SECRET_KEY', 'ERACUNI_API_TOKEN', 'ERACUNI_PROBE_PRODUCT_CODE']) {
+    assert.match(ui.render(), new RegExp(name));
+  }
 });
 
 test('a check stays visible when the admin panel is redrawn during the request', async () => {

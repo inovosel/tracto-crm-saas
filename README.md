@@ -40,7 +40,8 @@ U privatnu `.env` datoteku servera unesi `ERACUNI_API_USERNAME`,
 računu. Vrijednosti ostaju na poslužitelju.
 
 Nakon ponovnog stvaranja CRM kontejnera kao super administrator otvori
-**Admin → e-računi → Provjeri vezu s e-računima**. Provjera poziva
+**Postavke → e-računi → Provjeri vezu s e-računima**. Ista je provjera
+dostupna u Adminu. Provjera poziva
 `ProductGetByCode` i u sučelje vraća samo ishod. Prijenos narudžbi u
 e-račune zasad ostaje isključen. [Službena referenca Product API-ja](https://e-racuni.com/Croatian/WikiPage?page=WS+API+Product&lang=Croatian&action=print)
 

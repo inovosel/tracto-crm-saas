@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodan vidljiv odjeljak e-računi pri vrhu Postavki, s provjerom veze
+  i popisom potrebnih postavki servera.
+
 - Stanje veze s e-računima vidljivo je prije klika. Rezultat provjere
   ostaje prikazan i kad se Admin ponovno iscrta.
 

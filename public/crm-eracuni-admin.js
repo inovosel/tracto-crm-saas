@@ -1,5 +1,5 @@
 (() => {
-  const setup = 'Na serveru postavi API korisničko ime, tajni ključ, token tvrtke i šifru provjernog artikla.';
+  const setup = 'Za provjeru popuni navedene postavke na serveru i ponovno izradi CRM kontejner.';
   const messages = new Map([
     ['ready', ['Veza još nije provjerena', 'Provjera čita jedan artikl prema šifri postavljenoj na serveru.']],
     ['setup_required', ['Veza nije postavljena', setup]],
@@ -18,13 +18,21 @@
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
     const [title, description] = message();
-    return `<section class="card partner-card-section" data-eracuni-panel>
-      <h2>e-računi</h2>
+    return `<section class="card partner-card-section crm-eracuni-panel" data-eracuni-panel aria-labelledby="eracuni-settings-heading">
+      <h2 id="eracuni-settings-heading">e-računi</h2>
       <div class="crm-eracuni-status" role="status" aria-atomic="true">
         <strong data-eracuni-status-title>${title}</strong>
         <span data-eracuni-status-text>${description}</span>
       </div>
-      <button type="button" class="btn soft small" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>Provjeri vezu s e-računima</button>
+      <button type="button" class="btn blue" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>Provjeri vezu s e-računima</button>
+      <h3>Postavljanje na serveru</h3>
+      <p>U privatnu datoteku <code>.env</code> unesi podatke iz e-računa i šifru artikla za provjeru.</p>
+      <dl class="crm-eracuni-config">
+        <div><dt>API korisničko ime</dt><dd><code>ERACUNI_API_USERNAME</code></dd></div>
+        <div><dt>API tajni ključ</dt><dd><code>ERACUNI_API_SECRET_KEY</code></dd></div>
+        <div><dt>API token tvrtke</dt><dd><code>ERACUNI_API_TOKEN</code></dd></div>
+        <div><dt>Šifra postojećeg artikla</dt><dd><code>ERACUNI_PROBE_PRODUCT_CODE</code></dd></div>
+      </dl>
     </section>`;
   }
 

@@ -196,6 +196,22 @@
   .seller-day li > .seller-day-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
+.crm-eracuni-panel {
+  margin-bottom: 20px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.crm-eracuni-panel #eracuni-settings-heading {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.crm-eracuni-panel h3 {
+  margin: 20px 0 6px;
+  font-size: 1.125rem;
+}
+.crm-eracuni-panel > p {
+  margin: 0;
+}
 .crm-eracuni-status {
   display: grid;
   gap: 4px;
@@ -208,4 +224,17 @@
 }
 .crm-eracuni-status [data-eracuni-status-text]:empty {
   display: none;
+}
+.crm-eracuni-config {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 10px 24px;
+  margin: 12px 0 0;
+}
+.crm-eracuni-config dt {
+  font-weight: 600;
+}
+.crm-eracuni-config dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
