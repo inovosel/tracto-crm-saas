@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Uz stavke spremljenog nacrta dodana provjera šifre u katalogu e-računa,
+  bez slanja narudžbe, podataka kupca, količina i cijena.
+
 - Dodana lokalna provjera spremljenog nacrta narudžbe, s popisom podataka
   kupca i stavki koje treba ispraviti prije prijenosa u e-račune.
 

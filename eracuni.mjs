@@ -13,8 +13,10 @@ async function readProduct(response) {
   let credentialsRejected = false;
   let productNotFound = false;
   let productCode = '';
+  let productStatus = '';
   let codes = 0;
   const atCode = () => path.length === 3 && path[1] === 'Product' && path[2] === 'productCode';
+  const atStatus = () => path.length === 3 && path[1] === 'Product' && path[2] === 'status';
   parser.on('doctype', () => { throw new Error('Unexpected XML document type'); });
   parser.on('opentag', tag => {
     if (!path.length) {
@@ -31,9 +33,12 @@ async function readProduct(response) {
     }
   });
   parser.on('closetag', () => path.pop());
-  const readCode = value => { if (atCode()) productCode += value; };
-  parser.on('text', readCode);
-  parser.on('cdata', readCode);
+  const readField = value => {
+    if (atCode()) productCode += value;
+    if (atStatus()) productStatus += value;
+  };
+  parser.on('text', readField);
+  parser.on('cdata', readField);
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -53,12 +58,16 @@ async function readProduct(response) {
   } finally {
     reader.releaseLock();
   }
-  return { status, credentialsRejected, productNotFound, productCode: codes === 1 ? productCode.trim() : null };
+  const inactive = ['inactive', 'false'].includes(productStatus.trim().toLowerCase());
+  return { status, credentialsRejected, productNotFound, inactive, productCode: codes === 1 ? productCode.trim() : null };
 }
+
+const isApiValue = value => typeof value === 'string' && Boolean(value.trim()) &&
+  value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);
 
 function readConfiguration(env) {
   const values = configuration.map(name => env[name]?.trim() || '');
-  return values.some(value => !value || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value)) ? null : values;
+  return values.every(isApiValue) ? values : null;
 }
 
 export function isERacuniConfigured(env) {
@@ -70,16 +79,16 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
   if (!values) {
     return async () => ({ status: 503, result: 'not_configured' });
   }
-  const [username, secretKey, token, productCode] = values;
-  const message = `<?xml version="1.0" encoding="utf-8"?>
+  const [username, secretKey, token, probeCode] = values;
+
+  async function checkProvider(productCode) {
+    const message = `<?xml version="1.0" encoding="utf-8"?>
 <request>
   <login username="${attribute(username)}" secretKey="${attribute(secretKey)}" token="${attribute(token)}" />
   <method name="ProductGetByCode">
     <parameter name="productCode" value="${attribute(productCode)}" />
   </method>
 </request>`;
-
-  async function checkProvider() {
     let response;
     try {
       response = await fetchImpl(endpoint, {
@@ -112,7 +121,7 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
         return { status: 502, result: product.productNotFound ? 'product_not_found' : 'provider_rejected' };
       }
       if (response.ok && product.status === 'ok' && product.productCode === productCode) {
-        return { status: 200, result: 'verified' };
+        return { status: 200, result: product.inactive ? 'product_inactive' : 'verified' };
       }
     } catch {
       return fallback;
@@ -122,14 +131,28 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
 
   let pending;
   let last;
-  return async () => {
-    if (last && Date.now() - last.checkedAt < 5000) return last.report;
-    if (!pending) {
-      pending = checkProvider().then(report => {
-        last = { checkedAt: Date.now(), report };
-        return report;
-      }).finally(() => { pending = undefined; });
+  let retryAt = 0;
+  return async requestedCode => {
+    const code = requestedCode === undefined ? probeCode : requestedCode;
+    if (!isApiValue(code)) return { status: 422, result: 'invalid_code' };
+    const sku = code.trim();
+    let report;
+    if (last?.sku === sku && Date.now() - last.checkedAt < 5000) {
+      report = last.report;
+    } else {
+      if (pending?.sku !== sku) {
+        if (pending || Date.now() < retryAt) return { status: 429, result: 'busy' };
+        retryAt = Date.now() + 1100;
+        const request = checkProvider(sku).then(outcome => {
+          last = { sku, checkedAt: Date.now(), report: outcome };
+          return outcome;
+        }).finally(() => { pending = undefined; });
+        pending = { sku, request };
+      }
+      report = await pending.request;
     }
-    return pending;
+    return requestedCode === undefined && report.result === 'product_inactive'
+      ? { status: 200, result: 'verified' }
+      : report;
   };
 }

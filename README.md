@@ -50,6 +50,11 @@ podatke za e-račune**. CRM provjerava podatke kupca, šifre stavki,
 količine i neto cijene u spremljenom nacrtu. Ova provjera ostaje unutar
 CRM-a i ne potvrđuje postojanje artikala u e-računima.
 
+Uz pojedinu stavku odaberi **Provjeri šifru** za provjeru u katalogu
+e-računa. CRM čita šifru iz spremljenog nacrta i šalje je na
+`ProductGetByCode`. Rezultat pokazuje postoji li artikl i je li označen
+kao neaktivan. Podaci kupca, količine i cijene ostaju u CRM-u.
+
 ## Pokretanje s PostgreSQL-om
 
 Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`

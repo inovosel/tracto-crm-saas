@@ -1,7 +1,7 @@
 const hasText = value => typeof value === 'string' && Boolean(value.trim());
-const isCode = value => hasText(value) && !/[\u0000-\u001f\u007f]/.test(value);
+const isCode = value => hasText(value) && value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);
 
-export function savedOrderReadiness(state, id) {
+function savedDraft(state, id) {
   let documents;
   try {
     documents = JSON.parse(state.tracto_sales_documents_v1 ?? '[]');
@@ -11,7 +11,19 @@ export function savedOrderReadiness(state, id) {
   if (!Array.isArray(documents)) return null;
   const order = documents.find(document => document?.id === id);
   if (!order || order.quoteOnly || order.demoScenario || order.remote || order.attempted) return null;
+  return order;
+}
 
+export function savedOrderItemCode(state, id, number) {
+  const order = savedDraft(state, id);
+  if (!Array.isArray(order?.items) || number < 1 || number > 100 || number > order.items.length) return null;
+  const code = order.items[number - 1]?.code;
+  return isCode(code) ? code.trim() : '';
+}
+
+export function savedOrderReadiness(state, id) {
+  const order = savedDraft(state, id);
+  if (!order) return null;
   const issues = [];
   const { buyer, items } = order;
   if (!hasText(buyer?.name)) issues.push('Upiši naziv kupca.');

@@ -243,6 +243,17 @@ test('order readiness checks the shared saved draft without changing it or sendi
     assert.equal((await crm.request(path(id), { cookie: seller })).status, 404);
   }
   assert.equal((await crm.request(path(complete.id), { method: 'POST', cookie: seller })).status, 405);
+  const itemPath = (id, number = 1) => '/api/e-racuni/orders/' + id + '/items/' + number + '/check';
+  const itemOptions = { method: 'POST', cookie: seller, payload: { expectedCode: '00042' } };
+  assert.equal((await crm.request(itemPath(complete.id), { method: 'POST', payload: itemOptions.payload })).status, 401);
+  assert.equal((await crm.request(itemPath(complete.id), { cookie: seller })).status, 405);
+  assert.equal((await crm.request(itemPath(complete.id), { ...itemOptions, requestOrigin: 'https://example.test' })).status, 403);
+  assert.equal((await crm.request(itemPath(complete.id), { ...itemOptions, payload: { expectedCode: 'wrong' } })).status, 409);
+  assert.equal((await crm.request(itemPath('quote'), itemOptions)).status, 404);
+  assert.equal((await crm.request(itemPath(complete.id, 2), itemOptions)).status, 404);
+  const itemProbe = await crm.request(itemPath(complete.id), itemOptions);
+  assert.equal(itemProbe.status, 503);
+  assert.deepEqual(await itemProbe.json(), { result: 'not_configured' });
   assert.equal((await crm.request('/api/e-racuni/order', { method: 'POST', cookie: seller })).status, 503);
   const after = await (await crm.request('/api/crm/state', { cookie: seller })).json();
   assert.equal(after.revision, 8);

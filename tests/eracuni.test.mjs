@@ -84,3 +84,24 @@ test('concurrent and repeated checks share a bounded provider request', async ()
   assert.deepEqual(await check(), result);
   assert.equal(calls, 1);
 });
+
+test('a saved order item uses its own code, rate limit and inactive-product result', async () => {
+  let release;
+  let calls = 0;
+  const check = createERacuniCheck(config, (_, options) => {
+    calls++;
+    assert.match(options.body, /name="productCode" value="007&amp;A"/);
+    assert.doesNotMatch(options.body, /SalesOrder|buyer|netPrice/);
+    return new Promise(resolve => { release = resolve; });
+  });
+  const first = check('007&A');
+  const duplicate = check('007&A');
+  assert.deepEqual(await check('another-item'), { status: 429, result: 'busy' });
+  assert.deepEqual(await check('bad\ncode'), { status: 422, result: 'invalid_code' });
+  release(xml('<response status="ok"><Product><productCode>007&amp;A</productCode><status>inactive</status></Product></response>'));
+  const disabled = { status: 200, result: 'product_inactive' };
+  assert.deepEqual(await first, disabled);
+  assert.deepEqual(await duplicate, disabled);
+  assert.deepEqual(await check('007&A'), disabled);
+  assert.equal(calls, 1);
+});

@@ -22,6 +22,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Dodati administratorsku provjeru veze s e-racuni.com čitanjem artikla.
 - [x] Potvrditi vezu čitanjem artikla kroz konfigurirani TRACTO API račun.
 - [x] Dodati lokalnu provjeru podataka spremljene narudžbe.
+- [x] Dodati provjeru šifre pojedine stavke u katalogu e-računa bez slanja
+  poslovnih podataka narudžbe.
 - [ ] Potvrditi prijenos u odobrenom e-računi testnom računu. Provjeriti
   nastaje li narudžba u stanju nacrta, kako se provjerava referenca narudžbe
   nakon prekinutog odgovora i kako se prenose cijene i adrese dostave.
