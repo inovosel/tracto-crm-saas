@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Karta kontakata na mobitelu koristi cijelu širinu zaslona.
+
 - TRACTO dashboard na mobitelu prikazuje tjedni pregled prije novosti.
   Grafikon i svi dnevni iznosi prilagođavaju se širini zaslona, kao i
   kartice prodavatelja, godišnji pregled i filtri karte prometa.
