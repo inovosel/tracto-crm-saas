@@ -60,6 +60,9 @@ const dataDirectory = resolve(process.env.DATA_DIR || './data');
 const database = join(dataDirectory, 'crm.sqlite');
 
 try {
+  if (process.env.DB_BACKEND === 'postgres') {
+    throw new Error('Ovaj je alat za SQLite. Za PostgreSQL koristi pg_dump i pg_restore.');
+  }
   if (!file || extra.length || !['create', 'restore'].includes(command)) {
     throw new Error('Uporaba: node db-backup.mjs create|restore PUTANJA_DO_KOPIJE');
   }

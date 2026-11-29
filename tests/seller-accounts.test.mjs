@@ -56,7 +56,7 @@ async function isolatedCrm(t, seed = seedLegacyDatabase) {
   async function start() {
     const child = spawn(process.execPath, ['server.mjs'], {
       cwd: new URL('../', import.meta.url),
-      env: { ...process.env, DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '' },
+      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let errorOutput = '';
@@ -340,7 +340,7 @@ test('upgrading a database with existing seller accounts leaves their profiles u
 function backupCommand(directory, command, file) {
   return spawnSync(process.execPath, ['db-backup.mjs', command, file], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, DATA_DIR: directory },
+    env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory },
     encoding: 'utf8',
     timeout: 5000,
   });

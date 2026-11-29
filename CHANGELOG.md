@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- CRM se može pokrenuti s PostgreSQL-om preko zasebne Compose konfiguracije.
+  SQLite ostaje zadana baza. Obje baze koriste iste poslovne i računske
+  funkcije, uključujući opoziv sesija i kontrolu revizije spremanja.
+
 - Dodan probni prijenos SQLite kopije u praznu PostgreSQL bazu, uz test
   očuvanja podataka, računa i audita te poništavanja neuspjelog uvoza.
 

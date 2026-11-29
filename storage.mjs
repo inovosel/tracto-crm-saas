@@ -1,0 +1,117 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { initialAdministrator, initializeSqliteAccounts } from './accounts.mjs';
+import { postgresSchema, postgresWriteLock } from './postgres-schema.mjs';
+
+export function createSqliteStorage(database, credentials) {
+  database.exec(`
+    PRAGMA busy_timeout=5000;
+    PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,state TEXT NOT NULL);
+    INSERT OR IGNORE INTO snapshot VALUES (1,0,'{}');
+  `);
+  initializeSqliteAccounts(database, credentials);
+
+  const queries = {
+    get: (sql, ...params) => database.prepare(sql).get(...params),
+    all: (sql, ...params) => database.prepare(sql).all(...params),
+    run: (sql, ...params) => database.prepare(sql).run(...params).changes,
+  };
+  let queue = Promise.resolve();
+  function enqueue(operation) {
+    const result = queue.then(operation);
+    queue = result.catch(() => {});
+    return result;
+  }
+  return {
+    emailKey: column => `${column} COLLATE NOCASE`,
+    binaryCollation: 'BINARY',
+    get: (...args) => enqueue(() => queries.get(...args)),
+    all: (...args) => enqueue(() => queries.all(...args)),
+    transaction: operation => enqueue(async () => {
+      database.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await operation(queries);
+        database.exec('COMMIT');
+        return result;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
+    }),
+  };
+}
+
+function postgresQueries(client) {
+  function query(sql, ...params) {
+    let index = 0;
+    const text = params.length ? sql.replaceAll('?', () => '$' + ++index) : sql;
+    return client.query(text, params);
+  }
+  return {
+    get: async (...args) => (await query(...args)).rows[0],
+    all: async (...args) => (await query(...args)).rows,
+    run: async (...args) => (await query(...args)).rowCount,
+  };
+}
+
+async function createPostgresStorage(credentials) {
+  if (!process.env.PGHOST || !process.env.PGDATABASE || !process.env.PGUSER) {
+    throw new Error('Za PostgreSQL postavi PGHOST, PGDATABASE i PGUSER.');
+  }
+  const { Pool } = await import('pg');
+  const pool = new Pool({ options: '-c search_path=pg_catalog,tracto', connectionTimeoutMillis: 5000 });
+  pool.on('error', () => console.error('Prekinuta je neaktivna veza s PostgreSQL bazom.'));
+  const store = {
+    ...postgresQueries(pool),
+    emailKey: column => `lower(${column} COLLATE "C")`,
+    binaryCollation: '"C"',
+    async transaction(operation) {
+      const client = await pool.connect();
+      let rollbackError;
+      try {
+        await client.query('BEGIN');
+        await client.query(postgresWriteLock);
+        const result = await operation(postgresQueries(client));
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (failure) {
+          rollbackError = failure;
+        }
+        throw error;
+      } finally {
+        client.release(rollbackError);
+      }
+    },
+  };
+  try {
+    await store.transaction(async db => {
+      await db.run(postgresSchema);
+      await db.run("INSERT INTO snapshot VALUES (1,0,'{}') ON CONFLICT (id) DO NOTHING");
+      if (await db.get('SELECT 1 FROM users LIMIT 1')) return;
+      const { id, email, salt, hash } = initialAdministrator(credentials.adminEmail, credentials.adminPassword);
+      await db.run(
+        "INSERT INTO users (id,email,name,salt,hash,role,active) VALUES (?,?,'Administrator',?,?,'super_admin',1)",
+        id, email, salt, hash,
+      );
+    });
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+  return store;
+}
+
+export async function openStorage(credentials) {
+  const backend = process.env.DB_BACKEND ?? 'sqlite';
+  if (backend === 'postgres') return createPostgresStorage(credentials);
+  if (backend !== 'sqlite') throw new Error('DB_BACKEND mora biti sqlite ili postgres.');
+  const directory = process.env.DATA_DIR || './data';
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  return createSqliteStorage(new DatabaseSync(join(directory, 'crm.sqlite')), credentials);
+}

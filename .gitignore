@@ -3,6 +3,7 @@
 !.env.example
 /data/
 /backups/
+/node_modules/
 /instance-data/
 /*.sqlite*
 /.playwright-cli/

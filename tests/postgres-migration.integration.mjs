@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createAccounts } from '../accounts.mjs';
+import { createSqliteStorage } from '../storage.mjs';
 
 const root = new URL('../', import.meta.url);
 
@@ -23,7 +26,44 @@ function migrate(file) {
   });
 }
 
-test('PostgreSQL rehearsal rolls back failures and preserves the SQLite snapshot and accounts', { timeout: 25_000 }, t => {
+async function startCrm(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'tracto-pg-unused-'));
+  const socket = createServer().listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const origin = 'http://127.0.0.1:' + port;
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: root,
+    env: {
+      ...process.env, DB_BACKEND: 'postgres', PORT: String(port), APP_URL: origin,
+      ADMIN_EMAIL: '', ADMIN_PASSWORD: '', DATA_DIR: directory,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const exited = once(child, 'exit');
+  let timer;
+  t.after(async () => {
+    child.kill();
+    await exited;
+    rmSync(directory, { recursive: true, force: true });
+  });
+  try {
+    await Promise.race([
+      once(child.stdout, 'data'),
+      exited.then(([code]) => { throw new Error('CRM stopped before starting: ' + code); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('CRM startup timeout')), 7000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  assert.equal(existsSync(join(directory, 'crm.sqlite')), false, 'PostgreSQL must not open a SQLite database');
+  return (path, options = {}) => fetch(origin + path, {
+    ...options, redirect: 'manual', headers: { Origin: origin, ...options.headers },
+  });
+}
+
+test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { timeout: 25_000 }, async t => {
   assert.ok(process.env.PGHOST && process.env.PGDATABASE && process.env.PGUSER,
     'Set PGHOST, PGDATABASE and PGUSER for a disposable, empty PostgreSQL database.');
   const directory = mkdtempSync(join(tmpdir(), 'tracto-pg-fixture-'));
@@ -37,12 +77,14 @@ test('PostgreSQL rehearsal rolls back failures and preserves the SQLite snapshot
   `);
   const state = JSON.stringify({ tracto_demo_leads: JSON.stringify([{ id: 71, name: 'Županija\tA\r\n\\.', sellerId: '2' }]) });
   db.prepare('INSERT INTO snapshot VALUES (1,23,?)').run(state);
-  const accounts = createAccounts(db, { adminEmail: 'pilot-admin@example.test', adminPassword: 'synthetic admin password' });
+  const accounts = createAccounts(createSqliteStorage(db, {
+    adminEmail: 'pilot-admin@example.test', adminPassword: 'synthetic admin password',
+  }));
   const actor = db.prepare("SELECT id FROM users WHERE role='super_admin'").get();
-  const seller = accounts.addSeller(actor, {
+  const seller = await accounts.addSeller(actor, {
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
-  accounts.updateSeller(actor, seller.id, { active: false });
+  await accounts.updateSeller(actor, seller.id, { active: false });
   const sourceUsers = db.prepare('SELECT * FROM users ORDER BY email').all().map(row => ({ ...row }));
   const sourceAudit = db.prepare('SELECT * FROM seller_account_audit ORDER BY id').all().map(row => ({ ...row }));
 
@@ -60,7 +102,7 @@ test('PostgreSQL rehearsal rolls back failures and preserves the SQLite snapshot
   assert.match(liveCopy.stderr, /bez aktivnih sesija/);
   const backupFile = join(directory, 'backup.sqlite');
   const backup = spawnSync(process.execPath, ['db-backup.mjs', 'create', backupFile], {
-    cwd: root, env: { ...process.env, DATA_DIR: directory }, encoding: 'utf8', timeout: 5000,
+    cwd: root, env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory }, encoding: 'utf8', timeout: 5000,
   });
   assert.equal(backup.status, 0, backup.stderr || backup.error?.message);
   assert.equal(db.prepare('SELECT count(*) AS count FROM sessions').get().count, 1);
@@ -76,4 +118,40 @@ test('PostgreSQL rehearsal rolls back failures and preserves the SQLite snapshot
   assert.notEqual(migrate(backupFile).status, 0);
   assert.equal(psql('SELECT count(*) FROM tracto.users'), '2');
   assert.equal(psql("SELECT nextval(pg_get_serial_sequence('tracto.seller_account_audit','id'))"), '4');
+
+  const request = await startCrm(t);
+  async function login(email, password, expected = 303) {
+    const response = await request('/login', { method: 'POST', body: new URLSearchParams({ email, password }) });
+    assert.equal(response.status, expected);
+    return response.headers.get('set-cookie')?.split(';')[0];
+  }
+  function api(path, cookie, method = 'GET', payload) {
+    return request(path, {
+      method, headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+  }
+  const admin = await login('pilot-admin@example.test', 'synthetic admin password');
+  await login(seller.email, 'synthetic seller password', 401);
+  const initial = await (await api('/api/crm/state', admin)).json();
+  assert.equal(initial.revision, 23);
+  assert.deepEqual(initial.state, JSON.parse(state));
+  const sellerPath = '/api/admin/sellers/' + seller.id;
+  assert.equal((await api(sellerPath, admin, 'PATCH', { active: true })).status, 200);
+  const session = await login(seller.email, 'synthetic seller password');
+  const sellerState = await (await api('/api/crm/state', session)).json();
+  assert.deepEqual(sellerState.account, { name: seller.name, role: 'seller', salesProfileId: '2' });
+  assert.equal(sellerState.canManageAccounts, false);
+  assert.equal((await api('/api/admin/sellers', session)).status, 403);
+  const updated = { revision: 23, state: { ...initial.state, tracto_demo_activities: '[]' } };
+  const concurrent = await Promise.all([
+    api('/api/crm/state', session, 'PUT', updated), api('/api/crm/state', admin, 'PUT', updated),
+  ]);
+  assert.deepEqual(concurrent.map(response => response.status).sort(), [200, 409]);
+  assert.equal((await api(sellerPath, admin, 'PATCH', { email: 'changed@example.test' })).status, 200);
+  assert.equal((await api('/api/crm/state', session)).status, 401);
+  const renamed = await login('changed@example.test', 'synthetic seller password');
+  assert.equal((await api('/api/crm/state', renamed)).status, 200);
+  assert.equal(psql('SELECT revision FROM tracto.snapshot'), '24');
+  assert.deepEqual(JSON.parse(psql('SELECT json_agg(action ORDER BY id) FROM tracto.seller_account_audit')),
+    ['created', 'profile_linked', 'deactivated', 'reactivated', 'updated']);
 });

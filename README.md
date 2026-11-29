@@ -1,11 +1,11 @@
 # TRACTO CRM — samostalna testna verzija
 
-Izvorni statički CRM iz dostavljenog ZIP-a, novi Node.js 22 server i vlastita SQLite baza. Nema ChatGPT prijave, Cloudflare baze ni npm instalacije. Super administrator upravlja lokalnim računima prodavatelja. Google OAuth, Gmail i e-računi još nisu implementirani u samostalnoj verziji. Ne koristiti kao produkcijski sustav bez dodatne provjere.
+Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Google OAuth, Gmail i e-računi još nisu implementirani u samostalnoj verziji. Ne koristiti kao produkcijski sustav bez dodatne provjere.
 
 ## Pokretanje
 1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
 2. Kopiraj `.env.example` u `.env`. Postavi svoj e-mail i jedinstvenu jaku lozinku (najmanje 12 znakova). APP_URL ostavi za lokalni test.
-3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs`.
+3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs` za SQLite.
 4. Otvori http://localhost:8080 i prijavi se. Lozinka se pohranjuje kao scrypt hash; varijable služe za stvaranje prvog računa, ne mijenjaju postojeću lozinku.
 
 ## Računi prodavatelja
@@ -31,10 +31,37 @@ administrator.
 ## Vlastiti server
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
 
+## Pokretanje s PostgreSQL-om
+
+Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`
+datoteci postavi `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `APP_URL`, `PORT`
+te dvije različite jake lozinke `POSTGRES_PASSWORD` i
+`POSTGRES_ADMIN_PASSWORD`. Prva pripada PostgreSQL ulozi `tracto_app`
+koju koristi CRM. Druga pripada PostgreSQL administratoru. Baza je na
+privatnoj Compose mreži, a podatke čuva u zasebnom volumenu.
+
+```sh
+docker compose -p tracto-pg -f compose.yaml -f compose.postgres.yaml up -d --build --wait
+```
+
+Pokretanje s praznom bazom izradit će prvi CRM račun iz `ADMIN_EMAIL` i
+`ADMIN_PASSWORD`. U postojećoj PostgreSQL bazi nastavljaju vrijediti
+postojeći računi. Za vanjsku bazu koristi `DB_BACKEND=postgres` i
+postavke `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` i `PGPASSWORD`.
+Za PostgreSQL bez Dockera najprije instaliraj zaključane ovisnosti s
+`npm ci --omit=dev --ignore-scripts`. PostgreSQL uloga mora imati ovlast
+stvaranja sheme u praznoj bazi ili biti vlasnik sheme `tracto` iz probnog
+prijenosa. Za bazu izvan privatne mreže konfiguriraj provjereni TLS.
+
+SQLite i PostgreSQL koriste zasebne baze. Za postojeće podatke najprije
+izradi i provjeri kopiju te primijeni postupak probnog prijenosa ispod.
+Ista PostgreSQL uloga treba izvršiti prijenos i pokretati CRM nad
+prenesenom shemom.
+
 ## Podaci
 SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
 
-## Sigurnosna kopija i obnova
+## SQLite sigurnosna kopija i obnova
 
 Kopija se može izraditi dok CRM radi. Sadrži poslovne podatke, račune,
 hashove lozinki i audit, bez aktivnih sesija. Za svaku naredbu na izvoru
@@ -93,7 +120,7 @@ aplikaciju usmjeri vrijednošću `DATA_DIR`.
 
 ## Probni prijenos na PostgreSQL
 
-Trenutačni CRM koristi SQLite. Alat za migraciju prenosi kopiju trenutačne
+Alat za migraciju prenosi kopiju trenutačne
 SQLite sheme u zasebnu, praznu PostgreSQL bazu i stvara shemu `tracto`.
 Prenosi poslovno stanje i reviziju, račune s postojećim hashovima
 lozinki, prodajne profile i audit. Tablica sesija ostaje prazna. Poslovno
@@ -117,8 +144,10 @@ psql -X -c 'SELECT revision FROM tracto.snapshot; SELECT count(*) FROM tracto.us
 
 Uvoz je jedna transakcija. Popunjena odredišna baza ili nevaljana kopija
 zaustavljaju prijenos. PostgreSQL probnu bazu zaštiti kao i SQLite kopiju.
-Za produkcijski prijelaz preostaje povezati poslužitelj s PostgreSQL-om
-i ponoviti provjere CRM radnji na toj bazi.
+Prije produkcijskog prijelaza ponovi postupak na odobrenoj kopiji stvarnih
+podataka i potvrdi CRM radnje. Za kopije PostgreSQL instance koristi
+`pg_dump` i probnu obnovu s `pg_restore`. Postupak za SQLite iznad
+odnosi se na SQLite instancu.
 
 ## Izvorni repozitorij i podaci instalacije
 

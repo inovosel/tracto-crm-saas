@@ -3,6 +3,7 @@
 .env.*
 data
 backups
+node_modules
 instance-data
 tests
 .github

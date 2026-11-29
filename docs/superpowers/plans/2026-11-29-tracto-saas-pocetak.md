@@ -15,8 +15,10 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
   zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
 - [x] Pripremiti i provjeriti prijenos sintetičke SQLite kopije u PostgreSQL.
+- [x] Povezati CRM poslužitelj s PostgreSQL-om kroz opcionalnu Compose
+  konfiguraciju i provjeriti HTTP tokove na novoj i probno migriranoj instanci.
 - [ ] Ponoviti prijenos na odobrenoj kopiji aktivnog volumena i potvrditi
-  poslovne radnje nakon povezivanja CRM poslužitelja s PostgreSQL-om.
+  ostale poslovne radnje prije produkcijskog prijelaza.
 - [ ] Dovršiti jedinu novu integraciju prvog izdanja, e-racuni.com, prema
   službenom API-ju i stvarnom TRACTO procesu.
 - [ ] Pripremiti zasebne Compose instalacije za TRACTO i buduće klijente.

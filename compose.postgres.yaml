@@ -1,0 +1,31 @@
+services:
+  crm:
+    environment:
+      DB_BACKEND: postgres
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-tracto}
+      PGUSER: tracto_app
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Postavi POSTGRES_PASSWORD u .env}
+      POSTGRES_ADMIN_PASSWORD: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tracto}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Postavi POSTGRES_ADMIN_PASSWORD u .env}
+      TRACTO_DB_PASSWORD: ${POSTGRES_PASSWORD:?Postavi POSTGRES_PASSWORD u .env}
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$TRACTO_DB_PASSWORD\" psql -Xw -h 127.0.0.1 -U tracto_app -d \"$$POSTGRES_DB\" -c 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/01-tracto-app.sql:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
