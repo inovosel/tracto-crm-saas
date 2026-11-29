@@ -71,7 +71,7 @@
 }
 .sales-document-list form {
   display: grid;
-  grid-template-columns: minmax(12rem, 2fr) auto minmax(10rem, 1fr);
+  grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 1fr);
   align-items: end;
   gap: 10px;
 }
@@ -96,7 +96,7 @@
   color: inherit;
   font: 1rem/1.4 system-ui, sans-serif;
 }
-.sales-document-list form :is(input, select, button),
+.sales-document-list form :is(input, select),
 .sales-document-summary button,
 .sales-document-actions button,
 .sales-readiness button {
@@ -170,12 +170,6 @@
 }
 
 @container (max-width: 680px) {
-  .sales-document-list form {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .sales-document-field:last-child {
-    grid-column: 1 / -1;
-  }
   .sales-document-table table,
   .sales-document-table tbody {
     display: block;
@@ -219,7 +213,7 @@
   }
 }
 
-@container (max-width: 220px) {
+@container (max-width: 380px) {
   .sales-document-list form {
     grid-template-columns: minmax(0, 1fr);
   }

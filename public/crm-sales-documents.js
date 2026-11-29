@@ -33,6 +33,8 @@
     orders:{ query:'', status:'all' },
     quotes:{ query:'', status:'all' },
   };
+  const searchDelay = 250;
+  let searchTimer;
   const normalizeSearch = value => String(value??'').normalize('NFD').toLocaleLowerCase('hr')
     .replace(/\p{M}/gu,'').replace(/đ/g,'d');
   const integrationStatus = () => integration===undefined ? 'Provjera dostupnosti prijenosa u e-račune…'
@@ -385,7 +387,7 @@
     const quotes = kind==='quotes';
     const filters = filtersByKind[kind];
     const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
-    const query = normalizeSearch(filters.query);
+    const query = normalizeSearch(filters.query.trim());
     const matches = documents.map(order=>({
       order,
       document:quotes?order.quote:order,
@@ -440,7 +442,6 @@
             <label for="sales-document-query">${searchLabel}</label>
             <input id="sales-document-query" name="query" type="search" value="${esc(filters.query)}" placeholder="Kupac ili broj">
           </div>
-          <button type="submit" class="btn blue">Pretraži</button>
           <div class="sales-document-field">
             <label for="sales-document-stage">Status</label>
             <select id="sales-document-stage" name="stage">
@@ -467,15 +468,33 @@
   }
 
   function applySalesDocumentFilters(form) {
+    clearTimeout(searchTimer);
     const root = form.closest('[data-sales-document-list]');
     const kind = root.dataset.salesDocumentList;
     const {query,stage} = form.elements;
-    Object.assign(filtersByKind[kind],{query:query.value.trim(),status:stage.value});
+    Object.assign(filtersByKind[kind],{query:query.value,status:stage.value});
     const results = salesDocumentResults(kind);
     root.querySelector('.sales-document-count').textContent = results.count;
     root.querySelector('tbody').innerHTML = results.rows;
   }
 
+  function queueSalesDocumentSearch(event) {
+    const input = event.target;
+    if (input.id!=='sales-document-query' || event.isComposing) return;
+    const form = input.form;
+    const kind = form.closest('[data-sales-document-list]').dataset.salesDocumentList;
+    filtersByKind[kind].query = input.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(()=>{
+      if (form.isConnected) applySalesDocumentFilters(form);
+    },searchDelay);
+  }
+
+  document.addEventListener('input',queueSalesDocumentSearch);
+  document.addEventListener('compositionstart',event=>{
+    if (event.target.id==='sales-document-query') clearTimeout(searchTimer);
+  });
+  document.addEventListener('compositionend',queueSalesDocumentSearch);
   document.addEventListener('submit',event=>{
     if (event.target.id!=='sales-document-filters') return;
     event.preventDefault();
