@@ -6,6 +6,7 @@
     ['checking', ['Provjera veze je u tijeku…', '']],
     ['verified', ['Veza je potvrđena', 'e-računi su vratili traženi artikl.']],
     ['not_configured', ['Provjera nije pokrenuta', setup]],
+    ['credentials_rejected', ['e-računi nisu prihvatili API prijavu', 'Provjeri API korisničko ime i API tajni ključ za isti račun u datoteci .env.']],
     ['provider_rejected', ['e-računi su odbili provjeru', 'Provjeri vjerodajnice, ovlasti za artikle i šifru artikla.']],
     ['unavailable', ['Veza trenutačno nije dostupna', 'Pokušaj ponovno.']],
     ['invalid_response', ['Odgovor e-računa nije očekivan', 'Provjeri šifru provjernog artikla.']],

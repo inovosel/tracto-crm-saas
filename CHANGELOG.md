@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Provjera veze s e-računima prepoznaje odbijenu API prijavu čak i kad
+  je poruka vraćena kao XML uz HTTP 500.
+
 - Dodan vidljiv odjeljak e-računi pri vrhu Postavki, s provjerom veze
   i popisom potrebnih postavki servera.
 

@@ -50,3 +50,13 @@ test('a check stays visible when the admin panel is redrawn during the request',
   assert.match(ui.status, /Veza je potvrđena/);
   assert.match(ui.render(), /Veza je potvrđena/);
 });
+
+test('the admin panel explains which settings to check after a provider login rejection', async () => {
+  const ui = mount({ configured: true, fetch: async () => ({
+    status: 502, json: async () => ({ result: 'credentials_rejected' }),
+  }) });
+  ui.render();
+  await ui.click();
+  assert.equal(ui.status, 'e-računi nisu prihvatili API prijavu');
+  assert.match(ui.render(), /API korisničko ime i API tajni ključ/);
+});

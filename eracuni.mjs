@@ -10,6 +10,7 @@ async function readProduct(response) {
   const parser = new SaxesParser();
   const path = [];
   let status;
+  let credentialsRejected = false;
   let productCode = '';
   let codes = 0;
   const atCode = () => path.length === 3 && path[1] === 'Product' && path[2] === 'productCode';
@@ -22,6 +23,10 @@ async function readProduct(response) {
     if (atCode()) throw new Error('Unexpected product code content');
     path.push(tag.name);
     if (atCode()) codes++;
+    if (path.length === 2 && tag.name === 'error') {
+      const description = tag.attributes.description || '';
+      credentialsRejected ||= /korisničko\s+ime\s+ili\s+(?:zaporka|lozinka)|(?:invalid|incorrect|wrong)\s+(?:username|user name|password|credentials)/iu.test(description);
+    }
   });
   parser.on('closetag', () => path.pop());
   const readCode = value => { if (atCode()) productCode += value; };
@@ -46,7 +51,7 @@ async function readProduct(response) {
   } finally {
     reader.releaseLock();
   }
-  return { status, productCode: codes === 1 ? productCode.trim() : null };
+  return { status, credentialsRejected, productCode: codes === 1 ? productCode.trim() : null };
 }
 
 function readConfiguration(env) {
@@ -85,25 +90,32 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
     } catch {
       return { status: 503, result: 'unavailable' };
     }
-    if (!response.ok) {
+    if (response.status === 429 || response.status === 503) {
       await response.body?.cancel().catch(() => {});
-      return response.status === 401 || response.status === 403
-        ? { status: 502, result: 'provider_rejected' }
-        : { status: 503, result: 'unavailable' };
+      return { status: 503, result: 'unavailable' };
     }
+    const fallback = response.ok ? { status: 502, result: 'invalid_response' }
+      : response.status === 401 ? { status: 502, result: 'credentials_rejected' }
+      : response.status === 403 ? { status: 502, result: 'provider_rejected' }
+      : { status: 503, result: 'unavailable' };
     try {
       const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
       if (!['application/xml', 'text/xml'].includes(contentType) || !response.body) {
         await response.body?.cancel().catch(() => {});
-        return { status: 502, result: 'invalid_response' };
+        return fallback;
       }
       const product = await readProduct(response);
-      if (product.status === 'error') return { status: 502, result: 'provider_rejected' };
-      if (product.status === 'ok' && product.productCode === productCode) return { status: 200, result: 'verified' };
+      if (product.status === 'error') {
+        return { status: 502, result: product.credentialsRejected || response.status === 401
+          ? 'credentials_rejected' : 'provider_rejected' };
+      }
+      if (response.ok && product.status === 'ok' && product.productCode === productCode) {
+        return { status: 200, result: 'verified' };
+      }
     } catch {
-      return { status: 502, result: 'invalid_response' };
+      return fallback;
     }
-    return { status: 502, result: 'invalid_response' };
+    return fallback;
   }
 
   let pending;
