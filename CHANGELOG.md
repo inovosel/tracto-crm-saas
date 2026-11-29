@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana regresijska provjera koja uspoređuje poslovne podatke u JSON
+  izvozu super administratora i prodavatelja nakon prodavateljeve izmjene.
+
 - Nacrti ponuda i narudžbi prikazuju uspjeh nakon potvrde poslužitelja.
   Kod nepotvrđenog spremanja obrazac ostaje otvoren s unesenim podacima.
 

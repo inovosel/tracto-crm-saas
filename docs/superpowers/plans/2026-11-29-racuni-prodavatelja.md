@@ -14,7 +14,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
 - [x] Provjeriti ovlast na serveru za svaku administrativnu radnju i isti origin za svaku promjenu. Lozinke, hashovi i sesijski tokeni ostaju izvan odgovora i audita. Audit sadrži račune izvršitelja i cilja, vrstu radnje i vrijeme.
 - [x] Potvrditi da anonimni zahtjev i prodavatelj dobiju odbijen pristup rutama za upravljanje računima. Potvrditi jednako poslovno stanje kroz API, opoziv aktivnih sesija i prijavu nakon ponovnog aktiviranja ili promjene lozinke.
 - [x] Povezati račune s postojećim prodajnim profilima i omogućiti prečac do vlastitog prodajnog pregleda. Pokriti prijenos profila, ovlasti i migraciju postojećih računa.
-- [ ] Dovršiti regresiju poslovnih radnji za obje uloge, uključujući pretragu i izvoz istog zapisa kroz sučelje.
+- [x] Provjeriti pretragu tipkom Enter, otvaranje istog zapisa i preuzimanje JSON kopije za obje uloge.
+- [ ] Dovršiti regresiju ostalih poslovnih radnji za obje uloge.
 
 ## Provjera lokalne faze
 
@@ -30,6 +31,14 @@ obrasca te ponovni unos nakon odbijenog spremanja. U dvije kartice potvrđeno
 je da se spremljena narudžba učita iz baze, a kartica sa starijom revizijom
 zadrži obrazac i upozorenje o sukobu. Provjera ovog toka u pregledniku
 provedena je računom super administratora.
+
+U odvojenim sesijama preglednika super administrator i prodavatelj
+pretragom su otvorili isti ogledni zapis. Preuzete JSON kopije sadrže isti
+zapis i isti skup poslovnih ključeva. Automatska provjera sprema izmjenu
+prodavatelja preko API-ja i pokreće postojeći izvoz za obje uloge. Kopije
+sadrže ažurirane poslovne podatke, bez prijavnih ili računskih podataka.
+Prodavatelj može otvoriti poslovne postavke, dok su računi prodavatelja
+vidljivi super administratoru.
 
 ## Prijelaz
 

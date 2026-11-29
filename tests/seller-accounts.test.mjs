@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, scryptSync } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const adminEmail = 'legacy-admin@example.test';
 const adminPassword = 'legacy admin test password';
@@ -189,6 +190,62 @@ test('only a super admin manages sellers and app data remains shared', async t =
     assert.ok(entries.every(item => item.actor_id && item.actor_id !== seller.id && item.seller_id === seller.id));
   } finally {
     db.close();
+  }
+});
+
+test('both roles can export the same updated business data without account details', { timeout: 10_000 }, async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'export-seller@example.test';
+  const created = await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Export seller', email, password: sellerPassword },
+  });
+  assert.equal(created.status, 201);
+  const seller = await crm.login(email, sellerPassword);
+  const initial = await (await crm.request('/api/crm/state', { cookie: seller })).json();
+  const leads = JSON.parse(initial.state.tracto_demo_leads);
+  leads[0].name = 'Updated synthetic customer';
+  const updated = { ...initial.state, tracto_demo_leads: JSON.stringify(leads) };
+  const saved = await crm.request('/api/crm/state', {
+    method: 'PUT', cookie: seller, payload: { revision: initial.revision, state: updated },
+  });
+  assert.equal(saved.status, 200);
+
+  const source = readFileSync(new URL('../public/cloud-crm.js', import.meta.url), 'utf8');
+  for (const [role, cookie] of [['super_admin', admin], ['seller', seller]]) {
+    const response = await crm.request('/api/crm/state', { cookie });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.account.role, role);
+    let exportClick;
+    let downloaded;
+    const link = { click() { downloaded = this.download; } };
+    const nodes = {
+      '#cloud-status': {},
+      '#cloud-tools': {},
+      '#cloud-export': { addEventListener(_, listener) { exportClick = listener; } },
+      '#cloud-import': { addEventListener() {} },
+      '#cloud-scripts': { dataset: { scripts: '' } },
+    };
+    let file;
+    let ready;
+    const rendered = new Promise(resolve => { ready = resolve; });
+    runInNewContext(source, {
+      Blob,
+      URL: { createObjectURL(blob) { file = blob; return 'blob:synthetic'; } },
+      window: {},
+      document: { querySelector: selector => nodes[selector], createElement: () => link },
+      location: { hash: '#crm' },
+      fetch: async () => ({ ok: true, json: async () => data }),
+      render: ready,
+      addEventListener() {},
+      setTimeout() {},
+    });
+    await rendered;
+    exportClick();
+    assert.equal(downloaded, 'tracto-crm-kopija.json');
+    assert.equal(file.type, 'application/json');
+    assert.deepEqual(JSON.parse(await file.text()), { format: 'tracto-crm-v1', state: updated });
   }
 });
 
