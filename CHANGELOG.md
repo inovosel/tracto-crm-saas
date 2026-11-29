@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Dodani su lokalni računi prodavatelja i zasebna ovlast super administratora
+  za upravljanje računima. Deaktivacija i promjene podataka za prijavu
+  poništavaju sesije, uz očuvanje poslovnih podataka i audita promjena računa.
+
 - Uspostavljena početna Git verzija samostalnog TRACTO CRM-a. Podaci
   instalacije montiraju se zasebno putem Docker Composea.
 - Spremanje adresa dostave čeka potvrdu poslužitelja prije poruke o uspjehu.

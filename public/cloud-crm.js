@@ -150,6 +150,8 @@
       const loaded = await result.json();
       ({state,revision}=loaded);
       window.crmIsAdmin=loaded.isAdmin===true;
+      window.crmCanManageAccounts=loaded.canManageAccounts===true;
+      window.crmAccount=loaded.account;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
       const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ').filter(Boolean);
       for(const src of sources){

@@ -1,12 +1,28 @@
 # TRACTO CRM — samostalna testna verzija
 
-Izvorni statički CRM iz dostavljenog ZIP-a, novi Node.js 22 server i vlastita SQLite baza. Nema ChatGPT prijave, Cloudflare baze ni npm instalacije. Testna verzija ima jednog administratora; Google OAuth, zaposleničke ovlasti, Gmail i e-računi nisu implementirani. Ne koristiti kao produkcijski sustav bez dodatne provjere.
+Izvorni statički CRM iz dostavljenog ZIP-a, novi Node.js 22 server i vlastita SQLite baza. Nema ChatGPT prijave, Cloudflare baze ni npm instalacije. Super administrator upravlja lokalnim računima prodavatelja. Google OAuth, Gmail i e-računi još nisu implementirani u samostalnoj verziji. Ne koristiti kao produkcijski sustav bez dodatne provjere.
 
 ## Pokretanje
 1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
 2. Kopiraj `.env.example` u `.env`. Postavi svoj e-mail i jedinstvenu jaku lozinku (najmanje 12 znakova). APP_URL ostavi za lokalni test.
 3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs`.
 4. Otvori http://localhost:8080 i prijavi se. Lozinka se pohranjuje kao scrypt hash; varijable služe za stvaranje prvog računa, ne mijenjaju postojeću lozinku.
+
+## Računi prodavatelja
+
+Prvi račun je super administrator. Nakon prijave otvori **Admin → Računi
+prodavatelja**. Ondje možeš dodati račun, urediti ime, e-mail ili lozinku te
+deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
+istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
+
+Deaktivacija, promjena e-maila i postavljanje nove lozinke poništavaju
+aktivne sesije tog prodavatelja. Prodajni zapisi i njihova povijest ostaju u bazi. Računi za prijavu još se ne povezuju automatski s postojećim prodajnim
+profilima i dodjelama.
+
+Prije nadogradnje napravi konzistentnu kopiju SQLite baze. Instalacije sa
+starom shemom zadržavaju postojeće vjerodajnice. Ako stara shema sadrži više
+računa, `ADMIN_EMAIL` mora identificirati postojeći račun koji postaje super
+administrator.
 
 ## Vlastiti server
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.

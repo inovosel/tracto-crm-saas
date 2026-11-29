@@ -4,15 +4,25 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
 
 ## Sloj računa i migracija
 
-- [ ] Na kopiji starog SQLite volumena dodati nepromjenjiv ID računa, ulogu i stanje aktivnosti. Postojeći administratorski račun ostaje super admin i može se prijaviti postojećom lozinkom. Migraciju može sigurno ponoviti isti deploy.
-- [ ] Pri provjeri sesije čitati aktivnost i ulogu s računa. Kod deaktivacije, promjene e-maila ili lozinke poništiti sve sesije tog računa u istoj transakciji. Zadržati nepromjenjivi ID u poslovnom autorstvu i auditu.
-- [ ] Izložiti ovlast canManageAccounts za prikaz administracije računa. Postojeće provjere crmIsAdmin pokrivaju i poslovne radnje poput kampanja, kvalifikacije, dodjela, uvoza i proizvoda. Taj signal zbog računa ne smije ograničiti postojeće poslovne mogućnosti prodavatelja.
+- [x] Na kopiji starog SQLite volumena dodati nepromjenjiv ID računa, ulogu i stanje aktivnosti. Postojeći administratorski račun ostaje super admin i može se prijaviti postojećom lozinkom. Migraciju može sigurno ponoviti isti deploy.
+- [x] Pri provjeri sesije čitati aktivnost i ulogu s računa. Kod deaktivacije, promjene e-maila ili lozinke poništiti sve sesije tog računa u istoj transakciji. Zadržati nepromjenjivi ID u poslovnom autorstvu i auditu.
+- [x] Izložiti ovlast canManageAccounts za prikaz administracije računa. Postojeće provjere crmIsAdmin pokrivaju i poslovne radnje poput kampanja, kvalifikacije, dodjela, uvoza i proizvoda. Taj signal zbog računa ne smije ograničiti postojeće poslovne mogućnosti prodavatelja.
 
 ## Upravljanje i provjere pristupa
 
-- [ ] Dodati zatvorenu administraciju računa. Super admin prikazuje popis, dodaje prodavatelja, mijenja njegov e-mail ili lozinku te deaktivira i ponovno aktivira račun. Put za dodavanje prodavatelja uvijek postavlja ulogu seller.
-- [ ] Provjeriti ovlast na serveru za svaku administrativnu radnju i isti origin za svaku promjenu. Lozinke, hashovi i sesijski tokeni ostaju izvan odgovora i audita. Audit sadrži račune izvršitelja i cilja, vrstu radnje i vrijeme.
-- [ ] Potvrditi da anonimni zahtjev i prodavatelj dobiju odbijen pristup svim rutama za upravljanje računima. Admin i prodavatelj vide isti sintetički poslovni zapis u popisu, pretrazi i izvozu. Deaktivirana i resetirana sesija prestaje raditi odmah. Reset i ponovna aktivacija moraju se provjeriti kroz normalni tok prijave.
+- [x] Dodati zatvorenu administraciju računa. Super admin prikazuje popis, dodaje prodavatelja, mijenja njegov e-mail ili lozinku te deaktivira i ponovno aktivira račun. Put za dodavanje prodavatelja uvijek postavlja ulogu seller.
+- [x] Provjeriti ovlast na serveru za svaku administrativnu radnju i isti origin za svaku promjenu. Lozinke, hashovi i sesijski tokeni ostaju izvan odgovora i audita. Audit sadrži račune izvršitelja i cilja, vrstu radnje i vrijeme.
+- [x] Potvrditi da anonimni zahtjev i prodavatelj dobiju odbijen pristup rutama za upravljanje računima. Potvrditi jednako poslovno stanje kroz API, opoziv aktivnih sesija i prijavu nakon ponovnog aktiviranja ili promjene lozinke.
+- [ ] Dovršiti regresiju poslovnih radnji za obje uloge, uključujući pretragu i izvoz istog zapisa kroz sučelje. Povezivanje korisničkih računa s postojećim prodajnim profilima i dodjelama ostaje zaseban korak.
+
+## Provjera lokalne faze
+
+Integracijski test koristi sintetičku staru SQLite shemu i provjerava da
+postojeća lozinka, sesija i CRM snapshot ostaju dostupni nakon ponovnog
+pokretanja. Sesije bez pripadajućeg računa ne mogu se ponovno
+aktivirati kad novi račun dobije staru e-mail adresu. Preglednik je potvrdio
+dodavanje, izmjenu imena, deaktivaciju, odbijenu prijavu i ponovnu aktivaciju
+prodavatelja. Promjena e-maila i lozinke te opoziv sesija pokriveni su HTTP testom.
 
 ## Prijelaz
 

@@ -482,6 +482,7 @@
       <header class="team-toolbar"><div><p>PRIVATNE POSTAVKE</p><h1>Admin</h1><span>Upravljanje prodajom i kvalifikacijom kupaca</span></div>
         <div class="team-toolbar-actions"><label>Tjedan<input type="date" id="team-week" value="${week}" aria-label="Odaberi tjedan"></label>
         <a class="btn soft" href="#crm">TRACTO dashboard →</a></div></header>
+      ${window.TractoSellerAccounts?.panel() || ''}
       ${window.TractoSalesProcess?.settings() || ''}
       ${weeklyPdfArchive(settings)}
       <section class="card partner-card-section team-annual-admin">
