@@ -1,40 +1,57 @@
 (() => {
+  const setup = 'Na serveru postavi API korisničko ime, tajni ključ, token tvrtke i šifru provjernog artikla.';
   const messages = new Map([
-    ['verified', 'Veza je potvrđena. e-računi su vratili traženi artikl.'],
-    ['not_configured', 'Postavi API podatke i šifru provjernog artikla u postavkama servera.'],
-    ['provider_rejected', 'e-računi su odbili provjeru. Provjeri vjerodajnice, ovlasti za artikle i šifru artikla.'],
-    ['unavailable', 'Veza s e-računima trenutačno nije dostupna. Pokušaj ponovno.'],
-    ['invalid_response', 'e-računi nisu vratili očekivani odgovor za provjerni artikl.'],
+    ['ready', ['Veza još nije provjerena', 'Provjera čita jedan artikl prema šifri postavljenoj na serveru.']],
+    ['setup_required', ['Veza nije postavljena', setup]],
+    ['checking', ['Provjera veze je u tijeku…', '']],
+    ['verified', ['Veza je potvrđena', 'e-računi su vratili traženi artikl.']],
+    ['not_configured', ['Provjera nije pokrenuta', setup]],
+    ['provider_rejected', ['e-računi su odbili provjeru', 'Provjeri vjerodajnice, ovlasti za artikle i šifru artikla.']],
+    ['unavailable', ['Veza trenutačno nije dostupna', 'Pokušaj ponovno.']],
+    ['invalid_response', ['Odgovor e-računa nije očekivan', 'Provjeri šifru provjernog artikla.']],
+    ['sign_in', ['Za provjeru je potrebna prijava', 'Prijavi se kao super administrator.']],
+    ['failed', ['Provjera nije dovršena', 'Pokušaj ponovno.']],
   ]);
+  let result;
+  const message = () => messages.get(result || (window.crmERacuniConfigured ? 'ready' : 'setup_required'));
 
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
+    const [title, description] = message();
     return `<section class="card partner-card-section" data-eracuni-panel>
       <h2>e-računi</h2>
-      <p class="note">Provjera čita jedan artikl prema šifri postavljenoj na serveru.</p>
-      <button type="button" class="btn soft small" data-eracuni-check>Provjeri vezu s e-računima</button>
-      <p class="note" role="status"></p>
+      <div class="crm-eracuni-status" role="status" aria-atomic="true">
+        <strong data-eracuni-status-title>${title}</strong>
+        <span data-eracuni-status-text>${description}</span>
+      </div>
+      <button type="button" class="btn soft small" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>Provjeri vezu s e-računima</button>
     </section>`;
+  }
+
+  function updateResult(next) {
+    result = next;
+    const section = document.querySelector('[data-eracuni-panel]');
+    if (!section) return;
+    const [title, description] = message();
+    section.querySelector('[data-eracuni-status-title]').textContent = title;
+    section.querySelector('[data-eracuni-status-text]').textContent = description;
+    section.querySelector('[data-eracuni-check]').disabled = next === 'checking';
   }
 
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-eracuni-check]');
-    if (!button || button.disabled || window.crmCanManageAccounts !== true) return;
-    const status = button.closest('[data-eracuni-panel]').querySelector('[role="status"]');
-    status.textContent = 'Provjera veze je u tijeku…';
-    button.disabled = true;
+    if (!button || result === 'checking' || window.crmCanManageAccounts !== true) return;
+    updateResult('checking');
     try {
       const response = await fetch('/api/admin/e-racuni/check', { method: 'POST', cache: 'no-store' });
       if (response.status === 401 || response.status === 403) {
-        status.textContent = 'Za provjeru se prijavi kao super administrator.';
+        updateResult('sign_in');
         return;
       }
-      const { result } = await response.json();
-      status.textContent = messages.get(result) ?? 'Provjera nije dovršena. Pokušaj ponovno.';
+      const { result: outcome } = await response.json();
+      updateResult(messages.has(outcome) ? outcome : 'failed');
     } catch {
-      status.textContent = 'Provjera nije dovršena. Pokušaj ponovno.';
-    } finally {
-      button.disabled = false;
+      updateResult('failed');
     }
   });
 

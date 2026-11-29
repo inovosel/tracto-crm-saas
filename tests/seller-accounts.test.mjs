@@ -169,6 +169,9 @@ test('only a super admin manages sellers and app data remains shared', async t =
   assert.deepEqual(sellerState.state, state);
   assert.deepEqual(sellerState.account, { name: 'Synthetic seller', role: 'seller', salesProfileId: null });
   assert.equal(sellerState.canManageAccounts, false);
+  assert.equal(Object.hasOwn(sellerState, 'eracuniCheckConfigured'), false);
+  const adminState = await (await crm.request('/api/crm/state', { cookie: admin })).json();
+  assert.equal(adminState.eracuniCheckConfigured, false);
   assert.equal(sellerState.isAdmin, true);
   assert.equal((await crm.request('/api/crm/state', { method: 'PUT', cookie: session, payload: { revision: 7, state } })).status, 200);
 

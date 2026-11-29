@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const source = readFileSync(new URL('../public/crm-eracuni-admin.js', import.meta.url), 'utf8');
+
+function mount({ configured, fetch }) {
+  const window = { crmCanManageAccounts: true, crmERacuniConfigured: configured };
+  let click;
+  let nodes;
+  function render() {
+    const markup = window.TractoERacuniAdmin.panel();
+    nodes = Object.fromEntries(['[data-eracuni-check]', '[data-eracuni-status-title]', '[data-eracuni-status-text]']
+      .map(selector => [selector, { textContent: '', disabled: false }]));
+    return markup;
+  }
+  runInNewContext(source, {
+    window, fetch,
+    document: {
+      addEventListener(_, listener) { click = listener; },
+      querySelector: () => ({ querySelector: selector => nodes[selector] }),
+    },
+  });
+  return {
+    render,
+    get status() { return nodes['[data-eracuni-status-title]'].textContent; },
+    click: () => click({ target: { closest: () => nodes['[data-eracuni-check]'] } }),
+  };
+}
+
+test('the admin panel explains missing settings before any request', () => {
+  const ui = mount({ configured: false, fetch: () => assert.fail('unexpected request') });
+  assert.match(ui.render(), /Veza nije postavljena/);
+  assert.match(ui.render(), /API korisničko ime.*tajni ključ.*token.*šifru/s);
+});
+
+test('a check stays visible when the admin panel is redrawn during the request', async () => {
+  let reply;
+  const ui = mount({ configured: true, fetch: () => new Promise(resolve => { reply = resolve; }) });
+  assert.match(ui.render(), /Veza još nije provjerena/);
+  const check = ui.click();
+  assert.match(ui.render(), /Provjera veze je u tijeku/);
+  reply({ status: 200, json: async () => ({ result: 'verified' }) });
+  await check;
+  assert.match(ui.status, /Veza je potvrđena/);
+  assert.match(ui.render(), /Veza je potvrđena/);
+});

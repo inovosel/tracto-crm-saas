@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Stanje veze s e-računima vidljivo je prije klika. Rezultat provjere
+  ostaje prikazan i kad se Admin ponovno iscrta.
+
 - Super administrator može provjeriti vezu s e-računima čitanjem jednog
   artikla. CRM prikazuje ishod provjere bez vjerodajnica ili podataka o artiklu.
 

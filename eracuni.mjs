@@ -49,9 +49,18 @@ async function readProduct(response) {
   return { status, productCode: codes === 1 ? productCode.trim() : null };
 }
 
-export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
+function readConfiguration(env) {
   const values = configuration.map(name => env[name]?.trim() || '');
-  if (values.some(value => !value || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value))) {
+  return values.some(value => !value || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value)) ? null : values;
+}
+
+export function isERacuniConfigured(env) {
+  return readConfiguration(env) !== null;
+}
+
+export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
+  const values = readConfiguration(env);
+  if (!values) {
     return async () => ({ status: 503, result: 'not_configured' });
   }
   const [username, secretKey, token, productCode] = values;

@@ -195,3 +195,17 @@
 @media (max-width: 640px) {
   .seller-day li > .seller-day-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+.crm-eracuni-status {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  color: #15334c;
+  background: #eef5fc;
+  border: 1px solid #c8dbee;
+  border-radius: 8px;
+}
+.crm-eracuni-status [data-eracuni-status-text]:empty {
+  display: none;
+}

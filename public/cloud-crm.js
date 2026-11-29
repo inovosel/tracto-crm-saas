@@ -153,6 +153,7 @@
       ({state,revision}=loaded);
       window.crmIsAdmin=loaded.isAdmin===true;
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
+      window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;
       window.crmAccount=loaded.account;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
       const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ').filter(Boolean);

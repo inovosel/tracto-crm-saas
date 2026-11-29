@@ -4,7 +4,7 @@ import { statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
-import { createERacuniCheck } from './eracuni.mjs';
+import { createERacuniCheck, isERacuniConfigured } from './eracuni.mjs';
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -12,6 +12,7 @@ const storage = await openStorage({
 });
 const accounts = createAccounts(storage);
 const checkERacuni = createERacuniCheck(process.env);
+const eracuniConfigured = isERacuniConfigured(process.env);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
@@ -84,8 +85,10 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  if(p==='/api/crm/state'){
    if(method==='GET'){
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const canManageAccounts=accounts.canManageAccounts(session);
      return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,
-       canManageAccounts:accounts.canManageAccounts(session),account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
+       canManageAccounts,...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
+       account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }
    if(method!=='PUT')return send(res,405,{});
    if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{});
