@@ -7,6 +7,7 @@ services:
     env_file: "${TRACTO_ENV_FILE:-.env}"
     environment:
       PORT: "${PORT:-8080}"
+      TRACTO_SQLITE_VOLUME: /app/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/login').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
       interval: 5s

@@ -593,3 +593,36 @@ test('restore rejects an invalid copy and a destination with SQLite sidecars', t
   assert.equal(readFileSync(sidecar, 'utf8'), 'existing WAL');
   assert.equal(existsSync(target), false);
 });
+
+test('Docker SQLite startup and restore reject directories outside the persistent volume', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'tracto-volume-guard-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const volume = join(directory, 'data');
+  const outside = join(directory, 'data-outside');
+  const nested = join(volume, 'tenant');
+  const archive = join(directory, 'backup.sqlite');
+  const cwd = new URL('../', import.meta.url);
+  const env = { ...process.env, DB_BACKEND: 'sqlite', TRACTO_SQLITE_VOLUME: volume, DATA_DIR: outside };
+  const options = { cwd, env, encoding: 'utf8', timeout: 5000 };
+  const bootstrap = [
+    '--input-type=module', '-e',
+    "import { openStorage } from './storage.mjs'; await openStorage({ adminEmail:'volume@example.test', adminPassword:'test-only-volume-password' });",
+  ];
+  const refused = spawnSync(process.execPath, bootstrap, options);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /DATA_DIR.*trajni SQLite volumen/);
+  assert.equal(existsSync(outside), false);
+
+  const seeded = spawnSync(process.execPath, bootstrap, { ...options, env: { ...env, DATA_DIR: nested } });
+  assert.equal(seeded.status, 0, seeded.stderr);
+  assert.equal(existsSync(join(nested, 'crm.sqlite')), true);
+
+  const backup = spawnSync(process.execPath, ['db-backup.mjs', 'create', archive],
+    { ...options, env: { ...env, DATA_DIR: nested } });
+  assert.equal(backup.status, 0, backup.stderr);
+
+  const restore = spawnSync(process.execPath, ['db-backup.mjs', 'restore', archive], options);
+  assert.notEqual(restore.status, 0);
+  assert.match(restore.stderr, /DATA_DIR.*trajni SQLite volumen/);
+  assert.equal(existsSync(outside), false);
+});

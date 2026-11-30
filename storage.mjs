@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { initialAdministrator, initializeSqliteAccounts } from './accounts.mjs';
 import { postgresSchema, postgresWriteLock } from './postgres-schema.mjs';
@@ -138,11 +138,23 @@ async function createPostgresStorage(credentials) {
   return store;
 }
 
+export function sqliteDirectory() {
+  const volume = process.env.TRACTO_SQLITE_VOLUME;
+  const directory = resolve(process.env.DATA_DIR || volume || './data');
+  if (volume) {
+    const pathWithinVolume = relative(resolve(volume),directory);
+    if (pathWithinVolume === '..' || pathWithinVolume.startsWith(`..${sep}`) || isAbsolute(pathWithinVolume)) {
+      throw new Error('DATA_DIR mora biti unutar putanje koja je montirana kao trajni SQLite volumen.');
+    }
+  }
+  return directory;
+}
+
 export async function openStorage(credentials) {
   const backend = process.env.DB_BACKEND ?? 'sqlite';
   if (backend === 'postgres') return createPostgresStorage(credentials);
   if (backend !== 'sqlite') throw new Error('DB_BACKEND mora biti sqlite ili postgres.');
-  const directory = process.env.DATA_DIR || './data';
+  const directory = sqliteDirectory();
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   return createSqliteStorage(new DatabaseSync(join(directory, 'crm.sqlite')), credentials);
 }

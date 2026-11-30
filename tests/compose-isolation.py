@@ -57,13 +57,13 @@ def login(base, name, expected):
     return headers.get('Set-Cookie', '').split(';', 1)[0]
 
 
-def compose(project, directory, postgres, *args, check=True):
+def compose(project, directory, postgres, *args, check=True, capture_output=False):
     options = ['--source-data']
     if postgres:
         options.append('--postgres')
     return subprocess.run(
         ['bash', str(LAUNCHER), project, str(directory), *options, *args],
-        cwd=ROOT, env={**os.environ, 'PORT': '1'}, check=check,
+        cwd=ROOT, env={**os.environ, 'PORT': '1'}, check=check, capture_output=capture_output, text=True,
     )
 
 
@@ -273,6 +273,16 @@ def main():
             alpha_marker = save_marker(alpha, alpha_cookie, 'alpha')
             assert snapshot(beta, beta_cookie) == before_beta
             beta_marker = save_marker(beta, beta_cookie, 'beta')
+            invalid_sqlite_directory = compose(
+                *projects[0], 'exec', '-T', '-e', 'DATA_DIR=/tmp/tracto-outside-volume', 'crm',
+                'node', '--input-type=module', '-e',
+                "import { openStorage } from './storage.mjs';"
+                "await openStorage({adminEmail:'probe@example.test',adminPassword:'disposable-test-password'});",
+                check=False, capture_output=True,
+            )
+            assert invalid_sqlite_directory.returncode != 0
+            assert 'trajni SQLite volumen' in invalid_sqlite_directory.stderr, invalid_sqlite_directory.stderr
+            print('PASS Docker SQLite rejects a database path outside its persistent volume', flush=True)
             for project in projects:
                 compose(*project, 'up', '-d', '--force-recreate', '--wait', '--wait-timeout', '60', 'crm')
             assert snapshot(alpha, alpha_cookie)['state']['tracto_demo_activities'] == alpha_marker

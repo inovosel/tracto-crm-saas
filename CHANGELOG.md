@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Docker pokretanje, izrada kopije i obnova provjeravaju da je
+  SQLite putanja unutar trajnog volumena. Izravno pokretanje Nodeja
+  i dalje može koristiti vlastiti direktorij baze.
+
 - Mjesečni pregled prodaje razlikuje nedostajući unos od unesene
   nule za svaki pokazatelj i zbraja novčane iznose u centima. Graf
   prekida liniju ponuda u mjesecima bez unosa. Promjena godine

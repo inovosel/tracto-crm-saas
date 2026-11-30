@@ -33,7 +33,13 @@ Compose naredbe. Sve potrebne datoteke postavi u `instance-data/` unutar
 direktorija te instance. Popis datoteka je u odjeljku o podacima instalacije
 u [README-u](../README.md#izvorni-repozitorij-i-podaci-instalacije).
 
-SQLite je zadana baza. Za novu PostgreSQL instalaciju postavi i dvije
+SQLite je zadana baza. Docker čuva bazu u volumenu montiranom na
+`/app/data`. Ako je `DATA_DIR` postavljen, mora upućivati na tu putanju
+ili njezin poddirektorij. Ako postojeća instalacija koristi SQLite izvan
+volumena, napravi i provjeri kopiju dok stari kontejner još radi. Obnovi je
+u izdvojenoj instanci prije zamjene starog kontejnera.
+
+Za novu PostgreSQL instalaciju postavi i dvije
 različite lozinke, `POSTGRES_PASSWORD` i `POSTGRES_ADMIN_PASSWORD`, pa dodaj
 `--postgres` prije Compose naredbe. Pri svakoj naredbi koristi iste opcije
 kao pri prvom pokretanju. PostgreSQL ima vlastiti volumen i privatnu mrežu

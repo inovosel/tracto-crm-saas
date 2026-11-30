@@ -1,6 +1,7 @@
 import { chmodSync, linkSync, lstatSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sqliteDirectory } from './storage.mjs';
 
 function assertMissing(file, message) {
   try {
@@ -56,8 +57,6 @@ function copyDatabase(source, destination) {
 }
 
 const [command, file, ...extra] = process.argv.slice(2);
-const dataDirectory = resolve(process.env.DATA_DIR || './data');
-const database = join(dataDirectory, 'crm.sqlite');
 
 try {
   if (process.env.DB_BACKEND === 'postgres') {
@@ -66,6 +65,8 @@ try {
   if (!file || extra.length || !['create', 'restore'].includes(command)) {
     throw new Error('Uporaba: node db-backup.mjs create|restore PUTANJA_DO_KOPIJE');
   }
+  const dataDirectory = sqliteDirectory();
+  const database = join(dataDirectory, 'crm.sqlite');
   const backup = resolve(file);
   if (command === 'create') {
     assertMissing(backup, 'Datoteka sigurnosne kopije već postoji.');
