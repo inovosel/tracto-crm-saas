@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Ručni unos artikla i uklanjanje objave iz odjeljka Novo u ponudi
+  čekaju potvrdu poslužitelja. Ponovni pokušaj nakon privremene greške
+  sprema isti artikl, a uklanjanjem objave artikl ostaje u katalogu.
+
 - Nacrti kampanja i ishodi po kupcu čekaju potvrdu spremanja. Privremena
   pogreška zadržava otvoreni obrazac i dopušta ponovni pokušaj.
 - Panel upita prikazuje kad izravni prikaz Gmail poruka nije povezan
