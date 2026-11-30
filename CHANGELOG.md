@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana je naredba za raspoređene SQLite i PostgreSQL kopije po instanci.
+  Dovršene kopije sprema u privatne mape uz SHA-256 i upute za systemd na VPS-u.
+
 - Korisnički račun prikazuje oznaku Docker izrade i dostupnu Git reviziju.
 
 - Povijest izvoza bilježi i Excel/CSV izvještaje narudžbi i ponuda. Evidencija

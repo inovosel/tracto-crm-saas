@@ -74,3 +74,67 @@ jednu instancu zamijeni kolačić druge. [RFC 6265, odjeljak 8.5](https://www.rf
 - `python3 tests/compose-isolation.py` provjerava izolaciju dviju testnih
   instanci. Opcija `--postgres-beta` pokreće drugu instancu na PostgreSQL-u.
   Provjera koristi sintetičke račune i referentne datoteke.
+
+### Automatske kopije baze
+
+Prvo pokreni ručnu kopiju s korisničkog računa koji ima pristup Dockeru,
+konfiguraciji instance i odredištu. Primjer pretpostavlja da je repozitorij
+u `/opt/tracto-crm` i da taj korisnik ima vlasništvo nad direktorijem kopija.
+
+```sh
+install -d -m 700 /srv/backups/tracto
+/opt/tracto-crm/scripts/backup-instance.sh tracto /srv/tracto/tracto /srv/backups/tracto
+```
+
+Na PostgreSQL instanci dodaj `--postgres` na kraj naredbe. Skripta ispisuje
+putanju dovršene kopije. U toj mapi pokreni `sha256sum -c SHA256SUMS` prije
+obnove datoteke `crm.sqlite` ili `crm.dump`. Kopija baze sadrži poslovne
+podatke i sažetke lozinki. Aktivne sesije su izuzete. Za oporavak cijele
+instalacije zasebno čuvaj konfiguraciju i referentne datoteke instance.
+Odredi rok čuvanja i osiguraj šifriranu kopiju na drugoj lokaciji. Istekle
+kopije uklanjaju se prema pravilima instalacije.
+
+Na Linux VPS-u sa systemdom spremi dvije jedinice istog naziva u
+`/etc/systemd/system/`. Za namjenski račun koji upravlja instalacijom dodaj
+`User=` u odjeljak usluge i provjeri da taj račun može pokrenuti istu ručnu
+naredbu. Bez te postavke sistemska usluga koristi račun root. Za PostgreSQL
+dodaj `--postgres` na kraj retka `ExecStart`.
+[Dokumentacija za systemd timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+
+`tracto-backup.service`
+
+```ini
+[Unit]
+Description=Sigurnosna kopija baze TRACTO CRM-a
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/tracto-crm/scripts/backup-instance.sh tracto /srv/tracto/tracto /srv/backups/tracto
+```
+
+`tracto-backup.timer`
+
+```ini
+[Unit]
+Description=Dnevna sigurnosna kopija TRACTO CRM-a
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target
+```
+
+Raspored koristi lokalnu vremensku zonu VPS-a. Nakon postavljanja pokreni
+uslugu ručno, provjeri izlaz i kontrolni zbroj, pa uključi raspored.
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl start tracto-backup.service
+sudo journalctl -u tracto-backup.service -n 30
+sudo systemctl enable --now tracto-backup.timer
+systemctl list-timers tracto-backup.timer
+```

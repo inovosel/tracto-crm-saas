@@ -1,9 +1,11 @@
 """Exercise two disposable CRM projects using the per-instance Compose launcher."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import stat
 import subprocess
 import tempfile
@@ -15,6 +17,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / 'scripts' / 'compose-instance.sh'
 PG_BACKUP = ROOT / 'scripts' / 'postgres-backup.sh'
+SCHEDULED_BACKUP = ROOT / 'scripts' / 'backup-instance.sh'
 STATE = '/api/crm/state'
 
 
@@ -96,6 +99,45 @@ def save_marker(base, cookie, name):
     return marker
 
 
+def scheduled_backup(project, directory):
+    name, config, postgres = project
+    directory.mkdir(exist_ok=True)
+    arguments = [str(SCHEDULED_BACKUP), name, str(config), str(directory)]
+    if postgres:
+        arguments.append('--postgres')
+    result = subprocess.run(arguments, check=True, text=True, stdout=subprocess.PIPE)
+    backup_dir = Path(result.stdout.strip())
+    assert backup_dir.parent == directory.resolve(), backup_dir
+    assert stat.S_IMODE(backup_dir.stat().st_mode) == 0o700
+    filename = 'crm.dump' if postgres else 'crm.sqlite'
+    archive = backup_dir / filename
+    assert stat.S_IMODE(archive.stat().st_mode) == 0o600
+    checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+    manifest = backup_dir / 'SHA256SUMS'
+    assert stat.S_IMODE(manifest.stat().st_mode) == 0o600
+    assert manifest.read_text() == f'{checksum}  {filename}\n'
+    return archive
+
+
+def verify_scheduled_sqlite(source, expected, temporary):
+    directory = temporary / 'scheduled sqlite backups'
+    first = scheduled_backup(source, directory)
+    second = scheduled_backup(source, directory)
+    assert first != second and first.is_file()
+    with sqlite3.connect(second) as database:
+        assert database.execute('PRAGMA integrity_check').fetchone() == ('ok',)
+        assert database.execute('SELECT count(*) FROM sessions').fetchone() == (0,)
+        state = database.execute('SELECT state FROM snapshot WHERE id=1').fetchone()[0]
+        assert json.loads(state)['tracto_demo_activities'] == expected
+    published = set(directory.iterdir())
+    failed = subprocess.run([str(SCHEDULED_BACKUP), source[0],
+                             str(temporary / 'missing config'), str(directory)],
+                            capture_output=True, text=True)
+    assert failed.returncode != 0 and not failed.stdout
+    assert set(directory.iterdir()) == published
+    print('PASS scheduled SQLite backups are private, checksummed, unique and omit sessions', flush=True)
+
+
 def verify_postgres_restore(source, base, cookie, temporary, suffix):
     auth = {'Cookie': cookie, 'Origin': base, 'Content-Type': 'application/json'}
     status, _, body = request(base, '/api/admin/sellers', method='POST', headers=auth,
@@ -116,15 +158,13 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
     expected_state = snapshot(base, cookie)
     expected_exports = exports(base, cookie)
     assert any(all(entry.get(key) == value for key, value in report.items()) for entry in expected_exports)
-    archive = temporary / 'beta postgres.dump'
+    archive = scheduled_backup(source, temporary / 'scheduled postgres backups')
     assert PG_BACKUP.is_file(), 'PostgreSQL backup launcher is missing'
 
     def backup(action, project, path, check=True):
         name, directory, _ = project
         return subprocess.run([str(PG_BACKUP), action, name, str(directory), str(path)], check=check)
 
-    backup('create', source, archive)
-    assert stat.S_IMODE(archive.stat().st_mode) == 0o600
     assert backup('create', source, archive, check=False).returncode != 0
     assert snapshot(base, cookie) == expected_state
 
@@ -151,6 +191,7 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
 
 
 def main():
+    assert SCHEDULED_BACKUP.is_file(), 'Scheduled backup launcher is missing'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--postgres-beta', action='store_true')
     postgres_beta = parser.parse_args().postgres_beta
@@ -183,6 +224,7 @@ def main():
             assert snapshot(alpha, alpha_cookie)['state']['tracto_demo_activities'] == alpha_marker
             assert snapshot(beta, beta_cookie)['state']['tracto_demo_activities'] == beta_marker
             print('PASS separate credentials, sessions, reference files and persistent state', flush=True)
+            verify_scheduled_sqlite(projects[0], alpha_marker, Path(tmp))
             if postgres_beta:
                 verify_postgres_restore(projects[1], beta, beta_cookie, Path(tmp), suffix)
         finally:

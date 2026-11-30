@@ -39,6 +39,10 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Pripremiti i provjeriti [zasebne Compose instalacije](../../instalacije-na-vps-u.md)
   za TRACTO i buduće klijente sa sintetičkim podacima.
 
+- [x] Pripremiti raspoređene kopije SQLite i PostgreSQL baza po instanci,
+  provjeriti integritet i dokumentirati aktivaciju na VPS-u.
+- [ ] Aktivirati raspored kopija na VPS-u i provjeriti obnovu prve VPS kopije.
+
 ## Provjere privatnosti prije produkcije
 
 - Evidentirati svrhe i pravne osnove za uvezene kontakte, uključujući kontakte
