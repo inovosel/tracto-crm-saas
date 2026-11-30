@@ -38,5 +38,6 @@ CREATE TABLE IF NOT EXISTS tracto.crm_export_audit (
   revision bigint NOT NULL CHECK (revision >= 0),
   occurred_at bigint NOT NULL
 );
+ALTER TABLE tracto.crm_export_audit ADD COLUMN IF NOT EXISTS report text;
 CREATE INDEX IF NOT EXISTS crm_export_audit_recent ON tracto.crm_export_audit(occurred_at DESC,id DESC);
 `;

@@ -102,17 +102,31 @@
       const content = format==='xlsx' ? workbook(await load(),rows,options) : csv(rows);
       const type = format==='xlsx'
         ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
+      const recorded = !options.reportKind || await recordExport(options.reportKind,format,count);
       const url = URL.createObjectURL(new Blob([content],{type}));
       const link = Object.assign(document.createElement('a'),{href:url,download:`${options.filename}.${format}`});
       link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
-      feedback.textContent = count===1 ? 'Datoteka s jednim retkom je pripremljena.'
+      const ready = count===1 ? 'Datoteka s jednim retkom je pripremljena.'
         : `Datoteka s ${count} redaka je pripremljena.`;
+      feedback.textContent = recorded ? ready : ready+' Evidencija izvoza na poslužitelju nije potvrđena.';
     } catch {
       feedback.textContent = 'Izvoz nije uspio. Pokušaj ponovno.';
     } finally {
       exporting = false;
       for (const action of actions) action.removeAttribute('aria-disabled');
+    }
+  }
+
+  async function recordExport(kind,format,rowCount) {
+    try {
+      const response = await fetch('/api/crm/exports/report',{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+        body:JSON.stringify({kind,format,rowCount}),signal:AbortSignal.timeout(2500),
+      });
+      return response.status===204;
+    } catch {
+      return false;
     }
   }
 

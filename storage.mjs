@@ -23,6 +23,17 @@ export function createSqliteStorage(database, credentials) {
     CREATE INDEX IF NOT EXISTS crm_export_audit_recent ON crm_export_audit(occurred_at DESC,id DESC);
   `);
 
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    if (!database.prepare('PRAGMA table_info(crm_export_audit)').all().some(column=>column.name==='report')) {
+      database.exec('ALTER TABLE crm_export_audit ADD COLUMN report TEXT');
+    }
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+
   const queries = {
     get: (sql, ...params) => database.prepare(sql).get(...params),
     all: (sql, ...params) => database.prepare(sql).all(...params),

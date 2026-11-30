@@ -51,7 +51,9 @@ U **Prodaja i narudžbe → Izvoz narudžbi** ili **Ponude kupcima → Izvoz pon
 preuzmi filtrirani popis. Stupci sadrže broj dokumenta, naziv kupca, datum,
 neto iznos, status i dostupnu referencu u e-računima. Stari ogledni i
 webshop dokumenti dostupni su u zasebnom povijesnom odjeljku. Datoteke se
-pripremaju u pregledniku, a **Povijest izvoza** evidentira JSON kopije iz baze.
+pripremaju u pregledniku. **Povijest izvoza** super administratoru prikazuje
+račun, vrijeme, vrstu, format i broj redaka koji prijavljuje preglednik.
+Ako poslužitelj ne potvrdi evidenciju, CRM to prikazuje uz preuzimanje.
 
 ## Vlastiti server
 
@@ -116,7 +118,7 @@ SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta
 U **Postavke → Kopije CRM podataka** preuzmi redovnu JSON kopiju iz baze
 ili kopiju iz preglednika radi oporavka nespremljenih izmjena. Redovni
 izvoz u evidenciji čuva ID računa, vrijeme i reviziju baze. Super
-administrator vidi do 50 posljednjih redovnih izvoza u **Povijesti
+administrator vidi do 50 posljednjih evidentiranih izvoza u **Povijesti
 izvoza**. Kopija iz preglednika radi i bez veze te se tada ne
 evidentira na serveru.
 

@@ -167,7 +167,9 @@
       const {exports} = await response.json();
       const rows = exports.map(entry => {
         const row = document.createElement('tr');
-        for (const value of [exportDate.format(entry.occurredAt), entry.actorName, entry.revision]) {
+        const type = entry.kind === 'orders' ? 'Narudžbe' : entry.kind === 'quotes' ? 'Ponude' : 'CRM kopija';
+        for (const value of [exportDate.format(entry.occurredAt),entry.actorName,type,
+          entry.format?.toUpperCase()||'JSON',entry.rowCount??'—',entry.revision??'—']) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);
@@ -190,11 +192,11 @@
     return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-history-title"
       data-crm-export-history>
       <h2 id="crm-export-history-title">Povijest izvoza</h2>
-      <p>Posljednjih 50 izvoza JSON kopije iz baze.</p>
+      <p>Posljednjih 50 evidentiranih izvoza. Broj redaka za izvještaje dolazi iz preglednika.</p>
       <button type="button" class="btn soft" data-crm-export-history-load>Učitaj povijest</button>
       <p class="crm-export-feedback" role="status"></p>
       <div class="tablewrap"><table hidden aria-labelledby="crm-export-history-title">
-        <thead><tr><th scope="col">Vrijeme</th><th scope="col">Korisnik</th><th scope="col">Revizija baze</th></tr></thead>
+        <thead><tr><th scope="col">Vrijeme</th><th scope="col">Korisnik</th><th scope="col">Vrsta</th><th scope="col">Format</th><th scope="col">Redaka</th><th scope="col">Revizija baze</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </section>`;

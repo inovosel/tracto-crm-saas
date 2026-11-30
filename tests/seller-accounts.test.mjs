@@ -342,6 +342,25 @@ test('both roles can export the same updated business data without account detai
   assert.equal((await (await crm.request('/api/crm/state', { cookie: admin })).json()).revision, 8);
 });
 
+test('sales report export records only declared metadata and restricts history to super admins', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'report-seller@example.test';
+  assert.equal((await crm.request('/api/admin/sellers', {
+    method:'POST', cookie:admin, payload:{name:'Report seller',email,password:sellerPassword},
+  })).status,201);
+  const seller = await crm.login(email,sellerPassword);
+  const endpoint = '/api/crm/exports/report';
+  const report = {kind:'quotes',format:'xlsx',rowCount:7};
+  assert.equal((await crm.request(endpoint,{method:'POST',payload:report})).status,401);
+  assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller,payload:{...report,buyer:'Private'}})).status,400);
+  assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller,payload:{...report,rowCount:0}})).status,400);
+  assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller,payload:report})).status,204);
+  assert.equal((await crm.request('/api/admin/crm-exports',{cookie:seller})).status,403);
+  const {exports} = await (await crm.request('/api/admin/crm-exports',{cookie:admin})).json();
+  assert.deepEqual(exports.map(({occurredAt,...entry})=>entry),[{actorName:'Report seller',...report}]);
+});
+
 test('an admin can link and transfer one existing profile without changing CRM ownership', async t => {
   const crm = await isolatedCrm(t);
   const admin = await crm.login(adminEmail, adminPassword);

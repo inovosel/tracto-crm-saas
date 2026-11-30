@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Povijest izvoza bilježi i Excel/CSV izvještaje narudžbi i ponuda. Evidencija
+  čuva vrstu, format i broj redaka bez sadržaja datoteke.
+
 - Popisi ponuda i narudžbi izvoze se u Excel ili CSV prema trenutačnoj
   pretrazi i statusu. Izvještaj uključuje ukupne iznose i naziv kupca.
 

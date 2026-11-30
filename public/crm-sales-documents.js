@@ -446,6 +446,7 @@
         status(document),String(document.remote?.number||document.remote?.id||'')]);
     }
     return window.TractoSpreadsheets.download(button,rows,{
+      reportKind:kind,
       filename:quotes?'tracto-ponude':'tracto-narudzbe',
       sheetName:quotes?'Ponude':'Narudžbe',
       widths:[22,40,14,25,36,24],

@@ -80,13 +80,36 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    res.setHeader('Content-Disposition','attachment; filename="tracto-crm-kopija.json"');
    return send(res,200,snapshot);
  }
+ if(p==='/api/crm/exports/report'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   if(req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json')return send(res,415,{});
+   const input=JSON.parse(await body(req,1024));
+   const {kind,format,rowCount}=input??{};
+   if(!input||Object.keys(input).length!==3||!['orders','quotes'].includes(kind)||!['csv','xlsx'].includes(format)
+      ||!Number.isSafeInteger(rowCount)||rowCount<1) return send(res,400,{error:'Neispravni podaci o izvozu.'});
+   const recorded=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor)return false;
+     const {revision}=await db.get('SELECT revision FROM snapshot WHERE id=1');
+     await db.run('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at,report) VALUES (?,?,?,?,?)',
+       randomUUID(),actor.id,revision,Date.now(),JSON.stringify({kind,format,rowCount}));
+     return true;
+   });
+   if(!recorded)return send(res,401,{error:'Potrebna je prijava.'});
+   return res.writeHead(204).end();
+ }
  if(p==='/api/admin/crm-exports'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest izvoza dostupna je super administratoru.'});
    if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
-   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt"
+   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt", audit.report
      FROM crm_export_audit audit JOIN users ON users.id=audit.actor_id
      ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
-   return send(res,200,{exports:rows.map(row=>({...row,revision:Number(row.revision),occurredAt:Number(row.occurredAt)}))});
+   return send(res,200,{exports:rows.map(({actorName,occurredAt,revision,report})=>{
+     const entry={actorName,occurredAt:Number(occurredAt)};
+     if(!report)return {...entry,revision:Number(revision)};
+     const {kind,format,rowCount}=JSON.parse(report);
+     return {...entry,kind,format,rowCount};
+   })});
  }
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});

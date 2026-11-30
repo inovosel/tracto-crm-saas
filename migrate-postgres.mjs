@@ -52,7 +52,9 @@ function loadBackup(file) {
     auditQuery.setReadBigInts(true);
     let exports = [];
     if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='crm_export_audit'").get()) {
-      const exportQuery = db.prepare('SELECT id,actor_id,revision,occurred_at FROM crm_export_audit');
+      const hasReport = db.prepare('PRAGMA table_info(crm_export_audit)').all().some(column=>column.name==='report');
+      const exportQuery = db.prepare('SELECT id,actor_id,revision,occurred_at,'+
+        (hasReport?'report':'NULL AS report')+' FROM crm_export_audit');
       exportQuery.setReadBigInts(true);
       exports = exportQuery.all();
     }
@@ -85,7 +87,7 @@ try {
     tableCopy('snapshot', ['id', 'revision', 'state'], snapshot),
     tableCopy('users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id'], users),
     tableCopy('seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit),
-    tableCopy('crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at'], exports),
+    tableCopy('crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports),
     `SELECT setval(pg_get_serial_sequence('tracto.seller_account_audit', 'id'), COALESCE(MAX(id), 1), COUNT(*) > 0)
      FROM tracto.seller_account_audit;
      COMMIT;`,
