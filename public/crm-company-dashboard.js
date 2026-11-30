@@ -54,8 +54,8 @@
   let demo = false;
   const sellers = settings => ids.map(id => ({id, name:settings.names[id] || 'Prodavatelj '+id}));
   window.crmSellerName = id => sellers(data()).find(seller => seller.id === String(id))?.name || '';
-  window.crmSellerOptions = id => sellers(data()).map(seller =>
-    `<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(seller.name)}</option>`).join('');
+  window.crmSellerOptions = (id, linkedName) => sellers(data()).map(seller =>
+    `<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(linkedName?.(seller.id) || seller.name)}</option>`).join('');
   function ownerField(id) {
     return `<label class="field">Vlasnik zapisa<select name="sellerId">
       <option value="">Nije dodijeljen</option>${crmSellerOptions(id)}</select></label>`;
@@ -523,7 +523,7 @@
         <p>Unesi ciljeve i ostvarenje za svakog prodavatelja. Za nove kupce unesi promet bez PDV-a iz njihovih prvih kupnji. Taj je iznos dio ukupnog prometa.</p>
         <div class="team-grid">${sellers(settings).map(seller=>{
           const result=reportFor(report,seller.id);
-          return `<article class="crm-admin-seller"><h3>${esc(seller.name)}</h3>${metricRows(result,sellerWeights(report,result),false)}
+          return `<article class="crm-admin-seller"><h3 data-admin-seller-name="${seller.id}">${esc(seller.name)}</h3>${metricRows(result,sellerWeights(report,result),false)}
           <button class="btn soft small" type="button" data-team-edit="seller" data-seller="${seller.id}">Uredi target i ostvarenje</button>
           <button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>
           </article>`;
@@ -598,6 +598,7 @@
           <div class="seller-day-picker">${sellers(data()).map(entry => `<a class="btn soft small" href="#crm/sales/${entry.id}">${esc(entry.name)}</a>`).join('')}</div></section>`}
       ${dashboard(seller, seller ? sellerPanel(seller) : '',sellers(data()),seller ? (window.TractoSellerShortcuts?.panel(seller)||'')+sellerDay(seller)+(window.TractoLeadReview?.panel(seller)||'')+(window.TractoCampaigns?.panel(seller)||'')+(window.TractoSellerDemo?.panel(seller)||'') : '')}`;
     $('#app').innerHTML = crmShell(content);
+    if (route === '#crm/admin') void window.TractoSellerAccounts?.load();
     document.title = 'TRACTO CRM — '+(route==='#crm/admin'?'Admin':route==='#crm'?'TRACTO dashboard':seller?.name||'Dashboard prodaje');
     window.scrollTo(0,0);
   };
@@ -611,14 +612,18 @@
     if (!window.crmIsAdmin) return;
     const settings = data();
     const report = settings.weeks[week] || {};
-    let title, fields;
+    const linkedName = sellerId => location.hash === '#crm/admin'
+      ? window.TractoSellerAccounts?.profileName(sellerId)
+      : '';
+    let title, fields, dailySellerName;
     if (action === 'daily') {
       const seller=sellers(settings).find(entry=>entry.id===id);
       if (!seller) return;
       const today=TractoPurchasePriority.today();
       const logged=settings.dailyResults?.[dailyDate]?.[id] || {};
       const targets=reportFor(settings.weeks[monday(dailyDate)]||{},id).targets;
-      title='Dnevni rezultat · '+seller.name;
+      title='Dnevni rezultat';
+      dailySellerName = linkedName(id) || seller.name;
       fields=`<label class="field">Datum<input type="date" name="daily-date" value="${esc(dailyDate)}" max="${today}" required></label>
         <p class="note">Dnevni ciljevi dijele se iz tjednih na ponedjeljak do petka. Prazno znači da nema unosa. Upiši 0 kad je ostvarenje stvarno nula.</p>`+
         metrics.map(metric=>numericField('actual-'+metric.id,metric.label+(metric.currency?' bez PDV-a':'')+
@@ -641,7 +646,7 @@
       const weights = scoreWeights(report);
       const thresholds = report.thresholds || defaultThresholds;
       fields = '<p class="note">Imena vrijede za sve tjedne. Težine vrijede za odabrani tjedan i moraju ukupno iznositi 100%. Nula izuzima parametar iz ocjene. Promet novih kupaca ulazi u ocjenu i zvjezdice kad ima zaseban cilj i pozitivnu težinu.</p>'
-        + sellers(settings).map(seller => `<label class="field">Ime prodavatelja ${seller.id}
+        + sellers(settings).map(seller => `<label class="field">${esc(linkedName(seller.id) || 'Ime prodavatelja '+seller.id)}
           <input name="name-${seller.id}" value="${esc(seller.name)}" maxlength="60" required></label>`).join('')
         + metrics.map(metric => numericField('weight-'+metric.id,metric.label+' · težina (%)',weights[metric.id],1,0,true,100)).join('')
         + numericField('threshold-green','Zelena od (%)',thresholds.green,1,1,true,100)
@@ -651,7 +656,7 @@
       if (!seller) return;
       title = 'Rezultat prodavatelja';
       const result = reportFor(report,id);
-      fields = `<p class="note">${esc(seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
+      fields = `<p class="note">${esc(linkedName(seller.id) || seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
         + metrics.map(metric => `<fieldset class="team-form-pair"><legend>${metric.label}${metric.currency?' (€)':''}</legend>
           ${numericField('actual-'+metric.id,'Ostvareno',result.actual[metric.id],metric.currency ? .01 : 1)}
           ${numericField('target-'+metric.id,'Target',result.targets[metric.id],metric.currency ? .01 : 1,metric.currency ? .01 : 1,metric.id!=='newSales')}</fieldset>`).join('');
@@ -661,6 +666,11 @@
       <fieldset class="team-dashboard-fields" data-team-dashboard-fields aria-label="Podaci o rezultatima">${fields}</fieldset>
       <p class="team-error" role="alert"></p>
       <button type="submit" class="btn blue full">Spremi</button></form>`);
+    if (dailySellerName) {
+      const heading = $('#overlay .drawerhead h2');
+      heading.textContent = title + ' · ' + dailySellerName;
+      heading.closest('[role="dialog"]').setAttribute('aria-label',heading.textContent);
+    }
   }
 
   document.addEventListener('click', event => {

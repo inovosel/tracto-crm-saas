@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Admin prikazuje ime povezanog računa uz prodajne profile, ciljeve i
+  dnevne rezultate. Za nepovezane profile koristi se naziv profila.
+
 - Nakon migracije na PostgreSQL može se provjeriti podudarnost poslovnog
   stanja, računa i audita s izvornom SQLite kopijom te izostanak sesija.
 

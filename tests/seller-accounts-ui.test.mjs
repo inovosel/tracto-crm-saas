@@ -30,3 +30,43 @@ test('the form offers existing sales profiles and an explicit unlinked choice', 
   assert.match(adminPanel, /Bez prodajnog profila/);
   assert.match(adminPanel, /Postojeći prodajni profil/);
 });
+
+test('admin shows the linked account name and restores the profile label after unlinking', async () => {
+  const label = { dataset: { adminSellerName: '4' }, textContent: 'Prodavatelj 4' };
+  const option = { value: '4', textContent: 'Prodavatelj 4', selected: true };
+  const status = {};
+  const list = {};
+  const section = {
+    isConnected: true,
+    querySelector: selector => selector === '[data-seller-account-status]' ? status : list,
+    querySelectorAll: () => [option],
+  };
+  const window = { crmCanManageAccounts: true, crmSellerName: id => id ? 'Prodavatelj ' + id : '' };
+  const document = {
+    addEventListener() {},
+    getElementById: () => section,
+    querySelectorAll: () => [label],
+  };
+  let sellers = [{ id: 'seller', salesProfileId: '4', name: 'Igor <Test>', active: true }];
+  const source = readFileSync(new URL('../public/crm-seller-accounts.js', import.meta.url), 'utf8');
+  runInNewContext(source, {
+    window, document, AbortController, esc: value => String(value ?? '').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    fetch: async () => ({ ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => ({ sellers }) }),
+  });
+
+  await window.TractoSellerAccounts.load();
+  assert.equal(window.TractoSellerAccounts.profileName('4'), 'Igor <Test>');
+  assert.equal(label.textContent, 'Igor <Test>');
+  assert.equal(option.textContent, 'Igor <Test>');
+  assert.equal(option.value, '4');
+  assert.equal(option.selected, true);
+  assert.match(list.innerHTML, /<td>Igor &lt;Test&gt;<\/td>/);
+
+  sellers = [{ ...sellers[0], name: 'Igor Novi' }];
+  await window.TractoSellerAccounts.load();
+  assert.equal(label.textContent, 'Igor Novi');
+  sellers = [{ ...sellers[0], salesProfileId: null }];
+  await window.TractoSellerAccounts.load();
+  assert.equal(label.textContent, 'Prodavatelj 4');
+  assert.equal(option.textContent, 'Prodavatelj 4');
+});

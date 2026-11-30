@@ -13,6 +13,12 @@
   ]);
   const activityDate = new Intl.DateTimeFormat('hr-HR', { dateStyle:'medium', timeStyle:'medium', timeZone:'Europe/Zagreb' });
 
+  function profileName(id) {
+    if (!id || window.crmCanManageAccounts !== true) return '';
+    const section = document.getElementById(panelId);
+    return lists.get(section)?.find(seller => seller.salesProfileId === id)?.name || '';
+  }
+
   function fields(seller) {
     return `<fieldset style="border:0;padding:0;margin:0;min-inline-size:0">
       <label class="field">Ime i prezime<input name="name" autocomplete="name" maxlength="100" required value="${esc(seller?.name)}"></label>
@@ -20,7 +26,7 @@
       <label class="field">Prodajni profil (neobavezno)
         <select name="salesProfileId">
           <option value="" ${seller?.salesProfileId ? '' : 'selected'}>Bez prodajnog profila</option>
-          ${window.crmSellerOptions(seller?.salesProfileId)}
+          ${window.crmSellerOptions(seller?.salesProfileId, profileName)}
         </select>
       </label>
       <label class="field">${seller ? 'Nova lozinka (neobavezno)' : 'Početna lozinka'}
@@ -89,7 +95,7 @@
       ? `<div class="tablewrap"><table>
         <thead><tr><th scope="col">Ime</th><th scope="col">E-mail</th><th scope="col">Prodajni profil</th><th scope="col">Status</th><th scope="col">Radnja</th></tr></thead>
         <tbody>${sellers.map(seller => `<tr><td>${esc(seller.name)}</td><td>${esc(seller.email)}</td>
-          <td>${esc(window.crmSellerName(seller.salesProfileId) || '—')}</td>
+          <td>${esc(profileName(seller.salesProfileId) || window.crmSellerName(seller.salesProfileId) || '—')}</td>
           <td>${seller.active ? 'Aktivan' : 'Deaktiviran'}</td>
           <td><button type="button" class="btn soft small" data-seller-account-edit="${esc(seller.id)}"
             aria-label="Uredi račun: ${esc(seller.name)}">Uredi</button></td></tr>`).join('')}</tbody></table></div>`
@@ -107,10 +113,25 @@
       if (controller.signal.aborted || !section.isConnected) return;
       lists.set(section, sellers);
       displayList(section, sellers);
+      for (const label of document.querySelectorAll('.crm-admin [data-admin-seller-name]')) {
+        const id = label.dataset.adminSellerName;
+        label.textContent = profileName(id) || window.crmSellerName(id);
+      }
+      for (const option of section.querySelectorAll('select[name="salesProfileId"] option[value]:not([value=""])')) {
+        option.textContent = profileName(option.value) || window.crmSellerName(option.value);
+      }
       status.textContent = '';
     } catch (error) {
       if (!controller.signal.aborted && section.isConnected) status.textContent = error.message;
+    } finally {
+      if (loads.get(section) === controller) loads.delete(section);
     }
+  }
+
+  function loadAccounts() {
+    if (window.crmCanManageAccounts !== true) return;
+    const section = document.getElementById(panelId);
+    if (section) return load(section);
   }
 
   async function loadActivity(section, older=false) {
@@ -162,7 +183,7 @@
 
   document.addEventListener('toggle', event => {
     const section = event.target;
-    if (section.id === panelId && section.open && !lists.has(section)) void load(section);
+    if (section.id === panelId && section.open && !lists.has(section) && !loads.has(section)) void load(section);
   }, true);
 
   document.addEventListener('click', event => {
@@ -195,7 +216,6 @@
     if (window.crmCanManageAccounts !== true) return;
     const submit = form.querySelector('button[type="submit"]');
     if (submit.disabled) return;
-    const section = document.getElementById(panelId);
     const errorMessage = form.querySelector('[role="alert"]');
     const values = new FormData(form);
     const id = form.dataset.sellerId;
@@ -231,7 +251,7 @@
         if (id) closeOverlay();
         else form.reset();
       }
-      if (section?.isConnected) void load(section);
+      void loadAccounts();
       toast(id ? 'Račun prodavatelja je spremljen.' : 'Račun prodavatelja je dodan.');
     } catch (error) {
       if (form.isConnected) errorMessage.textContent = error.message;
@@ -242,5 +262,5 @@
     }
   });
 
-  window.TractoSellerAccounts = { panel };
+  window.TractoSellerAccounts = { panel, load: loadAccounts, profileName };
 })();
