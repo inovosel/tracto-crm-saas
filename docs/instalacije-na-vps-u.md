@@ -164,6 +164,19 @@ sudo systemctl enable --now tracto-backup.timer
 systemctl list-timers tracto-backup.timer
 ```
 
+Za nadzor rasporeda pokreni provjeru najnovije dovršene kopije. Primjer za
+dnevni raspored dopušta najviše 36 sati, prema vremenu izmjene arhive.
+
+```sh
+/opt/tracto-crm/scripts/check-backup.sh tracto /srv/backups/tracto 2160
+```
+
+Za PostgreSQL dodaj `--postgres`. Provjera ispisuje putanju kopije kad
+su arhiva i njezin SHA-256 zbroj valjani. Izlazni kod različit od nule
+označava da kopija nedostaje, provjera nije uspjela ili je arhiva prestara.
+Pokreni provjeru pod računom s pristupom privatnom direktoriju kopija.
+O uspješnoj obnovi izvijesti nakon zasebne probe.
+
 ### Probna obnova automatske kopije
 
 Pripremi zasebnu instancu `tracto-proba` prema gornjim uputama s vlastitim

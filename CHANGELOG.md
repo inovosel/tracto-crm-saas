@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Provjera najnovije sigurnosne kopije po instanci potvrđuje SHA-256
+  zbroj i prijavljuje ako kopija nedostaje ili je prestara.
+
 - Pri ponovnom otvaranju spremljenog nacrta prikazuju se zadnji
   rezultati i vrijeme provjere šifri. Ponovna provjera može obuhvatiti
   samo stavke bez potvrđene aktivne šifre.

@@ -43,6 +43,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   provjeriti integritet i dokumentirati aktivaciju na VPS-u.
 - [x] Provjeriti obnovu raspoređenih SQLite i PostgreSQL kopija u izdvojenoj
   instalaciji i odbiti oštećenu kopiju i zauzeto odredište.
+- [x] Dodati provjeru starosti i SHA-256 zbroja najnovije dovršene kopije
+  po instanci.
 - [ ] Aktivirati raspored kopija na VPS-u i provjeriti obnovu prve VPS kopije.
 
 ## Provjere privatnosti prije produkcije

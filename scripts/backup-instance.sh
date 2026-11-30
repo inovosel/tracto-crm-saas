@@ -12,6 +12,7 @@ instance_id=$1
 
 umask 077
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$script_dir/backup-integrity.sh"
 backup_root=$(cd -- "$3" && pwd -P)
 filename=crm.sqlite
 if [[ ${4:-} == --postgres ]]; then
@@ -39,14 +40,7 @@ if [[ ! -s "$staging/$filename" ]]; then
   echo 'Datoteka sigurnosne kopije je prazna.' >&2
   exit 1
 fi
-(
-  cd -- "$staging"
-  if command -v sha256sum >/dev/null; then
-    sha256sum "$filename"
-  else
-    shasum -a 256 "$filename"
-  fi
-) > "$staging/SHA256SUMS"
+backup_checksum "$staging" "$filename" > "$staging/SHA256SUMS"
 
 if [[ -e "$published" || -L "$published" ]]; then
   echo 'Direktorij sigurnosne kopije već postoji.' >&2

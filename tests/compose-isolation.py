@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / 'scripts' / 'compose-instance.sh'
 PG_BACKUP = ROOT / 'scripts' / 'postgres-backup.sh'
 SCHEDULED_BACKUP = ROOT / 'scripts' / 'backup-instance.sh'
+CHECK_BACKUP = ROOT / 'scripts' / 'check-backup.sh'
 RESTORE = ROOT / 'scripts' / 'restore-instance.sh'
 STATE = '/api/crm/state'
 
@@ -123,6 +124,12 @@ def scheduled_backup(project, directory):
     manifest = backup_dir / 'SHA256SUMS'
     assert stat.S_IMODE(manifest.stat().st_mode) == 0o600
     assert manifest.read_text() == f'{checksum}  {filename}\n'
+    check = [str(CHECK_BACKUP), name, str(directory), '60']
+    if postgres:
+        check.append('--postgres')
+    checked = subprocess.run(check, check=True, text=True, capture_output=True)
+    verified = Path(checked.stdout.strip())
+    assert verified.parent == directory.resolve() and (verified / filename).is_file()
     return archive
 
 
