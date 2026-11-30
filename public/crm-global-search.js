@@ -1,4 +1,5 @@
 (() => {
+  const language = window.TractoCrmLanguage;
   const dialog = document.getElementById('crm-global-search');
   const input = dialog.querySelector('input');
   const status = dialog.querySelector('[role="status"]');
@@ -58,7 +59,7 @@
     matches = [];
     const query = crmNormalizeSearch(input.value.trim());
     if (query.length<2) {
-      status.textContent = 'Upiši barem dva znaka.';
+      status.textContent = language.text('Upiši barem dva znaka.');
       results.replaceChildren();
       return;
     }
@@ -74,7 +75,7 @@
     }
     results.innerHTML = [...grouped].map(([kind,entries])=>{
       if (!entries.length) return '';
-      return `<section><h3>${groups[kind]}</h3><ul>${entries
+      return `<section><h3>${language.text(groups[kind])}</h3><ul>${entries
         .sort((a,b)=>score(b)-score(a)).slice(0,5).map(entry=>{
           const position = matches.push(entry)-1;
           return `<li><button type="button" data-crm-search-result="${position}">
@@ -83,13 +84,20 @@
           </button></li>`;
         }).join('')}</ul></section>`;
     }).join('');
-    status.textContent = !total ? 'Nema rezultata.' : total===1 ? '1 rezultat.'
-      : total===matches.length ? `${total} rezultata.` : `Prikazano ${matches.length} od ${total} rezultata.`;
+    if (!total) status.textContent = language.text('Nema rezultata.');
+    else if (language.current() === 'en') {
+      status.textContent = total===1 ? '1 result.'
+        : total===matches.length ? `${total} results.` : `Showing ${matches.length} of ${total} results.`;
+    } else {
+      status.textContent = total===1 ? '1 rezultat.'
+        : total===matches.length ? `${total} rezultata.` : `Prikazano ${matches.length} od ${total} rezultata.`;
+    }
     results.scrollTop = 0;
   }
 
   function openSearch(trigger) {
     if (window.crmBooting || dialog.open || document.querySelector('dialog[open], #overlay .scrim')) return;
+    language.apply();
     index = searchIndex();
     input.value = '';
     refresh();

@@ -49,6 +49,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   po instanci.
 - [ ] Aktivirati raspored kopija na VPS-u i provjeriti obnovu prve VPS kopije.
 - [x] Dodati odabir osnovne palete prijave i CRM sučelja po instanci.
+- [x] Dodati lokalni odabir jezika i engleski prijevod navigacije,
+  zaglavlja i globalne pretrage.
+- [ ] Prevesti ostale CRM module i poruke po poslovnim tokovima.
 
 ## Provjere privatnosti prije produkcije
 

@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Postavke pamte odabir hrvatskog ili engleskog u pregledniku. Engleski
+  je dostupan u navigaciji, zaglavlju i globalnoj pretrazi.
+
 - Svaka instalacija može odabrati zadanu TRACTO, zelenu ili indigo
   paletu prijave i osnovnih CRM kontrola putem postavke `CRM_THEME`.
 

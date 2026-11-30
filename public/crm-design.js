@@ -6,39 +6,40 @@
  const regionName=()=>TractoRegions.entries.find(x=>x.id===region)?.name||'Sve županije i regije';
  const scoped=()=>leads.map(crmContactRecord).filter(l=>region==='all'||TractoRegions.territory(l)===region);
  const requests=()=>readStore('tracto_requests',[]);
- const accountName=()=>window.crmAccount?.name || 'Korisnik';
+ const language=window.TractoCrmLanguage;
+ const accountName=()=>window.crmAccount?.name || language.text('Korisnik');
  const accountRole=()=>window.crmAccount?.role==='super_admin' ? 'Super administrator' : 'Prodavatelj';
  const nav=[['crm','grid','TRACTO dashboard'],['crm/sales','chart','Dashboard prodaje'],['crm/leads','people','Potencijalni kupci'],['crm/general-base','people','Opća baza'],['crm/general-base/distributors','people','Potencijalni distributeri'],['crm/clients','user','Kupci'],['crm/map','target','Karta kontakata'],['crm/market-map','chart','Karta tržišta'],['crm/calendar','calendar','Kalendar'],['crm/calls','check','Zadaci i pozivi'],['crm/qualification','target','Kvalifikacija'],['crm/requests','file','Upiti za ponudu'],['crm/orders','cart','Prodaja i narudžbe'],['crm/quotes','file','Ponude kupcima'],['crm/campaigns','chart','Marketing'],['crm/products','box','Proizvodi'],['crm/settings','settings','Postavke']];
  function navLink(target,iconName,label,active) {
   const count=target==='crm/calls' ? `<span class="sidenum">${leads.map(crmContactRecord).filter(lead=>!lead.done).length}</span>` : '';
-  return `<a href="#${target}" class="sidelink ${active?'active':''}" title="${label}" ${active?'aria-current="page"':''}>${icon(iconName)}<span class="navtext">${label}</span>${count}</a>`;
+  return `<a href="#${target}" class="sidelink ${active?'active':''}" ${language.attr('title',label)} ${active?'aria-current="page"':''}>${icon(iconName)}<span class="navtext">${language.span(label)}</span>${count}</a>`;
  }
  crmShell=function(content){
   const route=location.hash.slice(1);
   const entries=window.crmIsAdmin ? [...nav,['crm/admin','gear','Admin']] : nav;
-  return `<div class="crm crm-refresh">
+  return `<div class="crm crm-refresh" ${language.region()}>
   <aside class="sidebar">
     <div class="crm-sidebar-header">
       <a class="crm-wordmark" href="#crm" aria-label="TRACTO CRM">TRACTO<span>CRM</span></a>
-      <button type="button" class="crm-nav-close" data-crm-nav-close aria-label="Zatvori izbornik" autofocus>Zatvori</button>
+      <button type="button" class="crm-nav-close" data-crm-nav-close ${language.attr('aria-label','Zatvori izbornik')} autofocus>${language.span('Zatvori')}</button>
     </div>
-    <nav aria-label="CRM izbornik">
+    <nav ${language.attr('aria-label','CRM izbornik')}>
       ${entries.map(([target,iconName,label])=>navLink(target,iconName,label,route===target||target==='crm/sales'&&route.startsWith('crm/sales/'))).join('')}
       <div class="crm-directory-nav">
-        <p>IMENIK · IZVAN PRODAJNOG LIJEVKA</p>
+        <p>${language.span('IMENIK · IZVAN PRODAJNOG LIJEVKA')}</p>
         ${navLink('crm/directory','people','Kontakti / imenik',['crm/directory','crm/contacts'].includes(route))}
       </div>
     </nav><div class="crm-side-brand"><img src="assets/logos/tracto-official-dark.svg" alt="TRACTO"><small>THE CLEANEST CHOICE</small></div>
   </aside>
-  <dialog id="crm-nav-dialog" class="crm-nav-dialog" aria-label="CRM izbornik"></dialog>
+  <dialog id="crm-nav-dialog" class="crm-nav-dialog" ${language.attr('aria-label','CRM izbornik')}></dialog>
   <div class="crmarea">
     <header class="crmbar">
-      <button type="button" class="crm-nav-trigger" data-crm-nav-open aria-controls="crm-nav-dialog" aria-expanded="false">${icon('menu')}<span>Izbornik</span></button>
+      <button type="button" class="crm-nav-trigger" data-crm-nav-open aria-controls="crm-nav-dialog" aria-expanded="false">${icon('menu')}${language.span('Izbornik')}</button>
       <button type="button" class="crm-global-search-trigger" data-crm-global-search-open
         aria-haspopup="dialog" aria-controls="crm-global-search" aria-keyshortcuts="Control+K Meta+K">
-        ${icon('search')}<span>Pretraži CRM</span><kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
-      </button><div class="crm-toolbar"><label class="sr-only" for="crm-region">Regija nadzorne ploče</label><select id="crm-region" aria-label="Županija / regija" ${(route.startsWith('crm/sales')||['crm/leads','crm/clients','crm/calls','crm/directory','crm/contacts','crm/branches','crm/activities','crm/calendar'].includes(route))?'':'hidden'}><option value="all">Sve županije i regije</option>${TractoRegions.options(region)}</select><span class="crm-date">${icon('calendar')} ${new Intl.DateTimeFormat('hr-HR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}</span><button class="crm-notifications" data-crm-ui="notifications" aria-label="Pregled aktivnosti">${icon('bell')}${activities.length?`<b>${Math.min(activities.length,99)}</b>`:''}</button><button type="button" class="crm-profile" data-crm-ui="profile" aria-label="Korisnički račun"><span class="avatar" aria-hidden="true">${esc(accountName().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase())}</span><span><strong>${esc(accountName())}</strong><small>${accountRole()}</small></span><span>⌄</span></button></div></header>
-    <main class="crmcontent">${content}</main>
+        ${icon('search')}${language.span('Pretraži CRM')}<kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
+      </button><div class="crm-toolbar"><label class="sr-only" for="crm-region">${language.span('Regija nadzorne ploče')}</label><select id="crm-region" ${language.attr('aria-label','Županija / regija')} ${(route.startsWith('crm/sales')||['crm/leads','crm/clients','crm/calls','crm/directory','crm/contacts','crm/branches','crm/activities','crm/calendar'].includes(route))?'':'hidden'}><option value="all" data-crm-text="Sve županije i regije">${language.text('Sve županije i regije')}</option>${TractoRegions.options(region)}</select><span class="crm-date">${icon('calendar')} ${new Intl.DateTimeFormat('hr-HR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}</span><button class="crm-notifications" data-crm-ui="notifications" ${language.attr('aria-label','Pregled aktivnosti')}>${icon('bell')}${activities.length?`<b>${Math.min(activities.length,99)}</b>`:''}</button><button type="button" class="crm-profile" data-crm-ui="profile" ${language.attr('aria-label','Korisnički račun')}><span class="avatar" aria-hidden="true">${esc(accountName().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase())}</span><span><strong>${esc(accountName())}</strong><small>${language.span(accountRole())}</small></span><span>⌄</span></button></div></header>
+    <main class="crmcontent" lang="hr">${content}</main>
   </div>
  </div>`;
  };
