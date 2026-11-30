@@ -48,6 +48,8 @@
   const checkingOrders = new Set();
   const checkingItemCodes = new Set();
   const itemBatches = new WeakMap();
+  const itemReports = new Map();
+  const itemCheckTime = new Intl.DateTimeFormat('hr-HR',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Zagreb'});
   const completedItemChecks = new Set(['verified','product_inactive','product_not_found','invalid_code']);
   const itemCheckMessages = new Map([
     ['verified', 'Artikl je pronađen u e-računima.'],
@@ -66,6 +68,39 @@
     ['incomplete', 'Provjera šifre nije dovršena. Pokušaj ponovno.'],
   ]);
 
+  function itemReport(order,number) {
+    const report=itemReports.get(order.id)?.get(number);
+    return report && report.code===order.items[number-1]?.code?report:null;
+  }
+
+  function itemReportText(report) {
+    return report?`${itemCheckMessages.get(report.result)} Zadnja provjera ${itemCheckTime.format(report.checkedAt)}.`:'';
+  }
+
+  function hasItemRetry(order) {
+    const reports=order.items.map((_,index)=>itemReport(order,index+1));
+    return reports.some(Boolean) && reports.some(report=>report?.result!=='verified');
+  }
+
+  function updateItemRetry(preview,order) {
+    const retry=preview?.querySelector('[data-item-retry-wrap]');
+    if (retry) retry.hidden=!hasItemRetry(order);
+  }
+
+  function applyItemOutcome(preview,order,number,result) {
+    if (result==='draft_changed' || result==='item_unavailable') {
+      itemReports.delete(order.id);
+      for (const row of preview?.querySelectorAll('[data-item-check] [role=status]')||[]) row.textContent='';
+    } else if (completedItemChecks.has(result)) {
+      if (!itemReports.has(order.id)) itemReports.set(order.id,new Map());
+      itemReports.get(order.id).set(number,{code:order.items[number-1]?.code,result,checkedAt:Date.now()});
+    } else {
+      itemReports.get(order.id)?.delete(number);
+    }
+    updateItemRetry(preview,order);
+    return itemReportText(itemReport(order,number)) || itemCheckMessages.get(result);
+  }
+
   function checkIntegration(refresh=false) {
     if (checking) return checking;
     if (integration!==undefined && (!refresh || integration)) return Promise.resolve(integration);
@@ -80,6 +115,11 @@
   }
 
   function writeOrder(order) {
+    const reports=itemReports.get(order.id);
+    if (reports) {
+      for (const number of reports.keys()) if (!itemReport(order,number)) reports.delete(number);
+      if (!reports.size) itemReports.delete(order.id);
+    }
     const orders = list();
     const index = orders.findIndex(entry => entry.id === order.id);
     if (index < 0) orders.unshift(order);
@@ -373,6 +413,8 @@
         <div class="sales-readiness-result" role="status" aria-atomic="true"></div>
         ${data.items.length>0&&data.items.length<=100?`<button type="button" class="btn soft" data-sales-doc="check-all-item-codes"
           data-id="${esc(id)}">Provjeri sve šifre</button>
+          <span data-item-retry-wrap ${hasItemRetry(order)?'':'hidden'}><button type="button" class="btn soft"
+            data-sales-doc="retry-item-codes" data-id="${esc(id)}">Provjeri preostale šifre</button></span>
           <p class="note" role="status" data-item-batch-status></p>`:''}
       </section>` : ''}
       ${chooseItems?'<p class="note"><strong>Prihvaćene stavke</strong> · Ostavi označene samo artikle koje je kupac prihvatio.</p>':''}
@@ -387,7 +429,7 @@
             ${typeof item.code === 'string' && item.code.trim()?`<button type="button" class="btn soft small" data-sales-doc="check-item-code" data-id="${esc(id)}"
               data-item-number="${number}" aria-label="Provjeri šifru stavke ${number} u e-računima"
               ${checkingItemCodes.has(id+':'+number) ? 'disabled' : ''}>Provjeri šifru</button>`:''}
-            <span role="status" aria-atomic="true"></span>
+            <span role="status" aria-atomic="true">${esc(itemReportText(itemReport(order,number)))}</span>
           </div>` : ''}`;
       }).join('')}
       <div class="total"><span>${quote?'Ukupno ponuda bez PDV-a':'Ukupno bez PDV-a'}</span><strong>${money(total(data))}</strong></div>
@@ -874,7 +916,7 @@
     }
   }
 
-  async function checkAllItemCodes(order, button) {
+  async function checkAllItemCodes(order, button, retryOnly=false) {
     const preview=button.closest('#sales-document-preview');
     const activeBatch=itemBatches.get(preview);
     if (activeBatch) {
@@ -886,18 +928,22 @@
       feedback.textContent='Pričekaj da završi provjera pojedine stavke.';
       return;
     }
+    const targets=order.items.flatMap(({code},index)=>
+      retryOnly && itemReport(order,index+1)?.result==='verified'?[]:[{code,number:index+1}]);
+    if (!targets.length) return;
     const controller=new AbortController();
     const isRunning=()=>preview.isConnected&&!controller.signal.aborted;
-    const controls=preview.querySelectorAll('[data-sales-doc="check-item-code"]');
+    const controls=[...preview.querySelectorAll('[data-sales-doc="check-item-code"], [data-sales-doc="check-all-item-codes"], [data-sales-doc="retry-item-codes"]')]
+      .filter(control=>control!==button);
     const results=[...preview.querySelectorAll('[data-item-check] [role=status]')];
+    const actionLabel=button.textContent;
     itemBatches.set(preview,controller);
     for (const control of controls) control.disabled=true;
-    for (const row of results) row.textContent='';
     button.textContent='Zaustavi provjeru';
     feedback.textContent='Priprema provjere šifri…';
 
     let checked=0, verified=0, stopReason='';
-    const progress=()=>`Provjera ${checked} od ${order.items.length} stavki. Aktivnih artikala ${verified}. Za ispravak ${checked-verified}.`;
+    const progress=()=>`Provjera ${checked} od ${targets.length} stavki. Aktivnih artikala ${verified}. Za ispravak ${checked-verified}.`;
     try {
       if (!await crmStore.flush()) {
         stopReason='Spremanje nacrta nije potvrđeno. Provjeri status spremanja.';
@@ -905,11 +951,12 @@
       }
       // Check repeated codes consecutively so the existing provider cache can serve them.
       const groups=new Map();
-      order.items.forEach(({code},index)=>{
+      for (const item of targets) {
+        const {code}=item;
         const key=typeof code==='string'?code.trim():'';
         if (!groups.has(key)) groups.set(key,[]);
-        groups.get(key).push({code,number:index+1});
-      });
+        groups.get(key).push(item);
+      }
       for (const {code,number} of [...groups.values()].flat()) {
         if (!isRunning()) return;
         let result='invalid_code';
@@ -922,7 +969,7 @@
           }
         }
         if (!isRunning()) return;
-        results[number-1].textContent=itemCheckMessages.get(result);
+        results[number-1].textContent=applyItemOutcome(preview,order,number,result);
         if (!completedItemChecks.has(result)) {
           stopReason=itemCheckMessages.get(result);
           return;
@@ -937,7 +984,7 @@
       itemBatches.delete(preview);
       if (preview.isConnected) {
         for (const control of controls) control.disabled=false;
-        button.textContent='Provjeri sve šifre';
+        button.textContent=actionLabel;
         feedback.textContent=controller.signal.aborted?`Provjera je zaustavljena. ${progress()}`
           : [progress(),stopReason].filter(Boolean).join(' ');
       }
@@ -949,12 +996,15 @@
     const { id } = order;
     const expectedCode = order.items[number - 1]?.code;
     const requestKey = id + ':' + number;
-    if (!expectedCode || checkingItemCodes.has(requestKey) || itemBatches.has($('#sales-document-preview'))) return;
+    const preview=$('#sales-document-preview');
+    if (!expectedCode || checkingItemCodes.has(requestKey) || itemBatches.has(preview)) return;
     const update = message => {
       if (currentDocument?.id !== id || currentDocument.quote) return;
+      if (orderById(id)?.items[number-1]?.code!==expectedCode) return;
       const panel = $(`#sales-document-preview [data-item-check="${number}"]`);
       if (!panel) return;
-      panel.querySelector('button').disabled = checkingItemCodes.has(requestKey);
+      const control=panel.querySelector('button');
+      if (control) control.disabled = checkingItemCodes.has(requestKey);
       panel.querySelector('[role="status"]').textContent = message;
     };
     checkingItemCodes.add(requestKey);
@@ -966,7 +1016,10 @@
         return;
       }
       const result=await requestItemCheck(id,number,expectedCode);
-      message=itemCheckMessages.get(result);
+      if (orderById(id)?.items[number-1]?.code===expectedCode) {
+        const currentPreview=currentDocument?.id===id&&!currentDocument.quote?$('#sales-document-preview'):null;
+        message=applyItemOutcome(currentPreview,order,number,result);
+      }
     } catch {
       // The fallback covers network failures and unexpected responses.
     } finally {
@@ -985,7 +1038,7 @@
     if (pendingConversions.has(id)&&!['convert-quote','quote','order'].includes(action)) return;
     if (action==='check-readiness') return void checkReadiness(id);
     if (action==='check-item-code') return void checkItemCode(order,Number(button.dataset.itemNumber));
-    if (action==='check-all-item-codes') return checkAllItemCodes(order,button);
+    if (action==='check-all-item-codes'||action==='retry-item-codes') return checkAllItemCodes(order,button,action==='retry-item-codes');
     if (action==='print-quote'&&order.quote) return printQuote(order);
     if (action==='convert-quote') return convertQuote(order);
     if (action==='mark-sent-quote'||action==='undo-sent-quote') return updateQuoteSent(order,action==='mark-sent-quote');

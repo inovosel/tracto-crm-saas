@@ -110,7 +110,10 @@ kao neaktivan. Podaci kupca, količine i cijene ostaju u CRM-u.
 
 Odaberi **Provjeri sve šifre** za uzastopnu provjeru stavki spremljenog
 nacrta. Rezultat se prikazuje uz svaku stavku. **Zaustavi provjeru**
-prekida daljnje provjere i ostavlja već prikazane rezultate.
+prekida daljnje provjere i ostavlja već prikazane rezultate. Zadnji
+rezultat i vrijeme provjere dostupni su i pri ponovnom otvaranju nacrta
+dok je stranica učitana. **Provjeri preostale šifre** obuhvaća sporne i
+neprovjerene stavke.
 
 ## Pokretanje s PostgreSQL-om
 

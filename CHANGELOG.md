@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Pri ponovnom otvaranju spremljenog nacrta prikazuju se zadnji
+  rezultati i vrijeme provjere šifri. Ponovna provjera može obuhvatiti
+  samo stavke bez potvrđene aktivne šifre.
+
 - Spremljeni nacrt narudžbe omogućuje provjeru svih šifri u
   katalogu e-računa, uz rezultat po stavci i zaustavljanje provjere.
 

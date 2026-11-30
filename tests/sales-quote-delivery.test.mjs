@@ -89,6 +89,11 @@ function loadDocument(initial, flush = async () => true, options = {}) {
     get closes() { return closes; },
     get writes() { return writes; },
     setAddress: deliverySnapshot => { records = JSON.stringify([{ ...get(), deliverySnapshot }]); },
+    setItemCode(index, code) {
+      const next=get();
+      next.items[index].code=code;
+      records=JSON.stringify([next]);
+    },
     get preview() { return preview; },
     get print() { return print; },
     click(action, button = {}) {
@@ -305,4 +310,39 @@ test('batch item checks group repeated codes and stop before another request whe
   assert.match(feedback.textContent,/2 od 4/);
   assert.equal(button.textContent,'Provjeri sve šifre');
   assert.equal(controls[0].disabled,false);
+});
+
+test('retrying unresolved draft codes preserves prior confirmed lines and invalidates changed codes', async () => {
+  const order = {...draft(), quoteOnly:false, demoScenario:false};
+  order.items = ['ACTIVE','MISSING'].map(code => ({code,name:code,quantity:1,netPrice:10}));
+  const statuses = order.items.map(() => ({textContent:''}));
+  const feedback = {textContent:''};
+  const retry = {hidden:true};
+  const preview = {
+    isConnected:true,
+    querySelector: selector => selector.includes('retry-wrap') ? retry : feedback,
+    querySelectorAll: selector => selector.includes('role=status') ? statuses : [],
+  };
+  const button = {closest: () => preview,textContent:'Provjeri sve šifre'};
+  const calls = [];
+  const editor = loadDocument(order, async () => true, {
+    fetch: async (url, options) => {
+      const {expectedCode}=JSON.parse(options.body);
+      calls.push(expectedCode);
+      const result=expectedCode==='ACTIVE'?'verified':'product_not_found';
+      return {json:async () => ({result})};
+    },
+  });
+
+  await editor.click('check-all-item-codes',button);
+  await editor.click('order');
+  assert.match(editor.preview,/Artikl je pronađen u e-računima/);
+  assert.match(editor.preview,/Artikl pod ovom šifrom nije pronađen/);
+  await editor.click('retry-item-codes',button);
+  assert.deepEqual(calls,['ACTIVE','MISSING','MISSING']);
+
+  editor.setItemCode(0,'CHANGED');
+  await editor.click('order');
+  assert.doesNotMatch(editor.preview,/Artikl je pronađen u e-računima/);
+  assert.match(editor.preview,/Artikl pod ovom šifrom nije pronađen/);
 });
