@@ -28,8 +28,18 @@ while [[ $# -gt 0 ]]; do
 done
 [[ $# -gt 0 ]] || usage
 
+git_revision=''
+case $1 in
+  build|up|create|run)
+    if git -C "$project_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
+       git_status=$(git -C "$project_dir" status --porcelain) && [[ -z $git_status ]]; then
+      git_revision=$(git -C "$project_dir" rev-parse HEAD)
+    fi
+    ;;
+esac
+
 # Compose normally gives shell variables priority over the selected .env file.
 exec env -u PORT -u POSTGRES_DB -u POSTGRES_PASSWORD -u POSTGRES_ADMIN_PASSWORD \
-  "TRACTO_ENV_FILE=$instance_dir/.env" "TRACTO_SOURCE_DIR=$instance_dir/instance-data" \
+  "TRACTO_GIT_REVISION=$git_revision" "TRACTO_ENV_FILE=$instance_dir/.env" "TRACTO_SOURCE_DIR=$instance_dir/instance-data" \
   docker compose --project-directory "$project_dir" --project-name "tracto-$instance_id" \
   --env-file "$instance_dir/.env" "${files[@]}" "$@"

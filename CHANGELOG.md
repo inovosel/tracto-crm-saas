@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Korisnički račun prikazuje oznaku Docker izrade i dostupnu Git reviziju.
+
 - Povijest izvoza bilježi i Excel/CSV izvještaje narudžbi i ponuda. Evidencija
   čuva vrstu, format i broj redaka bez sadržaja datoteke.
 

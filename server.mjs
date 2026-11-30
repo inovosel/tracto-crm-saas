@@ -4,6 +4,7 @@ import { statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
+import { readBuildInfo } from './build-info.mjs';
 import { createERacuniCheck, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 
@@ -12,6 +13,7 @@ const storage = await openStorage({
   adminPassword: process.env.ADMIN_PASSWORD || '',
 });
 const accounts = createAccounts(storage);
+const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
@@ -156,7 +158,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(method==='GET'){
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
      const canManageAccounts=accounts.canManageAccounts(session);
-     return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,
+     return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,buildInfo,
        canManageAccounts,...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }

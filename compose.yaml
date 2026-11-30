@@ -1,6 +1,9 @@
 services:
   crm:
-    build: .
+    build:
+      context: .
+      args:
+        TRACTO_GIT_REVISION: "${TRACTO_GIT_REVISION:-}"
     env_file: "${TRACTO_ENV_FILE:-.env}"
     environment:
       PORT: "${PORT:-8080}"

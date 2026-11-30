@@ -55,6 +55,19 @@ pripremaju u pregledniku. **Povijest izvoza** super administratoru prikazuje
 račun, vrijeme, vrstu, format i broj redaka koji prijavljuje preglednik.
 Ako poslužitelj ne potvrdi evidenciju, CRM to prikazuje uz preuzimanje.
 
+## Oznaka instalirane izrade
+
+U **Korisničkom računu** prikazana je skraćena oznaka izrade. Izračunava se
+iz aplikacijskih datoteka u Docker slici. Skripta za odvojene instance
+dodaje i Git reviziju kad se gradi iz čiste radne kopije. Pokretanje
+Node.js poslužitelja iz izvornog direktorija prikazuje oznaku radne kopije.
+
+Cijeli identifikator za imenovanu instancu dostupan je iz kontejnera.
+
+```sh
+scripts/compose-instance.sh tracto /srv/tracto/tracto exec -T crm cat /app/build-info.json
+```
+
 ## Vlastiti server
 
 Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).
