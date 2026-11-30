@@ -10,11 +10,94 @@
  function announcements(){const actual=all(),ids=new Set(actual.map(p=>p.id));return [...actual,...(readStore(settingsKey,{}).productNewsDemoV1?.items||[]).filter(p=>!ids.has(p.id))]}
  function pages(current,total,admin=false){const count=Math.max(1,Math.ceil(total/12));return count<2?'':`<div class="buttons"><button class="btn soft small" data-product-news-page="${current-1}" data-news-admin="${admin}" ${current<=1?'disabled':''}>Prethodna</button><span>${current} / ${count}</span><button class="btn soft small" data-product-news-page="${current+1}" data-news-admin="${admin}" ${current>=count?'disabled':''}>Sljedeća</button></div>`}
  function panel(){const rows=active(announcements(),hidden());page=Math.min(page,Math.max(1,Math.ceil(rows.length/12)));return `<section class="card partner-card-section team-product-news" aria-label="Novo u ponudi"><div class="cardhead"><div><h2>Novo u ponudi <span class="pill green">${rows.length}</span></h2><p>Novi proizvodi · vidljivi 14 dana od dodavanja u CRM</p></div><a class="btn soft small" href="#crm/products">Svi proizvodi</a></div>${rows.length?`<div class="team-product-news-grid">${rows.slice((page-1)*12,page*12).map(p=>{const product=findProduct(p.id)||p,img=product.img?(product.img.startsWith('https://')?product.img:'assets/'+product.img):'';return `<article style="border:1px solid #dce7f3;border-radius:14px;padding:16px;min-width:0">${img?`<img src="${esc(img)}" alt="" loading="lazy" style="width:100%;height:130px;object-fit:contain">`:''}<small>${esc(product.brand||'')} · ${esc(product.sku||'')}</small><h3 style="font-size:17px">${esc(product.name)}</h3><strong>${money(product.price)}</strong><p class="note">Dodano ${date(added(p))}<br>${p.demoNews?'DEMO · postojeći proizvod':p.catalogSource==='eracuni'||p.sourceType==='api'?'e-računi API':'Ručni unos / uvoz'} · još ${Math.ceil((added(p)+duration-Date.now())/86400000)} dana</p><button type="button" class="btn soft small" data-product-news-open="${p.id}">Detalji proizvoda</button></article>`}).join('')}</div>${pages(page,rows.length)}`:'<p class="note">Trenutačno nema novih proizvoda u zadnjih 14 dana.</p>'}</section>`}
- function admin(){const rows=active(announcements(),hidden());adminPage=Math.min(adminPage,Math.max(1,Math.ceil(rows.length/12)));return `<section class="card partner-card-section"><h2>Novi proizvodi na Tracto dashboardu</h2><p>Prikaz traje 14 dana. Micanje uklanja samo obavijest s dashboarda; proizvod ostaje u katalogu. Promjena cijene ili opisa ne pokreće novih 14 dana.</p><div class="tablewrap"><table><thead><tr><th>Proizvod</th><th>Dodano</th><th>Prikazuje se do</th><th>Upravljanje</th></tr></thead><tbody>${rows.slice((adminPage-1)*12,adminPage*12).map(p=>`<tr><td>${p.demoNews?'DEMO · ':''}${esc(p.sku)} · ${esc(findProduct(p.id)?.name||p.name)}</td><td>${date(added(p))}</td><td>${date(added(p)+duration)}</td><td><button type="button" class="btn soft small" data-product-news-hide="${p.id}">Makni s dashboarda</button></td></tr>`).join('')||'<tr><td colspan="4">Nema aktivnih objava novih proizvoda.</td></tr>'}</tbody></table></div>${pages(adminPage,rows.length,true)}</section>`}
+ function admin(){const rows=active(announcements(),hidden());adminPage=Math.min(adminPage,Math.max(1,Math.ceil(rows.length/12)));return `<section class="card partner-card-section" data-news-management><h2>Novi proizvodi na Tracto dashboardu</h2><p>Prikaz traje 14 dana. Micanje uklanja samo obavijest s dashboarda; proizvod ostaje u katalogu. Promjena cijene ili opisa ne pokreće novih 14 dana.</p><p class="base-import-error" role="alert"></p><div class="tablewrap"><table><thead><tr><th>Proizvod</th><th>Dodano</th><th>Prikazuje se do</th><th>Upravljanje</th></tr></thead><tbody>${rows.slice((adminPage-1)*12,adminPage*12).map(p=>`<tr><td>${p.demoNews?'DEMO · ':''}${esc(p.sku)} · ${esc(findProduct(p.id)?.name||p.name)}</td><td>${date(added(p))}</td><td>${date(added(p)+duration)}</td><td><button type="button" class="btn soft small" data-product-news-hide="${p.id}">Makni s dashboarda</button></td></tr>`).join('')||'<tr><td colspan="4">Nema aktivnih objava novih proizvoda.</td></tr>'}</tbody></table></div>${pages(adminPage,rows.length,true)}</section>`}
  // Shared entry point for the future ERP product pull. It does not call the ERP.
  function upsert(items,source='manual'){if(!window.crmIsAdmin)throw Error('Samo administrator može unositi proizvode.');if(!['manual','eracuni'].includes(source))throw Error('Nepoznat izvor.');const current=[...catalogIndex.values()],byCode=new Map(),ambiguous=new Set();for(const p of current){const code=String(p.sku||'').trim().toUpperCase();if(!code)continue;if(byCode.has(code))ambiguous.add(code);byCode.set(code,p)}const patches=new Map(all().map(p=>[p.id,p])),seen=new Set(),now=new Date().toISOString();let next=Math.max(Date.now(),...current.map(p=>Number(p.id)||0))+1;for(const raw of items){const item=Object.fromEntries(['sku','name','price','cat','brand','subcategory','description','unit','img'].filter(k=>raw[k]!==undefined).map(k=>[k,raw[k]]));const sku=String(item.sku||'').trim(),code=sku.toUpperCase();if(!sku||seen.has(code))throw Error('Šifra nedostaje ili se ponavlja.');seen.add(code);if(ambiguous.has(code))throw Error('Šifra nije jednoznačna: '+code);const existing=byCode.get(code),old=existing?patches.get(existing.id):null;if(!existing&&(!item.name||!['auto','horeca','parts','cloth'].includes(item.cat)))throw Error('Novi proizvod treba naziv i program.');if(item.price!=null&&(!Number.isFinite(item.price)||item.price<0))throw Error('Neispravna cijena.');const id=existing?.id||next++;patches.set(id,{...old,...item,id,sku,catalogSource:old?.catalogSource||source,...(!existing?{catalogAddedAt:now,createdAt:now,sourceType:source==='eracuni'?'api':'manual-import'}:{}),manualUpdatedAt:now});}crmStore.setItem(productsKey,JSON.stringify([...patches.values()]));window.TractoProductImport?.apply();return items.length}
- document.addEventListener('click',e=>{const hide=e.target.closest('[data-product-news-hide]'),open=e.target.closest('[data-product-news-open]'),pager=e.target.closest('[data-product-news-page]'),add=e.target.closest('[data-news-add-product]');if(hide&&window.crmIsAdmin){const settings=readStore(settingsKey,{});settings.productNewsHidden||={};settings.productNewsHidden[hide.dataset.productNewsHide]=new Date().toISOString();crmStore.setItem(settingsKey,JSON.stringify(settings));crmRequestRender()}if(open)showProduct(Number(open.dataset.productNewsOpen));if(pager){if(pager.dataset.newsAdmin==='true')adminPage=Number(pager.dataset.productNewsPage);else page=Number(pager.dataset.productNewsPage);crmRequestRender()}if(add&&window.crmIsAdmin)openOverlay('Dodaj novi proizvod',`<form id="news-new-product"><label class="field">Šifra<input name="sku" maxlength="100" required></label><label class="field">Naziv<input name="name" maxlength="250" required></label><label class="field">Program<select name="cat"><option value="auto">TRACLAB / autopraonice</option><option value="horeca">TRACLEAN / HoReCa</option><option value="parts">SPARE PARTS</option><option value="cloth">SHINE ART</option></select></label><label class="field">Brend<input name="brand" maxlength="100" required></label><label class="field">Cijena (€ bez PDV-a, prazno za upit)<input name="price" type="number" min="0" step="0.01"></label><p role="alert"></p><button class="btn blue">Spremi novi proizvod</button></form>`,true)});
- document.addEventListener('submit',e=>{if(e.target.id!=='news-new-product')return;e.preventDefault();const f=e.target,values=Object.fromEntries(new FormData(f));try{if([...catalogIndex.values()].some(p=>String(p.sku).trim().toUpperCase()===values.sku.trim().toUpperCase()))throw Error('Šifra već postoji. Za izmjene koristi uvoz proizvoda.');upsert([{...values,price:values.price===''?null:Number(values.price)}]);closeOverlay();crmRequestRender();toast('Novi proizvod dodan. Prikaz na dashboardu traje 14 dana.')}catch(err){f.querySelector('[role=alert]').textContent=err.message}});
+ async function hideAnnouncement(button) {
+   if (button.disabled) return;
+   const error=button.closest('[data-news-management]').querySelector('[role=alert]');
+   const id=button.dataset.productNewsHide;
+   const settings=readStore(settingsKey,{});
+   button.disabled=true;
+   error.textContent='';
+   if (!settings.productNewsHidden?.[id]) {
+     const productNewsHidden={...settings.productNewsHidden,[id]:new Date().toISOString()};
+     crmStore.setItem(settingsKey,JSON.stringify({...settings,productNewsHidden}));
+   }
+   const saved=await crmStore.flush();
+   if (!button.isConnected) return;
+   if (saved) {
+     crmRequestRender();
+     return;
+   }
+   error.textContent='Uklanjanje objave nije potvrđeno. Provjeri obavijest o spremanju ili pokušaj ponovno.';
+   button.textContent='Ponovi uklanjanje';
+   button.disabled=false;
+ }
+
+ document.addEventListener('click',event=>{
+   const hide=event.target.closest('[data-product-news-hide]');
+   if (hide && window.crmIsAdmin) return void hideAnnouncement(hide);
+   const open=event.target.closest('[data-product-news-open]');
+   if (open) return showProduct(Number(open.dataset.productNewsOpen));
+   const pager=event.target.closest('[data-product-news-page]');
+   if (pager) {
+     if (pager.dataset.newsAdmin==='true') adminPage=Number(pager.dataset.productNewsPage);
+     else page=Number(pager.dataset.productNewsPage);
+     return crmRequestRender();
+   }
+   if (!event.target.closest('[data-news-add-product]') || !window.crmIsAdmin) return;
+   openOverlay('Dodaj novi proizvod',`<form id="news-new-product">
+     <fieldset class="crm-import-fields" aria-label="Podaci o proizvodu">
+       <label class="field">Šifra<input name="sku" maxlength="100" required></label>
+       <label class="field">Naziv<input name="name" maxlength="250" required></label>
+       <label class="field">Program<select name="cat"><option value="auto">TRACLAB / autopraonice</option><option value="horeca">TRACLEAN / HoReCa</option><option value="parts">SPARE PARTS</option><option value="cloth">SHINE ART</option></select></label>
+       <label class="field">Brend<input name="brand" maxlength="100" required></label>
+       <label class="field">Cijena (€ bez PDV-a, prazno za upit)<input name="price" type="number" min="0" step="0.01"></label>
+     </fieldset>
+     <p class="base-import-error" role="alert"></p>
+     <button class="btn blue" type="submit">Spremi novi proizvod</button>
+   </form>`,true);
+ });
+
+ document.addEventListener('submit',async event=>{
+   const form=event.target;
+   if (form.id!=='news-new-product' || !window.crmIsAdmin) return;
+   event.preventDefault();
+   if (form.dataset.crmSaving) return;
+
+   let validationMessage='';
+   let write=()=>{};
+   if (!form.dataset.productQueued) {
+     const values=Object.fromEntries(new FormData(form));
+     const code=values.sku.trim().toUpperCase();
+     if ([...catalogIndex.values()].some(product=>String(product.sku).trim().toUpperCase()===code)) {
+       form.querySelector('[role=alert]').textContent='Šifra već postoji. Za izmjene koristi uvoz proizvoda.';
+       return;
+     }
+     write=()=>{
+       try {
+         upsert([{...values,price:values.price===''?null:Number(values.price)}]);
+         form.dataset.productQueued='true';
+       } catch (error) {
+         validationMessage=error.message;
+         throw error;
+       }
+     };
+   }
+   if (!await crmConfirmFormSave(form,write)) {
+     if (!form.isConnected) return;
+     if (validationMessage) form.querySelector('[role=alert]').textContent=validationMessage;
+     if (form.dataset.productQueued) {
+       form.querySelector('fieldset').disabled=true;
+       form.querySelector('button[type=submit]').textContent='Ponovi spremanje';
+     }
+     return;
+   }
+   closeOverlay();
+   crmRequestRender();
+   toast('Novi proizvod dodan. Prikaz na dashboardu traje 14 dana.');
+ });
  const prior=render;render=function(){seedDemo();prior();if(location.hash==='#crm/products'&&window.crmIsAdmin)document.getElementById('crm-catalog-management-tools')?.insertAdjacentHTML('afterbegin','<section class="card partner-card-section"><h2>Ručni unos proizvoda</h2><button type="button" class="btn blue small" data-news-add-product>Dodaj novi proizvod</button></section>')};
  window.TractoProductNews={panel,admin,active,added,upsert};
 })();
