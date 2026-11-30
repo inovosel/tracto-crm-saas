@@ -194,6 +194,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const canManageAccounts=accounts.canManageAccounts(session);
      return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,buildInfo,
        canManageAccounts,...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
+       sellerNames:await accounts.listSellerNames(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }
    if(method!=='PUT')return send(res,405,{});

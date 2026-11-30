@@ -114,3 +114,21 @@ test('partner owner assignment confirms one write after the server accepts it', 
   assert.equal(editor.rendered, 1);
   assert.deepEqual(editor.toasts, ['Vlasnik zapisa je spremljen.']);
 });
+
+test('dashboard resolves linked names before stored profile labels and generic names', () => {
+  const window = { crmSellerNames: { '4': 'Igor' } };
+  runInNewContext(source, {
+    window,
+    location: { hash: '' },
+    document: { addEventListener() {} },
+    readStore: () => ({ names: { '4': 'Interno ime profila' } }),
+    TractoPurchasePriority: { today: () => date, day: value => Date.parse(value) },
+    render() {},
+    detail() {},
+    newLead() {},
+  });
+  assert.equal(window.crmSellerName('4'), 'Igor');
+  assert.equal(window.crmSellerName('3'), 'Prodavatelj 3');
+  window.crmSellerNames = {};
+  assert.equal(window.crmSellerName('4'), 'Interno ime profila');
+});

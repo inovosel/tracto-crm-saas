@@ -305,6 +305,7 @@
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
       window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;
       window.crmAccount=loaded.account;
+      window.crmSellerNames=loaded.sellerNames || {};
       window.crmBuildInfo=loaded.buildInfo;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
       const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ').filter(Boolean);

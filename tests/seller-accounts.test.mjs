@@ -453,6 +453,12 @@ test('an admin can link and transfer one existing profile without changing CRM o
     assert.equal(result.revision, 7);
   }
   await sharedState(firstCookie, '2');
+  for (const cookie of [admin, firstCookie]) {
+    const loaded = await (await crm.request('/api/crm/state', { cookie })).json();
+    assert.deepEqual(loaded.sellerNames, { '2': first.name });
+  }
+  assert.equal((await crm.request(endpoint, { cookie: firstCookie })).status, 403);
+
   assert.equal((await update(owner.id, { salesProfileId: '3' }, firstCookie)).status, 403);
 
   response = await create(second);
@@ -470,6 +476,9 @@ test('an admin can link and transfer one existing profile without changing CRM o
   await sharedState(secondCookie, '2');
   assert.equal((await update(nextOwner.id, { salesProfileId: '3' })).status, 200);
   await sharedState(secondCookie, '3');
+  const moved = await (await crm.request('/api/crm/state', { cookie: secondCookie })).json();
+  assert.deepEqual(moved.sellerNames, { '3': second.name });
+
 
   const db = new DatabaseSync(crm.databasePath, { readOnly: true });
   try {

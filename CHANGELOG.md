@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- TRACTO Dashboard i prodajni pregled prikazuju imena povezanih računa
+  uz prodajne profile, ciljeve i rezultate za obje uloge.
+
 - Admin prikazuje ime povezanog računa uz prodajne profile, ciljeve i
   dnevne rezultate. Za nepovezane profile koristi se naziv profila.
 

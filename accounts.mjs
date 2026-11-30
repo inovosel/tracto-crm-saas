@@ -272,6 +272,10 @@ export function createAccounts(store) {
       return {activity:page.map(({actorName,accountName,action,occurredAt}) =>
         ({actorName,accountName,action,occurredAt:Number(occurredAt)})),nextCursor};
     },
+    async listSellerNames() {
+      const sellers = await store.all('SELECT sales_profile_id, name FROM users WHERE role=? AND sales_profile_id IS NOT NULL', sellerRole);
+      return Object.fromEntries(sellers.map(seller => [seller.sales_profile_id, seller.name]));
+    },
     async listSellers() {
       const sellers = await store.all(`SELECT ${sellerFields} FROM users WHERE role=? ORDER BY name COLLATE ${binaryCollation}, email COLLATE ${binaryCollation}`, sellerRole);
       return sellers.map(serialize);

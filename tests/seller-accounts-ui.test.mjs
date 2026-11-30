@@ -41,7 +41,8 @@ test('admin shows the linked account name and restores the profile label after u
     querySelector: selector => selector === '[data-seller-account-status]' ? status : list,
     querySelectorAll: () => [option],
   };
-  const window = { crmCanManageAccounts: true, crmSellerName: id => id ? 'Prodavatelj ' + id : '' };
+  const window = { crmCanManageAccounts: true };
+  window.crmSellerName = id => window.crmSellerNames?.[id] || 'Prodavatelj ' + id;
   const document = {
     addEventListener() {},
     getElementById: () => section,
@@ -55,7 +56,7 @@ test('admin shows the linked account name and restores the profile label after u
   });
 
   await window.TractoSellerAccounts.load();
-  assert.equal(window.TractoSellerAccounts.profileName('4'), 'Igor <Test>');
+  assert.equal(window.crmSellerNames['4'], 'Igor <Test>');
   assert.equal(label.textContent, 'Igor <Test>');
   assert.equal(option.textContent, 'Igor <Test>');
   assert.equal(option.value, '4');

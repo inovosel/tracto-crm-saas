@@ -52,10 +52,11 @@
   }
   let week = monday(TractoPurchasePriority.today());
   let demo = false;
-  const sellers = settings => ids.map(id => ({id, name:settings.names[id] || 'Prodavatelj '+id}));
+  const profileLabel = (settings,id) => settings.names[id] || 'Prodavatelj '+id;
+  const sellers = settings => ids.map(id => ({id, name:window.crmSellerNames?.[id] || profileLabel(settings,id)}));
   window.crmSellerName = id => sellers(data()).find(seller => seller.id === String(id))?.name || '';
-  window.crmSellerOptions = (id, linkedName) => sellers(data()).map(seller =>
-    `<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(linkedName?.(seller.id) || seller.name)}</option>`).join('');
+  window.crmSellerOptions = id => sellers(data()).map(seller =>
+    `<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(seller.name)}</option>`).join('');
   function ownerField(id) {
     return `<label class="field">Vlasnik zapisa<select name="sellerId">
       <option value="">Nije dodijeljen</option>${crmSellerOptions(id)}</select></label>`;
@@ -612,9 +613,6 @@
     if (!window.crmIsAdmin) return;
     const settings = data();
     const report = settings.weeks[week] || {};
-    const linkedName = sellerId => location.hash === '#crm/admin'
-      ? window.TractoSellerAccounts?.profileName(sellerId)
-      : '';
     let title, fields, dailySellerName;
     if (action === 'daily') {
       const seller=sellers(settings).find(entry=>entry.id===id);
@@ -623,7 +621,7 @@
       const logged=settings.dailyResults?.[dailyDate]?.[id] || {};
       const targets=reportFor(settings.weeks[monday(dailyDate)]||{},id).targets;
       title='Dnevni rezultat';
-      dailySellerName = linkedName(id) || seller.name;
+      dailySellerName = seller.name;
       fields=`<label class="field">Datum<input type="date" name="daily-date" value="${esc(dailyDate)}" max="${today}" required></label>
         <p class="note">Dnevni ciljevi dijele se iz tjednih na ponedjeljak do petka. Prazno znači da nema unosa. Upiši 0 kad je ostvarenje stvarno nula.</p>`+
         metrics.map(metric=>numericField('actual-'+metric.id,metric.label+(metric.currency?' bez PDV-a':'')+
@@ -646,8 +644,8 @@
       const weights = scoreWeights(report);
       const thresholds = report.thresholds || defaultThresholds;
       fields = '<p class="note">Imena vrijede za sve tjedne. Težine vrijede za odabrani tjedan i moraju ukupno iznositi 100%. Nula izuzima parametar iz ocjene. Promet novih kupaca ulazi u ocjenu i zvjezdice kad ima zaseban cilj i pozitivnu težinu.</p>'
-        + sellers(settings).map(seller => `<label class="field">${esc(linkedName(seller.id) || 'Ime prodavatelja '+seller.id)}
-          <input name="name-${seller.id}" value="${esc(seller.name)}" maxlength="60" required></label>`).join('')
+        + sellers(settings).map(seller => `<label class="field">${esc(window.crmSellerNames?.[seller.id] || 'Ime prodavatelja '+seller.id)}
+          <input name="name-${seller.id}" value="${esc(profileLabel(settings,seller.id))}" maxlength="60" required></label>`).join('')
         + metrics.map(metric => numericField('weight-'+metric.id,metric.label+' · težina (%)',weights[metric.id],1,0,true,100)).join('')
         + numericField('threshold-green','Zelena od (%)',thresholds.green,1,1,true,100)
         + numericField('threshold-amber','Žuta od (%)',thresholds.amber,1,0,true,99);
@@ -656,7 +654,7 @@
       if (!seller) return;
       title = 'Rezultat prodavatelja';
       const result = reportFor(report,id);
-      fields = `<p class="note">${esc(linkedName(seller.id) || seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
+      fields = `<p class="note">${esc(seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
         + metrics.map(metric => `<fieldset class="team-form-pair"><legend>${metric.label}${metric.currency?' (€)':''}</legend>
           ${numericField('actual-'+metric.id,'Ostvareno',result.actual[metric.id],metric.currency ? .01 : 1)}
           ${numericField('target-'+metric.id,'Target',result.targets[metric.id],metric.currency ? .01 : 1,metric.currency ? .01 : 1,metric.id!=='newSales')}</fieldset>`).join('');
