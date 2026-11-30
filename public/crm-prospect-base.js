@@ -45,6 +45,7 @@
   let europeUnavailable = false;
   let mapRows = [];
   const leadTargets = [];
+  const pendingWrites = new WeakMap();
   const leadStorageKey = 'tracto_demo_leads';
 
   async function loadDataset(path) {
@@ -394,6 +395,7 @@
       .find(label => groups.includes(label) && (label !== 'Autopraonice' || types.some(type => washActivities.includes(type))));
     openOverlay('Dodaj u potencijalne kupce', `<form id="base-lead-form" data-target="${targetId}">
       <p class="note">${existing ? 'Postojeći kontakt iz imenika prebacit će se u prodajni lijevak. Njegova povijest ostaje na kartici.' : 'Dopunite ono što ste saznali o firmi i spremite je u prodajni lijevak.'}</p>
+      <fieldset class="crm-import-fields" data-base-write-fields aria-label="Podaci o potencijalnom kupcu">
       <label class="field">Naziv tvrtke<input name="name" required maxlength="160" value="${esc(existing?.name || company.name)}"></label>
       <label class="field">Kontakt osoba<input name="person" maxlength="150" value="${esc(existing?.person)}"></label>
       <label class="field">Telefon<input name="phone" type="tel" maxlength="50" value="${esc(existing?.phone)}"></label>
@@ -406,6 +408,7 @@
       ${crmLeadProfileFields({...existing,program,businessActivities:existing?.businessActivities||company.activity||''})}
       <label class="field">Bilješka prodavatelja<textarea name="note" maxlength="2000" placeholder="Što ste saznali i što je dogovoreno?"></textarea></label>
       ${place ? `<p class="note">Odabrana lokacija · ${sourceLink(place.url, place.label)}</p>` : ''}
+      </fieldset>
       <p class="base-import-error" role="alert"></p>
       <button type="submit" class="btn blue full">Spremi potencijalnog kupca</button>
     </form>`);
@@ -777,11 +780,13 @@
       return;
     }
     if (button.hasAttribute('data-base-import')) {
-      openOverlay('Uvoz provjere firmi', `<p class="note">Uvezite CSV ili TSV s provjerom iz službene evidencije. Status vrijedi za navedeni datum. Uvoz ostaje u ovom pregledniku.</p>
+      openOverlay('Uvoz provjere firmi', `<p class="note">Uvezite CSV ili TSV s provjerom iz službene evidencije. Status vrijedi za navedeni datum. Potvrđeni uvoz sprema se u zajedničku bazu CRM-a.</p>
         <form id="base-import-form">
+          <fieldset class="crm-import-fields" data-base-write-fields aria-label="Datoteka provjere">
           <label class="field">Datoteka<input name="file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" required></label>
           <p class="note">Zaglavlje datoteke</p><code class="base-schema">${columns.join(';')}</code>
           <p class="note">Država HR ili SI, ID tvrtke, grupe auto|parts|horeca|cloth, aktivan i blokada kao da ili ne, datum GGGG-MM-DD te naziv izvora. Stupac djelatnost možete dodati po potrebi.</p>
+          </fieldset>
           <p class="base-import-error" role="alert"></p>
           <button type="submit" class="btn blue full">Uvezi u opću bazu</button>
         </form>`);
@@ -796,26 +801,54 @@
     crmRequestRender();
   });
 
+  async function saveBaseForm(form, prepare, finish) {
+    const submit = form.querySelector('button[type=submit]');
+    if (submit.disabled) return;
+    const fields = form.querySelector('[data-base-write-fields]');
+    const feedback = form.querySelector('[role=alert]');
+    let result = pendingWrites.get(form);
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      if (!result) {
+        const preparation = prepare();
+        fields.disabled = true;
+        result = await preparation;
+        if (!result) return;
+        if (result.written) pendingWrites.set(form, result);
+      }
+      if (result.written && !await crmStore.flush()) {
+        feedback.textContent = 'Spremanje nije potvrđeno. Ponovite spremanje ili provjerite obavijest prije ponovnog učitavanja.';
+        submit.textContent = 'Ponovi spremanje';
+        return;
+      }
+      pendingWrites.delete(form);
+      if (form.isConnected) finish(result);
+    } catch (failure) {
+      feedback.textContent = failure.name === 'QuotaExceededError'
+        ? 'Preglednik nema dovoljno prostora za spremanje.' : failure.message;
+    } finally {
+      if (!pendingWrites.has(form)) fields.disabled = false;
+      submit.disabled = false;
+    }
+  }
+
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (form.id === 'base-lead-form' && isBaseRoute()) {
       event.preventDefault();
-      const submit = form.querySelector('button[type=submit]');
-      const target = leadTargets[form.dataset.target];
-      if (!target || submit.disabled) return;
-      submit.disabled = true;
-      try {
+      await saveBaseForm(form, async () => {
+        const target = leadTargets[form.dataset.target];
+        if (!target) return;
         const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
         if (navigator.locks) await navigator.locks.request(leadStorageKey, () => saveProspect(target, data));
         else saveProspect(target, data);
-        state.message = `${data.name} · spremljen u potencijalne kupce.`;
-        if (isBaseRoute()) crmRequestRender();
+        return {written:true,name:data.name};
+      }, ({name}) => {
+        state.message = `${name} · spremljen u potencijalne kupce.`;
+        crmRequestRender();
         toast('Potencijalni kupac je spremljen.');
-      } catch (failure) {
-        form.querySelector('[role=alert]').textContent = failure.name === 'QuotaExceededError'
-          ? 'Preglednik nema dovoljno prostora za spremanje.' : failure.message;
-        submit.disabled = false;
-      }
+      });
       return;
     }
     if (form.id === 'base-filter' && isBaseRoute()) {
@@ -831,22 +864,18 @@
     }
     if (form.id !== 'base-import-form') return;
     event.preventDefault();
-    const file = form.elements.file.files[0];
-    const submit = form.querySelector('button[type=submit]');
-    const error = form.querySelector('.base-import-error');
-    if (!file || submit.disabled) return;
-    submit.disabled = true;
-    try {
+    await saveBaseForm(form, async () => {
+      const file = form.elements.file.files[0];
+      if (!file) return;
       if (file.size > 5 * 1024 * 1024) throw new Error('Podijelite datoteku na dijelove do 5 MB.');
       const {accepted, rejected} = importChecks(await file.text());
+      return {written:accepted>0,accepted,rejected};
+    }, ({accepted,rejected}) => {
       state.message = `Uvezeno ili osvježeno ${accepted} redaka. Preskočeno ${rejected} neispravnih ili starijih redaka.`;
       state.view = 'verified';
       state.page = 1;
       if (isBaseRoute()) crmRequestRender();
-    } catch (failure) {
-      error.textContent = failure.message;
-      submit.disabled = false;
-    }
+    });
   });
 
   const priorDetail = detail;

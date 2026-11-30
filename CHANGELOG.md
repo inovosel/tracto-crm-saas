@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Uvoz provjere i dodavanje potencijalnog kupca iz Opće baze čekaju
+  potvrdu poslužitelja. Nakon pogreške moguće je ponoviti spremanje
+  iste datoteke ili istog unosa.
+
 - Dodan je Excel i CSV izvoz filtriranih popisa potencijalnih kupaca,
   kupaca i partnera iz imenika uz evidenciju izvoza.
 
