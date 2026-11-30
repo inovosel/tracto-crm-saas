@@ -243,7 +243,7 @@
     if (form.dataset.id && get(form.dataset.id)?.active) return;
     const selected = [...selections.get(form)];
     if (!selected.length) return toast('Odaberi barem jednu tvrtku.');
-    const campaign = {selected,id:form.dataset.id||crypto.randomUUID(),name:name.trim(),mode,start,end,products,terms,subject,body,filter};
+    const campaign = {selected,id:form.dataset.id||crmRecordId(),name:name.trim(),mode,start,end,products,terms,subject,body,filter};
     write(campaign);
     crmRequestRender();
     show(campaign);

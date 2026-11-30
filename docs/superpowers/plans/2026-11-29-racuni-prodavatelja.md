@@ -15,7 +15,11 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
 - [x] Potvrditi da anonimni zahtjev i prodavatelj dobiju odbijen pristup rutama za upravljanje računima. Potvrditi jednako poslovno stanje kroz API, opoziv aktivnih sesija i prijavu nakon ponovnog aktiviranja ili promjene lozinke.
 - [x] Povezati račune s postojećim prodajnim profilima i omogućiti prečac do vlastitog prodajnog pregleda. Pokriti prijenos profila, ovlasti i migraciju postojećih računa.
 - [x] Provjeriti pretragu tipkom Enter, otvaranje istog zapisa i preuzimanje JSON kopije za obje uloge.
-- [ ] Dovršiti regresiju ostalih poslovnih radnji za obje uloge.
+- [x] Potvrditi da obje uloge mogu ručno dodati artikl i spremiti nacrt
+  kampanje te da druga uloga vidi spremljene zapise nakon učitavanja.
+- [x] Na lokalnoj HTTP adresi provjeriti da obje uloge mogu spremiti novu
+  ponudu i adresu dostave te dodati pitanje u obrazac kvalifikacije.
+- [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze
 

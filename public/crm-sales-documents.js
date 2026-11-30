@@ -140,7 +140,7 @@
       toast('Dio artikala više nije u katalogu. Ovaj nacrt ostaje dostupan za pregled.');
       return;
     }
-    const id = order?.id || crypto.randomUUID();
+    const id = order?.id || crmRecordId();
     const initialId = order?.customerId ?? customerId ?? '';
     const quote = mode==='quote';
     const showOnSave = !order && (quote || (initialItems.length>0 && (location.hash.startsWith('#crm/partner/') || location.hash==='#crm/qualification')));

@@ -161,7 +161,7 @@
     if (event.target.closest('[data-qualification-remove-question]')) question.remove();
     if (event.target.closest('[data-qualification-add-question]')) {
       if (questions.children.length>=maxQuestions) return adminError(form,'Najviše 25 pitanja po upitniku.');
-      questions.insertAdjacentHTML('beforeend',questionFields({id:crypto.randomUUID(),label:'',required:true,options:[empty(),empty()]},groups));
+      questions.insertAdjacentHTML('beforeend',questionFields({id:crmRecordId(),label:'',required:true,options:[empty(),empty()]},groups));
       questions.lastElementChild.querySelector('[name=questionLabel]').focus();
     }
     if (event.target.closest('[data-qualification-remove-answer]')) event.target.closest('[data-qualification-answer]').remove();

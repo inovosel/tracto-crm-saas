@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Nacrti kampanja i prodajnih dokumenata, adrese dostave i kvalifikacijska
+  pitanja dobivaju UUID i pri lokalnom pristupu preko običnog HTTP-a.
+
 - Dodana je obnova raspoređenih kopija za obje baze uz SHA-256 provjeru
   prije obnove i zaštitu od prepisivanja odredišne baze.
 
