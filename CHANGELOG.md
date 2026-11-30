@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana je administratorska povijest potvrđenih uvoza artikala i partnera.
+  Evidencija se sprema u istoj transakciji kao podaci i prenosi na PostgreSQL.
+
 - Uvoz kataloga i partnera zadržava pregled do potvrde poslužitelja.
   Ponovni pokušaj sprema istu skupinu zapisa, a pregled bez izmjena
   ne mijenja reviziju baze. Za podudaranje OIB-a i VAT ID-a razmaci

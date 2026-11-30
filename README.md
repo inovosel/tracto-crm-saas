@@ -135,6 +135,15 @@ administrator vidi do 50 posljednjih evidentiranih izvoza u **Povijesti
 izvoza**. Kopija iz preglednika radi i bez veze te se tada ne
 evidentira na serveru.
 
+## Povijest uvoza
+
+U **Admin → Povijest uvoza** super administrator vidi do 50 posljednjih
+potvrđenih uvoza artikala i partnera. Uz račun i vrijeme prikazuju se vrsta
+uvoza, broj dodanih i ažuriranih redaka iz potvrđenog pregleda te nova
+revizija baze. Evidencija sadrži metapodatke bez naziva datoteke i sadržaja
+redaka. Sprema se zajedno s uvezenim podacima i uključena je u kopiju baze
+i prijenos na PostgreSQL.
+
 ## SQLite sigurnosna kopija i obnova
 
 Za kopije izrađene rasporedom koristi [postupak obnove po instanci](docs/instalacije-na-vps-u.md#probna-obnova-automatske-kopije).

@@ -6,6 +6,8 @@
     'tracto_requests','tracto_tabidoo_version','tracto_crm_qualification_v1','tracto_crm_campaigns_v1','tracto_crm_market_history_v1'
   ]);
   const endpoint = '/api/crm/state';
+  const importKeys = new Map([['catalog','tracto_crm_products_v1'],['partners','tracto_demo_leads']]);
+  const pendingImports = [];
   const status = document.querySelector('#cloud-status');
   let state = {};
   let revision = 0;
@@ -20,6 +22,14 @@
   let exporting = false;
 
   window.crmStore = {
+    stageImport(kind, value, added, updated) {
+      const key = importKeys.get(kind);
+      if (!key) throw new Error('Nepoznata vrsta uvoza.');
+      const next = String(value);
+      if (state[key] === next) return;
+      window.crmStore.setItem(key,next);
+      pendingImports.push({kind,added,updated});
+    },
     async flush() {
       while (pending || inFlight) {
         if (!await save()) return false;
@@ -82,10 +92,11 @@
   async function savePending() {
     saving=true;
     pending=false;
+    const imports=pendingImports.splice(0);
     let failure = 'Izmjene još nisu spremljene. CRM će pokušati ponovno.';
     try {
       const result = await fetch(endpoint,{method:'PUT',cache:'no-store',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({revision,state})});
+        body:JSON.stringify({revision,state,...(imports.length?{imports}:{})})});
       if (result.status===409) {
         blocked=true;
         failure='Na drugom uređaju spremljene su novije izmjene. U korisničkom računu preuzmi kopiju prije ponovnog učitavanja.';
@@ -102,6 +113,7 @@
       }
       return true;
     } catch {
+      pendingImports.unshift(...imports);
       pending=true;
       clearSaveProgress();
       saveNotice(failure,true);

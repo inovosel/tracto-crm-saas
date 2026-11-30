@@ -40,4 +40,15 @@ CREATE TABLE IF NOT EXISTS tracto.crm_export_audit (
 );
 ALTER TABLE tracto.crm_export_audit ADD COLUMN IF NOT EXISTS report text;
 CREATE INDEX IF NOT EXISTS crm_export_audit_recent ON tracto.crm_export_audit(occurred_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS tracto.crm_import_audit (
+  id text PRIMARY KEY,
+  actor_id text NOT NULL REFERENCES tracto.users(id),
+  revision bigint NOT NULL CHECK (revision > 0),
+  occurred_at bigint NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('catalog', 'partners')),
+  added integer NOT NULL CHECK (added >= 0),
+  updated integer NOT NULL CHECK (updated >= 0),
+  CHECK (added + updated BETWEEN 1 AND 10000)
+);
+CREATE INDEX IF NOT EXISTS crm_import_audit_recent ON tracto.crm_import_audit(occurred_at DESC,id DESC);
 `;

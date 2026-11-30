@@ -21,6 +21,7 @@ const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
 const sellersPath = '/api/admin/sellers';
+const importKeys = new Map([['catalog','tracto_crm_products_v1'],['partners','tracto_demo_leads']]);
 const cookie=(v,age)=>`tracto_session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
 const allowed=new Set('tracto_crm_products_v1 tracto_demo_leads tracto_demo_orders tracto_demo_activities tracto_demo_rules tracto_company_dashboard_v1 tracto_sales_documents_v1 tracto_general_base_checks_v1 tracto_requests tracto_tabidoo_version tracto_crm_qualification_v1 tracto_crm_campaigns_v1 tracto_crm_market_history_v1'.split(' '));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
@@ -113,6 +114,15 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      return {...entry,kind,format,rowCount};
    })});
  }
+ if(p==='/api/admin/crm-imports'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest uvoza dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt",
+     audit.kind, audit.added, audit.updated
+     FROM crm_import_audit audit JOIN users ON users.id=audit.actor_id
+     ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
+   return send(res,200,{imports:rows.map(entry=>({...entry,revision:Number(entry.revision),occurredAt:Number(entry.occurredAt)}))});
+ }
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
@@ -164,13 +174,36 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    }
    if(method!=='PUT')return send(res,405,{});
    if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{});
-   const {revision,state}=JSON.parse(await body(req,7500000));
+   const {revision,state,imports=[]}=JSON.parse(await body(req,7500000))??{};
+   if(!Number.isSafeInteger(revision)||revision<0||!state||typeof state!=='object'||Array.isArray(state)||
+      Object.entries(state).some(([key,value])=>!allowed.has(key)||typeof value!=='string')||
+      !Array.isArray(imports)||imports.length>10||imports.some(entry=>!entry||typeof entry!=='object'||
+        Object.keys(entry).length!==3||!importKeys.has(entry.kind)||
+        ![entry.added,entry.updated].every(count=>Number.isSafeInteger(count)&&count>=0)||
+        entry.added+entry.updated<1||entry.added+entry.updated>10000))return send(res,400,{error:'Neispravan zapis.'});
    const saved=await storage.transaction(async db=>{
-     if(!await getSession(token,db))return 401;
-     if(!Number.isSafeInteger(revision)||revision<0||!state||typeof state!=='object'||Array.isArray(state)||
-        Object.entries(state).some(([key,value])=>!allowed.has(key)||typeof value!=='string'))return 400;
+     const actor=await getSession(token,db);
+     if(!actor)return 401;
+     if(imports.length){
+       const row=await db.get('SELECT state FROM snapshot WHERE id=1 AND revision=?',revision);
+       if(!row)return 409;
+       const previous=JSON.parse(row.state);
+       const keys=new Set(imports.map(entry=>importKeys.get(entry.kind)));
+       if([...keys].some(key=>state[key]===previous[key]||!state[key]))return 400;
+       try {
+         if([...keys].some(key=>!Array.isArray(JSON.parse(state[key]))))return 400;
+       } catch {
+         return 400;
+       }
+     }
      const changes=await db.run('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?',JSON.stringify(state),revision);
-     return changes ? 200 : 409;
+     if(!changes)return 409;
+     const occurredAt=Date.now();
+     for(const {kind,added,updated} of imports){
+       await db.run('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)',
+         randomUUID(),actor.id,revision+1,occurredAt,kind,added,updated);
+     }
+     return 200;
    });
    if(saved===401)return send(res,401,{error:'Potrebna je prijava.'});
    if(saved===400)return send(res,400,{error:'Neispravan zapis.'});

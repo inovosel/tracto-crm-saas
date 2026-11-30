@@ -64,7 +64,7 @@
   }
   return {added:additions.length,updated:updates.size,write(){
    const nextLeads=current.map(item=>updates.get(item)||item).concat(additions);
-   crmStore.setItem('tracto_demo_leads',JSON.stringify(nextLeads));
+   crmStore.stageImport('partners',JSON.stringify(nextLeads),additions.length,updates.size);
    leads=nextLeads;
   }};
  }

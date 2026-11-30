@@ -65,7 +65,7 @@
    return;
   }
   return {added,updated,write(){
-   crmStore.setItem(storeKey,JSON.stringify([...patches.values()]));
+   crmStore.stageImport('catalog',JSON.stringify([...patches.values()]),added,updated);
    apply();
   }};
  }

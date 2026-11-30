@@ -189,8 +189,23 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
         assert status == 200, status
         return json.loads(body)['exports']
 
+    def import_history(origin, session):
+        status, _, body = request(origin, '/api/admin/crm-imports', headers={'Cookie': session})
+        assert status == 200, status
+        return json.loads(body)['imports']
+
+    previous = snapshot(base, cookie)
+    catalog = json.dumps([{'id': 102, 'sku': 'SYNTHETIC-COMPOSE'}])
+    batch = {'kind': 'catalog', 'added': 1, 'updated': 0}
+    payload = {'revision': previous['revision'], 'state': {**previous['state'], 'tracto_crm_products_v1': catalog},
+               'imports': [batch]}
+    assert request(base, STATE, method='PUT', headers=auth, data=json.dumps(payload).encode())[0] == 200
     expected_state = snapshot(base, cookie)
     expected_exports = exports(base, cookie)
+    expected_imports = import_history(base, cookie)
+    assert len(expected_imports) == 1
+    assert expected_imports[0]['revision'] == expected_state['revision']
+    assert all(expected_imports[0][key] == value for key, value in batch.items())
     assert any(all(entry.get(key) == value for key, value in report.items()) for entry in expected_exports)
     archive = scheduled_backup(source, temporary / 'scheduled postgres backups')
     assert PG_BACKUP.is_file(), 'PostgreSQL backup launcher is missing'
@@ -215,6 +230,7 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
         restored_cookie = login(restored_base, 'beta', 303)
         assert snapshot(restored_base, restored_cookie) == expected_state
         assert exports(restored_base, restored_cookie) == expected_exports
+        assert import_history(restored_base, restored_cookie) == expected_imports
         status, _, body = request(restored_base, '/api/admin/sellers', headers={'Cookie': restored_cookie})
         assert status == 200 and seller in json.loads(body)['sellers']
         assert restore(target, archive, check=False).returncode != 0

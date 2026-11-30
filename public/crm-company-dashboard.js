@@ -499,6 +499,7 @@
       ${window.TractoSellerAccounts?.panel() || ''}
       ${window.TractoERacuniAdmin?.panel() || ''}
       ${window.TractoExports?.historyPanel() || ''}
+      ${window.TractoImports?.historyPanel() || ''}
       ${window.TractoSalesProcess?.settings() || ''}
       ${weeklyPdfArchive(settings)}
       <section class="card partner-card-section team-annual-admin">

@@ -85,6 +85,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     .run('synthetic-export', actor.id, 23, 1730000000000);
   db.prepare('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at,report) VALUES (?,?,?,?,?)')
     .run('synthetic-report',actor.id,23,1730000000001,JSON.stringify({kind:'orders',format:'csv',rowCount:3}));
+  db.prepare('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)')
+    .run('synthetic-import',actor.id,22,1729999999999,'partners',1,2);
   const seller = await accounts.addSeller(actor, {
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
@@ -143,6 +145,10 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(migratedHistory.exports, [
     {actorName:'Administrator',occurredAt:1730000000001,kind:'orders',format:'csv',rowCount:3},
     {actorName:'Administrator',revision:23,occurredAt:1730000000000},
+  ]);
+  const migratedImports = await (await api('/api/admin/crm-imports', admin)).json();
+  assert.deepEqual(migratedImports.imports, [
+    {actorName:'Administrator',revision:22,occurredAt:1729999999999,kind:'partners',added:1,updated:2},
   ]);
   const sellerPath = '/api/admin/sellers/' + seller.id;
   assert.equal((await api(sellerPath, admin, 'PATCH', { active: true })).status, 200);

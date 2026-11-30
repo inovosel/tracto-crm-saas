@@ -361,6 +361,49 @@ test('sales report export records only declared metadata and restricts history t
   assert.deepEqual(exports.map(({occurredAt,...entry})=>entry),[{actorName:'Report seller',...report}]);
 });
 
+test('import audit belongs to the committed revision and contains only metadata', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'import-audit-seller@example.test';
+  assert.equal((await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Import seller', email, password: sellerPassword },
+  })).status, 201);
+  const seller = await crm.login(email, sellerPassword);
+  const endpoint = '/api/admin/crm-imports';
+  const metadata = { kind: 'catalog', added: 1, updated: 0 };
+  const nextState = { ...state, tracto_crm_products_v1: '[{"id":600,"sku":"PRIVATE-FIXTURE"}]' };
+  const write = payload => crm.request('/api/crm/state', { method: 'PUT', cookie: seller, payload });
+
+  assert.equal((await crm.request(endpoint)).status, 401);
+  assert.equal((await crm.request(endpoint, { cookie: seller })).status, 403);
+  assert.equal((await write({ revision: 7, state: nextState, imports: [{ ...metadata, filename: 'private.xlsx' }] })).status, 400);
+  assert.equal((await write({ revision: 7, state: nextState, imports: [{ ...metadata, added: 10001 }] })).status, 400);
+  assert.equal((await write({ revision: 7, state, imports: [metadata] })).status, 400);
+  assert.equal((await write({ revision: 6, state: nextState, imports: [metadata] })).status, 409);
+  const database = new DatabaseSync(crm.databasePath);
+  try {
+    database.exec(`CREATE TRIGGER reject_import_audit BEFORE INSERT ON crm_import_audit
+      BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END;`);
+    assert.equal((await write({ revision: 7, state: nextState, imports: [metadata] })).status, 500);
+    const current = await (await crm.request('/api/crm/state', { cookie: admin })).json();
+    assert.equal(current.revision, 7);
+    assert.deepEqual(current.state, state);
+    database.exec('DROP TRIGGER reject_import_audit');
+  } finally {
+    database.close();
+  }
+  assert.equal((await write({ revision: 7, state: nextState, imports: [metadata] })).status, 200);
+  assert.equal((await write({ revision: 7, state: nextState, imports: [metadata] })).status, 409);
+  assert.equal((await write({ revision: 8, state: nextState })).status, 200);
+
+  const { imports } = await (await crm.request(endpoint, { cookie: admin })).json();
+  assert.equal(imports.length, 1);
+  const [{ occurredAt, ...entry }] = imports;
+  assert.ok(Number.isSafeInteger(occurredAt));
+  assert.deepEqual(entry, { actorName: 'Import seller', revision: 8, ...metadata });
+  assert.equal((await (await crm.request('/api/crm/state', { cookie: admin })).json()).revision, 9);
+});
+
 test('an admin can link and transfer one existing profile without changing CRM ownership', async t => {
   const crm = await isolatedCrm(t);
   const admin = await crm.login(adminEmail, adminPassword);
