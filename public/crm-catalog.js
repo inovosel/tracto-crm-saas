@@ -168,7 +168,7 @@ document.addEventListener('click',event=>{
   if (!button) return;
   const spreadsheets = window.TractoSpreadsheets;
   const rows = spreadsheets.catalogRows(crmCatalogResults().matches);
-  void spreadsheets.download(button,rows,{filename:'tracto-artikli',sheetName:'Artikli',widths:[18,48,20,14,24,16,14]});
+  void spreadsheets.download(button,rows,{filename:'tracto-artikli',sheetName:'Artikli',reportKind:'catalog',widths:[18,48,20,14,24,16,14]});
 });
 
 document.addEventListener('toggle',event=>{

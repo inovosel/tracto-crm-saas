@@ -361,6 +361,29 @@ test('sales report export records only declared metadata and restricts history t
   assert.deepEqual(exports.map(({occurredAt,...entry})=>entry),[{actorName:'Report seller',...report}]);
 });
 
+test('catalog export history records variant row counts for CSV and Excel', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'catalog-export-seller@example.test';
+  assert.equal((await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Catalog seller', email, password: sellerPassword },
+  })).status, 201);
+  const seller = await crm.login(email, sellerPassword);
+  const endpoint = '/api/crm/exports/report';
+  const catalog = { kind: 'catalog', rowCount: 23 };
+  for (const format of ['csv', 'xlsx']) {
+    const payload = { ...catalog, format };
+    assert.equal((await crm.request(endpoint, { method: 'POST', cookie: seller, payload })).status, 204);
+  }
+  assert.equal((await crm.request(endpoint, { method: 'POST', cookie: seller,
+    payload: { ...catalog, format: 'csv', filename: 'private-catalog.csv' } })).status, 400);
+  assert.equal((await crm.request('/api/admin/crm-exports', { cookie: seller })).status, 403);
+  const { exports } = await (await crm.request('/api/admin/crm-exports', { cookie: admin })).json();
+  const entries = exports.map(({ occurredAt, ...entry }) => entry).sort((a, b) => a.format.localeCompare(b.format));
+  assert.deepEqual(entries, ['csv', 'xlsx'].map(format => ({ actorName: 'Catalog seller', ...catalog, format })));
+  assert.equal((await (await crm.request('/api/crm/state', { cookie: admin })).json()).revision, 7);
+});
+
 test('import audit belongs to the committed revision and contains only metadata', async t => {
   const crm = await isolatedCrm(t);
   const admin = await crm.login(adminEmail, adminPassword);

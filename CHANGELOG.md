@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Povijest izvoza uključuje Excel i CSV izvoz kataloga s brojem redaka
+  varijanti prema aktivnoj pretrazi i filtrima.
+
 - Kartice potencijalnih kupaca na prodajnoj ploči zadržavaju poziciju
   stranice i fokus pri promjeni prikaza.
 

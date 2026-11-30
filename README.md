@@ -44,6 +44,8 @@ trenutačnoj pretrazi i filtrima. Svaka varijanta ima svoj redak.
 Excel čuva šifre kao tekst i cijene kao brojeve. CSV koristi UTF-8 i
 točku sa zarezom kao razdjelnik. Pri ponovnom uvozu pregledaj predložene
 promjene u odjeljku **Upravljanje katalogom**.
+U **Admin → Povijest izvoza** super administrator vidi potvrđene izvoze
+kataloga s formatom i brojem izvezenih redaka varijanti.
 
 ## Izvoz narudžbi i ponuda u Excel i CSV
 

@@ -180,9 +180,11 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
     assert status == 201, status
     seller = json.loads(body)['seller']
     assert request(base, '/api/crm/exports', method='POST', headers=auth)[0] == 200
-    report = {'kind': 'orders', 'format': 'csv', 'rowCount': 3}
-    assert request(base, '/api/crm/exports/report', method='POST', headers=auth,
-                   data=json.dumps(report).encode())[0] == 204
+    reports = [{'kind': 'orders', 'format': 'csv', 'rowCount': 3},
+               {'kind': 'catalog', 'format': 'xlsx', 'rowCount': 12}]
+    for report in reports:
+        assert request(base, '/api/crm/exports/report', method='POST', headers=auth,
+                       data=json.dumps(report).encode())[0] == 204
 
     def exports(origin, session):
         status, _, body = request(origin, '/api/admin/crm-exports', headers={'Cookie': session})
@@ -206,7 +208,8 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
     assert len(expected_imports) == 1
     assert expected_imports[0]['revision'] == expected_state['revision']
     assert all(expected_imports[0][key] == value for key, value in batch.items())
-    assert any(all(entry.get(key) == value for key, value in report.items()) for entry in expected_exports)
+    for report in reports:
+        assert any(all(entry.get(key) == value for key, value in report.items()) for entry in expected_exports)
     archive = scheduled_backup(source, temporary / 'scheduled postgres backups')
     assert PG_BACKUP.is_file(), 'PostgreSQL backup launcher is missing'
 

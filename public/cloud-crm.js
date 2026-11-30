@@ -161,6 +161,7 @@
     }
   }
 
+  const exportTypes = new Map([['orders','Narudžbe'],['quotes','Ponude'],['catalog','Katalog artikala']]);
   const exportDate = new Intl.DateTimeFormat('hr-HR', {dateStyle:'short',timeStyle:'medium'});
   async function loadExportHistory(button) {
     if (button.disabled || window.crmCanManageAccounts !== true) return;
@@ -179,7 +180,7 @@
       const {exports} = await response.json();
       const rows = exports.map(entry => {
         const row = document.createElement('tr');
-        const type = entry.kind === 'orders' ? 'Narudžbe' : entry.kind === 'quotes' ? 'Ponude' : 'CRM kopija';
+        const type = exportTypes.get(entry.kind) ?? 'CRM kopija';
         for (const value of [exportDate.format(entry.occurredAt),entry.actorName,type,
           entry.format?.toUpperCase()||'JSON',entry.rowCount??'—',entry.revision??'—']) {
           const cell = document.createElement('td');
