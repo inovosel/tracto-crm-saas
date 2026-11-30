@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Karta prometa provjerava datume i zbraja valjane stavke u centima.
+  Ručni datumi ostaju odabrani pri prelasku na vlastito razdoblje,
+  a odabir regije tipkovnicom zadržava fokus.
+
 - Promjene prodajnog programa, skupine kupca i teritorija čekaju
   potvrdu spremanja. Ponovni pokušaj promjene skupine ostavlja jedan
   zapis u povijesti. Poništavanje ručnog odabira teritorija vraća
