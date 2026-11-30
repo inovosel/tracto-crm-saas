@@ -1,6 +1,12 @@
 (() => {
   let loading;
   let exporting;
+  let partnerExport;
+  const partnerFiles={
+    leads:{filename:'tracto-potencijalni-kupci',sheetName:'Potencijalni kupci'},
+    clients:{filename:'tracto-kupci',sheetName:'Kupci'},
+    directory:{filename:'tracto-partneri',sheetName:'Partneri'},
+  };
 
   function load() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -35,6 +41,31 @@
       });
     });
     return [headers,...rows];
+  }
+
+  function partnerRows(records, sourceTaxId = () => '') {
+    const headers=['Naziv tvrtke','OIB','Kontakt osoba','E-mail','Telefon','Grad','Država',
+      'Program','Skupina','Vlasnik zapisa','Status'];
+    return [headers,...records.map(record=>[
+      record.name, record.oib || sourceTaxId(record), record.person, record.email, record.phone,
+      record.region, record.country, record.program, record.customerGroup || record.segment,
+      window.crmSellerName?.(record.sellerId), record.status,
+    ].map(value=>String(value??'')))];
+  }
+
+  function partnerPanel(records, scope, sourceTaxId) {
+    partnerExport={records,scope,sourceTaxId};
+    return `<div data-crm-partner-export="${scope}">${exportPanel('Izvoz partnera',
+      'Datoteka uključuje sve retke koji odgovaraju aktivnim filtrima, uključujući ostale stranice popisa.')}</div>`;
+  }
+
+  function downloadPartners(button) {
+    const scope=button.closest('[data-crm-partner-export]').dataset.crmPartnerExport;
+    if (partnerExport?.scope!==scope) return;
+    const {records,sourceTaxId}=partnerExport;
+    return download(button,partnerRows(records,sourceTaxId),{
+      ...partnerFiles[scope],reportKind:'partners',widths:[36,18,26,32,20,20,12,16,28,25,18],
+    });
   }
 
   function csvCell(value) {
@@ -173,5 +204,5 @@
     }
   }
 
-  window.TractoSpreadsheets = {load,catalogRows,csv,workbook,readWorkbook,importCommit,exportPanel,download};
+  window.TractoSpreadsheets = {load,catalogRows,partnerRows,partnerPanel,downloadPartners,csv,workbook,readWorkbook,importCommit,exportPanel,download};
 })();

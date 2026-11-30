@@ -88,7 +88,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json')return send(res,415,{});
    const input=JSON.parse(await body(req,1024));
    const {kind,format,rowCount}=input??{};
-   if(!input||Object.keys(input).length!==3||!['orders','quotes','catalog'].includes(kind)||!['csv','xlsx'].includes(format)
+   if(!input||Object.keys(input).length!==3||!['orders','quotes','catalog','partners'].includes(kind)||!['csv','xlsx'].includes(format)
       ||!Number.isSafeInteger(rowCount)||rowCount<1) return send(res,400,{error:'Neispravni podaci o izvozu.'});
    const recorded=await storage.transaction(async db=>{
      const actor=await getSession(token,db);

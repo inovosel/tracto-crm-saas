@@ -161,7 +161,7 @@
     }
   }
 
-  const exportTypes = new Map([['orders','Narudžbe'],['quotes','Ponude'],['catalog','Katalog artikala']]);
+  const exportTypes = new Map([['orders','Narudžbe'],['quotes','Ponude'],['catalog','Katalog artikala'],['partners','Partneri']]);
   const exportDate = new Intl.DateTimeFormat('hr-HR', {dateStyle:'short',timeStyle:'medium'});
   async function loadExportHistory(button) {
     if (button.disabled || window.crmCanManageAccounts !== true) return;

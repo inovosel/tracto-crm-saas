@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodan je Excel i CSV izvoz filtriranih popisa potencijalnih kupaca,
+  kupaca i partnera iz imenika uz evidenciju izvoza.
+
 - Povijest izvoza uključuje Excel i CSV izvoz kataloga s brojem redaka
   varijanti prema aktivnoj pretrazi i filtrima.
 

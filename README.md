@@ -47,6 +47,14 @@ promjene u odjeljku **Upravljanje katalogom**.
 U **Admin → Povijest izvoza** super administrator vidi potvrđene izvoze
 kataloga s formatom i brojem izvezenih redaka varijanti.
 
+## Izvoz partnera u Excel i CSV
+
+Na popisima **Potencijalni kupci** i **Kupci** te u popisu **Tvrtke i
+partneri** iz Tabidoo imenika odaberi **Izvoz partnera**. Datoteka obuhvaća
+sve rezultate trenutačnih filtara, uključujući ostale stranice popisa.
+Sadrži poslovne i kontaktne podatke, uključujući OIB i telefon kao tekst.
+Sažetak izvoza vidljiv je super administratoru u **Povijesti izvoza**.
+
 ## Izvoz narudžbi i ponuda u Excel i CSV
 
 U **Prodaja i narudžbe → Izvoz narudžbi** ili **Ponude kupcima → Izvoz ponuda**

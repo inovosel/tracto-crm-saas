@@ -75,3 +75,21 @@ test('sales workbook titles are retained and buyer text is never written as a fo
   assert.equal(sheet.B2.f,undefined);
   assert.equal(sheet.C2.t,'n');
 });
+
+test('partner export uses explicit business columns and preserves identifiers as text', () => {
+  const {partnerRows,workbook,csv} = spreadsheets();
+  const rows = partnerRows([{
+    name:'=Ogledni partner', oib:'00012345678', phone:'00020', email:'contact@example.test',
+    status:'Kupac', note:'PRIVATE-NOTE', history:['PRIVATE-HISTORY'],
+  }, {name:'Partner iz izvora',tabidooId:'88'}], partner=>partner.tabidooId==='88'?'00098765432':'');
+  assert.equal(rows[1][1], '00012345678');
+  assert.equal(rows[2][1], '00098765432');
+  assert.equal(rows[1][4], '00020');
+  assert.doesNotMatch(JSON.stringify(rows), /PRIVATE-NOTE|PRIVATE-HISTORY/);
+  assert.match(csv(rows), /"\t=Ogledni partner";"00012345678"/u);
+  const options = {sheetName:'Partneri',widths:[]};
+  const sheet = XLSX.read(new Uint8Array(workbook(XLSX,rows,options)),{type:'array'}).Sheets.Partneri;
+  assert.equal(sheet.A2.f,undefined);
+  assert.equal(sheet.B2.t,'s');
+  assert.equal(sheet.B2.v,'00012345678');
+});
