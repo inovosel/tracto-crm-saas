@@ -29,6 +29,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   bilješke pri sukobu i spremanje samo jednog zapisa pri ponovnom pokušaju.
 - [x] Provjeriti rokove preko vikenda, pragove i doseg prioriteta te
   spremanje kvalifikacijskog upitnika i nastanak nacrta ponude za obje uloge.
+- [x] Provjeriti XLSX uvoz kataloga i CSV uvoz partnera, uključujući
+  nadopunu, ponavljanje bez duplikata i očuvanje novije revizije baze.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze

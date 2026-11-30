@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Uvoz kataloga i partnera zadržava pregled do potvrde poslužitelja.
+  Ponovni pokušaj sprema istu skupinu zapisa, a pregled bez izmjena
+  ne mijenja reviziju baze. Za podudaranje OIB-a i VAT ID-a razmaci
+  i crtice više ne uzrokuju odbijanje nadopune.
+
 - Rokovi prodajnog procesa, pragovi prioriteta i kvalifikacijski upitnici
   čekaju potvrdu poslužitelja. Prijedlog artikala prikazuje se nakon
   potvrđenog spremanja odgovora.

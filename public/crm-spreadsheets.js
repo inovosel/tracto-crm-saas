@@ -71,6 +71,49 @@
     return excel.write(book,{bookType:'xlsx',type:'array'});
   }
 
+  function importCommit(updateStatus, onSaved) {
+    let pending;
+    let saving = false;
+
+    return {
+      get locked() { return Boolean(pending); },
+      get saving() { return saving; },
+      async confirm(prepare) {
+        if (saving) return;
+        if (!pending) {
+          try {
+            const batch = prepare();
+            if (!batch) return;
+            batch.write();
+            pending = {added:batch.added,updated:batch.updated};
+          } catch {
+            updateStatus('Uvoz se trenutačno ne može pripremiti za spremanje.');
+            return;
+          }
+        }
+
+        saving = true;
+        updateStatus('Spremam uvoz…');
+        let confirmed;
+        try {
+          confirmed = await crmStore.flush();
+        } catch {
+          confirmed = false;
+        } finally {
+          saving = false;
+        }
+
+        if (!confirmed) {
+          updateStatus('Spremanje uvoza nije potvrđeno. Ponovi spremanje ili provjeri obavijest prije ponovnog učitavanja.');
+          return;
+        }
+        const batch = pending;
+        pending = undefined;
+        onSaved(batch);
+      },
+    };
+  }
+
   function exportPanel(title, help) {
     return `<details class="crm-sheet-export">
       <summary>${esc(title)}</summary>
@@ -130,5 +173,5 @@
     }
   }
 
-  window.TractoSpreadsheets = {load,catalogRows,csv,workbook,readWorkbook,exportPanel,download};
+  window.TractoSpreadsheets = {load,catalogRows,csv,workbook,readWorkbook,importCommit,exportPanel,download};
 })();

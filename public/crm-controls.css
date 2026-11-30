@@ -19,4 +19,4 @@ select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):dir(rtl) {
   }
 }
 
-.crm-call-fields{border:0;padding:0;margin:0;min-inline-size:0}
+.crm-call-fields,.crm-import-fields{border:0;padding:0;margin:0;min-inline-size:0}
