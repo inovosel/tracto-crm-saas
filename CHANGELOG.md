@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Popisi ponuda i narudžbi izvoze se u Excel ili CSV prema trenutačnoj
+  pretrazi i statusu. Izvještaj uključuje ukupne iznose i naziv kupca.
+
 - Katalog izvozi sve filtrirane artikle i njihove varijante u Excel ili CSV.
 
 - Globalna pretraga iz zaglavlja pronalazi kupce, kontakte, artikle,

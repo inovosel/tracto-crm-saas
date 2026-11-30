@@ -104,11 +104,11 @@
 }
 
 
-.crm-catalog-export {
+.crm-sheet-export {
   margin: 0 0 12px;
   color: #17344f;
 }
-.crm-catalog-export > summary {
+.crm-sheet-export > summary {
   width: fit-content;
   min-height: 44px;
   padding: 10px 12px;
@@ -118,21 +118,21 @@
   cursor: pointer;
   font-weight: 700;
 }
-.crm-catalog-export p {
+.crm-sheet-export p {
   margin: 8px 0;
   font-size: 0.875rem;
 }
-.crm-catalog-export [data-crm-catalog-export-status]:empty {
+.crm-sheet-export [data-crm-sheet-export-status]:empty {
   margin: 0;
 }
-.crm-catalog-export-actions {
+.crm-sheet-export-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.crm-catalog-export-actions button {
+.crm-sheet-export-actions button {
   min-height: 44px;
 }
-.crm-catalog-export-actions button[aria-disabled="true"] {
+.crm-sheet-export-actions button[aria-disabled="true"] {
   opacity: 0.65;
 }

@@ -16,6 +16,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Uvesti globalnu pretragu poslovnih zapisa s prečacem i odabirom
   rezultata tipkovnicom.
 - [x] Dodati Excel i CSV izvoz filtriranog kataloga s varijantama.
+- [x] Dodati Excel i CSV izvoz filtriranih narudžbi i ponuda.
 - [x] Izraditi konzistentnu SQLite kopiju uz aktivan CRM i probno obnoviti
   zasebnu instalaciju uz očuvanje računa, poslovnih podataka i audita.
 - [x] Provjeriti PostgreSQL kopiju aktivne instance i obnovu u praznu

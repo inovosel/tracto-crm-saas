@@ -4,7 +4,6 @@ const crmCatalogPageSize = 20;
 const crmCatalogSearchDelay = 250;
 let crmCatalogSearchTimer;
 let crmCatalogManagementOpen = false;
-let crmCatalogExporting = false;
 
 function crmCatalogResults() {
   const {category,q,brand,subcategory} = crmCatalogState;
@@ -70,15 +69,7 @@ function renderCrmCatalog() {
       <p role="status" aria-atomic="true" data-crm-catalog-status>${results.status}</p>
       <button type="button" class="btn soft small" data-crm-catalog-reset>Poništi filtre</button>
     </div>
-    <details class="crm-catalog-export">
-      <summary>Izvoz artikala</summary>
-      <p>Datoteka uključuje sve filtrirane artikle i njihove varijante.</p>
-      <div class="crm-catalog-export-actions">
-        <button type="button" class="btn soft small" data-crm-catalog-export="xlsx">Preuzmi Excel</button>
-        <button type="button" class="btn soft small" data-crm-catalog-export="csv">Preuzmi CSV</button>
-      </div>
-      <p role="status" aria-atomic="true" data-crm-catalog-export-status></p>
-    </details>
+    ${window.TractoSpreadsheets.exportPanel('Izvoz artikala','Datoteka uključuje sve filtrirane artikle i njihove varijante.')}
     <div class="products">${results.cards}</div>
     <div class="pagination" ${results.pages===1?'hidden':''}>
       <button type="button" class="filter" data-crm-catalog-step="-1" ${results.page===1?'disabled':''}>← Prethodna</button>
@@ -172,45 +163,12 @@ document.addEventListener('click',event=>{
   }
 });
 
-async function downloadCrmCatalog(button) {
-  if(crmCatalogExporting) return;
-  const panel = button.closest('.crm-catalog-export');
-  const feedback = panel.querySelector('[data-crm-catalog-export-status]');
-  const {matches} = crmCatalogResults();
-  if(!matches.length) {
-    feedback.textContent = 'Nema artikala za izvoz. Promijeni filtre i pokušaj ponovno.';
-    return;
-  }
-  const fileType = button.dataset.crmCatalogExport;
-  const spreadsheets = window.TractoSpreadsheets;
-  const actions = panel.querySelectorAll('[data-crm-catalog-export]');
-  crmCatalogExporting = true;
-  for(const action of actions) action.setAttribute('aria-disabled','true');
-  feedback.textContent = 'Priprema datoteke…';
-  try {
-    const rows = spreadsheets.catalogRows(matches);
-    const content = fileType==='xlsx'
-      ? spreadsheets.workbook(await spreadsheets.load(),rows) : spreadsheets.csv(rows);
-    const type = fileType==='xlsx'
-      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
-    const url = URL.createObjectURL(new Blob([content],{type}));
-    const link = Object.assign(document.createElement('a'),{href:url,download:`tracto-artikli.${fileType}`});
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    const count = rows.length - 1;
-    feedback.textContent = count===1 ? 'Datoteka s jednim retkom je pripremljena.'
-      : `Datoteka s ${count} redaka je pripremljena.`;
-  } catch {
-    feedback.textContent = 'Izvoz nije uspio. Pokušaj ponovno.';
-  } finally {
-    crmCatalogExporting = false;
-    for(const action of actions) action.removeAttribute('aria-disabled');
-  }
-}
-
 document.addEventListener('click',event=>{
-  const button = event.target.closest('[data-crm-catalog-export]');
-  if(button) void downloadCrmCatalog(button);
+  const button = event.target.closest('.crm-catalog [data-crm-sheet-export]');
+  if (!button) return;
+  const spreadsheets = window.TractoSpreadsheets;
+  const rows = spreadsheets.catalogRows(crmCatalogResults().matches);
+  void spreadsheets.download(button,rows,{filename:'tracto-artikli',sheetName:'Artikli',widths:[18,48,20,14,24,16,14]});
 });
 
 document.addEventListener('toggle',event=>{

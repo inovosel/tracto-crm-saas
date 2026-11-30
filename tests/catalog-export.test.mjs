@@ -42,7 +42,7 @@ test('CSV writes Croatian data and protects quoted formula-like text', () => {
 
 test('Excel writes formulas as literal text, SKUs as strings and prices as numbers', () => {
   const {workbook,catalogRows} = spreadsheets();
-  const bytes = workbook(XLSX,catalogRows([product,{sku:'=19+1',name:'＋1'}]));
+  const bytes = workbook(XLSX,catalogRows([product,{sku:'=19+1',name:'＋1'}]),{sheetName:'Artikli',widths:[18,48,20,14,24,16,14]});
   const sheet = XLSX.read(new Uint8Array(bytes),{type:'array'}).Sheets.Artikli;
   assert.equal(sheet.A2.v,'00042');
   assert.equal(sheet.A2.t,'s');
@@ -64,4 +64,14 @@ test('UTF-8 CSV import preserves Croatian headers and SKUs as text', () => {
   assert.equal(sheet.A2.v,'00042');
   assert.equal(sheet.B2.v,'Žuta krpa');
   assert.equal(sheet.C2.v,'12,5');
+});
+
+test('sales workbook titles are retained and buyer text is never written as a formula', () => {
+  const {workbook} = spreadsheets();
+  const rows = [['Dokument','Kupac','Ukupno bez PDV-a (EUR)'],['CRM-NK-1','=Tekst',20.5]];
+  const bytes = workbook(XLSX,rows,{sheetName:'Narudžbe',widths:[20,40,28]});
+  const sheet = XLSX.read(new Uint8Array(bytes),{type:'array'}).Sheets.Narudžbe;
+  assert.equal(sheet.B2.v,'=Tekst');
+  assert.equal(sheet.B2.f,undefined);
+  assert.equal(sheet.C2.t,'n');
 });

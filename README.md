@@ -45,6 +45,14 @@ Excel čuva šifre kao tekst i cijene kao brojeve. CSV koristi UTF-8 i
 točku sa zarezom kao razdjelnik. Pri ponovnom uvozu pregledaj predložene
 promjene u odjeljku **Upravljanje katalogom**.
 
+## Izvoz narudžbi i ponuda u Excel i CSV
+
+U **Prodaja i narudžbe → Izvoz narudžbi** ili **Ponude kupcima → Izvoz ponuda**
+preuzmi filtrirani popis. Stupci sadrže broj dokumenta, naziv kupca, datum,
+neto iznos, status i dostupnu referencu u e-računima. Stari ogledni i
+webshop dokumenti dostupni su u zasebnom povijesnom odjeljku. Datoteke se
+pripremaju u pregledniku, a **Povijest izvoza** evidentira JSON kopije iz baze.
+
 ## Vlastiti server
 
 Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).

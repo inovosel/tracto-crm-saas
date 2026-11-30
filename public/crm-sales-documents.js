@@ -398,7 +398,7 @@
   };
   window.crmSentQuoteItems = documents => documents.filter(order=>order.quote?.sentAt)
     .map(order=>quoteContent(order).items);
-  function salesDocumentResults(kind) {
+  function salesDocumentMatches(kind) {
     const quotes = kind==='quotes';
     const filters = filtersByKind[kind];
     const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
@@ -413,8 +413,14 @@
       && (!query||[number,data.buyer.name,document.remote?.number,document.remote?.id]
         .some(value=>crmNormalizeSearch(value).includes(query)))
     );
+    return {matches,totalDocuments:documents.length};
+  }
+
+  function salesDocumentResults(kind) {
+    const quotes = kind==='quotes';
+    const {matches,totalDocuments} = salesDocumentMatches(kind);
     return {
-      count:`${matches.length} od ${documents.length} ${quotes?'ponuda':'narudžbi'}`,
+      count:`${matches.length} od ${totalDocuments} ${quotes?'ponuda':'narudžbi'}`,
       rows:matches.map(({order,document,data,number})=>
         `<tr role="row"><th scope="row" role="rowheader"><strong>${number}</strong>${document.remote?`<small>e-računi · ${esc(document.remote.number||document.remote.id)}</small>`:''}</th>
         <td role="cell" class="sales-document-buyer">${salesMobileLabel('Kupac')}${esc(data.buyer.name)}</td>
@@ -425,10 +431,25 @@
           ${actionButton(quotes?'quote':'order',order.id,'Otvori')}
           ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'):actionButton(order.quote?'quote':'create-quote',order.id,order.quote?'Ponuda':'Izradi ponudu')}
         </div></td></tr>`
-      ).join('') || `<tr role="row"><td role="cell" colspan="6" class="empty sales-document-empty">${documents.length
+      ).join('') || `<tr role="row"><td role="cell" colspan="6" class="empty sales-document-empty">${totalDocuments
         ? (quotes?'Nema ponuda za odabrane filtre.':'Nema narudžbi za odabrane filtre.')
         : (quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.')}</td></tr>`,
     };
+  }
+
+  function exportSalesDocuments(button,kind) {
+    const quotes = kind==='quotes';
+    const {matches} = salesDocumentMatches(kind);
+    const rows = [['Dokument','Kupac','Datum','Ukupno bez PDV-a (EUR)','Status','Referenca u e-računima']];
+    for (const {number,document,data} of matches) {
+      rows.push([number,String(data.buyer.name??''),String(document.date??''),total(data),
+        status(document),String(document.remote?.number||document.remote?.id||'')]);
+    }
+    return window.TractoSpreadsheets.download(button,rows,{
+      filename:quotes?'tracto-ponude':'tracto-narudzbe',
+      sheetName:quotes?'Ponude':'Narudžbe',
+      widths:[22,40,14,25,36,24],
+    });
   }
 
   function salesMobileLabel(label) {
@@ -469,6 +490,8 @@
           <p class="sales-document-count" role="status" aria-atomic="true">${results.count}</p>
           <button type="button" form="sales-document-filters" class="btn soft small" data-sales-filter-reset>Poništi filtre</button>
         </div>
+        ${window.TractoSpreadsheets.exportPanel(quotes?'Izvoz ponuda':'Izvoz narudžbi',
+          'Datoteka uključuje dokumente s ovog popisa prema trenutačnoj pretrazi i statusu.')}
         <div class="sales-document-table">
           <table role="table" aria-label="${title}">
             <thead role="rowgroup"><tr role="row">
@@ -517,6 +540,10 @@
   });
   document.addEventListener('change',event=>{
     if (event.target.id==='sales-document-stage') applySalesDocumentFilters(event.target.form);
+  });
+  document.addEventListener('click',event=>{
+    const button = event.target.closest('[data-sales-document-list] [data-crm-sheet-export]');
+    if (button) void exportSalesDocuments(button,button.closest('[data-sales-document-list]').dataset.salesDocumentList);
   });
   document.addEventListener('click',event=>{
     const reset = event.target.closest('[data-sales-filter-reset]');

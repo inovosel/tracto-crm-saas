@@ -1,5 +1,6 @@
 (() => {
   let loading;
+  let exporting;
 
   function load() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -62,13 +63,58 @@
     return excel.read(bytes,{...options,type:'array'});
   }
 
-  function workbook(excel, rows) {
+  function workbook(excel, rows, {sheetName, widths}) {
     const sheet = excel.utils.aoa_to_sheet(rows);
-    sheet['!cols'] = [18,48,20,14,24,16,14].map(wch=>({wch}));
+    sheet['!cols'] = widths.map(wch=>({wch}));
     const book = excel.utils.book_new();
-    excel.utils.book_append_sheet(book,sheet,'Artikli');
+    excel.utils.book_append_sheet(book,sheet,sheetName);
     return excel.write(book,{bookType:'xlsx',type:'array'});
   }
 
-  window.TractoSpreadsheets = {load,catalogRows,csv,workbook,readWorkbook};
+  function exportPanel(title, help) {
+    return `<details class="crm-sheet-export">
+      <summary>${esc(title)}</summary>
+      <p>${esc(help)}</p>
+      <div class="crm-sheet-export-actions">
+        <button type="button" class="btn soft small" data-crm-sheet-export="xlsx">Preuzmi Excel</button>
+        <button type="button" class="btn soft small" data-crm-sheet-export="csv">Preuzmi CSV</button>
+      </div>
+      <p role="status" aria-atomic="true" data-crm-sheet-export-status></p>
+    </details>`;
+  }
+
+  async function download(button, rows, options) {
+    if (exporting) return;
+    const panel = button.closest('.crm-sheet-export');
+    const feedback = panel.querySelector('[data-crm-sheet-export-status]');
+    const count = rows.length - 1;
+    if (!count) {
+      feedback.textContent = 'Nema redaka za izvoz. Promijeni filtre i pokušaj ponovno.';
+      return;
+    }
+
+    exporting = true;
+    const actions = panel.querySelectorAll('[data-crm-sheet-export]');
+    for (const action of actions) action.setAttribute('aria-disabled','true');
+    feedback.textContent = 'Priprema datoteke…';
+    try {
+      const format = button.dataset.crmSheetExport;
+      const content = format==='xlsx' ? workbook(await load(),rows,options) : csv(rows);
+      const type = format==='xlsx'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv;charset=utf-8';
+      const url = URL.createObjectURL(new Blob([content],{type}));
+      const link = Object.assign(document.createElement('a'),{href:url,download:`${options.filename}.${format}`});
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      feedback.textContent = count===1 ? 'Datoteka s jednim retkom je pripremljena.'
+        : `Datoteka s ${count} redaka je pripremljena.`;
+    } catch {
+      feedback.textContent = 'Izvoz nije uspio. Pokušaj ponovno.';
+    } finally {
+      exporting = false;
+      for (const action of actions) action.removeAttribute('aria-disabled');
+    }
+  }
+
+  window.TractoSpreadsheets = {load,catalogRows,csv,workbook,readWorkbook,exportPanel,download};
 })();
