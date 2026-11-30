@@ -270,14 +270,18 @@ stanje u PostgreSQL-u zadržava postojeći JSON format.
    sheme u toj bazi. Na računalu koje pokreće prijenos trebaju Node.js 22.13+
    i PostgreSQL klijent `psql`. Ako baza traži lozinku, koristi lokalnu
    `.pgpass` datoteku s dozvolama `0600`.
-3. Poveži se s probnom bazom i provjeri broj uvezenih računa, reviziju
-   poslovnog stanja i broj audit zapisa.
+3. Nakon prijenosa pokreni provjeru nad istom kopijom i istom PostgreSQL
+   bazom. Učini to prije pokretanja CRM-a i prijave korisnika.
 
 ```sh
 export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=tracto_rehearsal PGUSER=tracto_migration
 node migrate-postgres.mjs ./backups/ODABRANA_KOPIJA/crm.sqlite
-psql -X -c 'SELECT revision FROM tracto.snapshot; SELECT count(*) FROM tracto.users; SELECT count(*) FROM tracto.seller_account_audit;'
+node migrate-postgres.mjs --verify ./backups/ODABRANA_KOPIJA/crm.sqlite
 ```
+
+`--verify` uspoređuje sadržaj poslovnog stanja, računa i audit tablica te
+potvrđuje da je tablica sesija prazna. Provjera samo čita baze, ne ispisuje
+pojedinačne zapise i vraća nenulti izlazni kod ako postoji razlika.
 
 Uvoz je jedna transakcija. Popunjena odredišna baza ili nevaljana kopija
 zaustavljaju prijenos. PostgreSQL probnu bazu zaštiti kao i SQLite kopiju.

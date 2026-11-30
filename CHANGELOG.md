@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Nakon migracije na PostgreSQL može se provjeriti podudarnost poslovnog
+  stanja, računa i audita s izvornom SQLite kopijom te izostanak sesija.
+
 - Provjera najnovije sigurnosne kopije po instanci potvrđuje SHA-256
   zbroj i prijavljuje ako kopija nedostaje ili je prestara.
 

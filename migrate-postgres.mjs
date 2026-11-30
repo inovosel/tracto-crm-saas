@@ -1,4 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { postgresSchema, postgresWriteLock } from './postgres-schema.mjs';
@@ -88,35 +90,89 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-const [file, ...extra] = process.argv.slice(2);
+function migrationTables({ snapshot, users, audit, exports, imports, accountSessions }) {
+  return [
+    ['snapshot', ['id', 'revision', 'state'], snapshot],
+    ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id'], users],
+    ['seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit],
+    ['account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions],
+    ['crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports],
+    ['crm_import_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'kind', 'added', 'updated'], imports],
+  ];
+}
+
+const psqlEnv = { ...process.env, PGCLIENTENCODING: 'UTF8', PGCONNECT_TIMEOUT: '5' };
+
+function csvRow(columns, row) {
+  return columns.map(column => {
+    const value = row[column];
+    return value === null ? '' : '"' + String(value).replaceAll('"', '""') + '"';
+  }).join(',') + '\n';
+}
+
+async function verifyParity(tables) {
+  const source = createHash('sha256');
+  const target = createHash('sha256');
+  const args = ['-Xqw', '-v', 'ON_ERROR_STOP=1', '-c', 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'];
+  // Both sides use the same CSV representation and order IDs by their UTF-8 bytes.
+  for (const [name, columns, rows] of tables) {
+    source.update(name + '\n');
+    const ordered = rows.map(row => ({ row, key: Buffer.from(String(row.id)) }));
+    ordered.sort((a, b) => Buffer.compare(a.key, b.key));
+    for (const { row } of ordered) source.update(csvRow(columns, row));
+    args.push('-c', '\\echo ' + name, '-c',
+      `COPY (SELECT ${columns.join(',')} FROM tracto.${name} ORDER BY convert_to(id::text, 'UTF8'))
+        TO STDOUT WITH (FORMAT csv, FORCE_QUOTE *)`);
+  }
+  source.update('sessions\n"0"\n');
+  args.push('-c', '\\echo sessions', '-c',
+    'COPY (SELECT count(*) FROM tracto.sessions) TO STDOUT WITH (FORMAT csv, FORCE_QUOTE *)',
+    '-c', 'COMMIT');
+  const psql = spawn('psql', args, { env: psqlEnv, stdio: ['ignore', 'pipe', 'ignore'] });
+  psql.stdout.on('data', chunk => target.update(chunk));
+  const [code] = await once(psql, 'close');
+  if (code !== 0) throw new Error('Provjeri vezu i ovlasti čitanja PostgreSQL baze.');
+  if (source.digest('hex') !== target.digest('hex')) {
+    throw new Error('Sadržaj SQLite kopije ne podudara se s ciljnom PostgreSQL bazom ili tablica sesija nije prazna.');
+  }
+}
+
+const args = process.argv.slice(2);
+const verify = args[0] === '--verify';
+const [file, ...extra] = verify ? args.slice(1) : args;
 try {
   if (!file || extra.length || !process.env.PGDATABASE || !process.env.PGUSER || !process.env.PGHOST) {
-    throw new Error('Postavi PGHOST, PGDATABASE i PGUSER za praznu probnu PostgreSQL bazu i zadaj SQLite kopiju.');
+    throw new Error('Postavi PGHOST, PGDATABASE i PGUSER te zadaj SQLite kopiju. Za provjeru nakon prijenosa dodaj --verify prije putanje.');
   }
-  const { snapshot, users, audit, exports, imports, accountSessions } = loadBackup(file);
-  const sql = [
-    schema,
-    tableCopy('snapshot', ['id', 'revision', 'state'], snapshot),
-    tableCopy('users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id'], users),
-    tableCopy('seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit),
-    tableCopy('account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions),
-    tableCopy('crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports),
-    tableCopy('crm_import_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'kind', 'added', 'updated'], imports),
-    `SELECT setval(pg_get_serial_sequence('tracto.seller_account_audit', 'id'), COALESCE(MAX(id), 1), COUNT(*) > 0)
-     FROM tracto.seller_account_audit;
-     COMMIT;`,
-  ].join('\n');
-  const importResult = spawnSync('psql', ['-Xqw', '-v', 'ON_ERROR_STOP=1', '-f', '-'], {
-    env: { ...process.env, PGCLIENTENCODING: 'UTF8', PGCONNECT_TIMEOUT: '5' },
-    input: sql,
-    stdio: ['pipe', 'ignore', 'ignore'],
-  });
-  if (importResult.error?.code === 'ENOENT') throw new Error('Instaliraj PostgreSQL klijent psql i dodaj ga u PATH.');
-  if (importResult.status !== 0) {
-    throw new Error('PostgreSQL prijenos nije potvrđen. Provjeri vezu, ovlasti, praznu ciljnu bazu i integritet kopije.');
+  const backup = loadBackup(file);
+  const tables = migrationTables(backup);
+  if (verify) {
+    await verifyParity(tables);
+    console.log('Provjereni sadržaj SQLite kopije i PostgreSQL baze se podudara. Tablica sesija je prazna.');
+  } else {
+    const { snapshot, users, audit, exports, imports, accountSessions } = backup;
+    const sql = [
+      schema,
+      ...tables.map(([table, columns, rows]) => tableCopy(table, columns, rows)),
+      `SELECT setval(pg_get_serial_sequence('tracto.seller_account_audit', 'id'), COALESCE(MAX(id), 1), COUNT(*) > 0)
+       FROM tracto.seller_account_audit;
+       COMMIT;`,
+    ].join('\n');
+    const importResult = spawnSync('psql', ['-Xqw', '-v', 'ON_ERROR_STOP=1', '-f', '-'], {
+      env: psqlEnv,
+      input: sql,
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    if (importResult.error?.code === 'ENOENT') throw new Error('Instaliraj PostgreSQL klijent psql i dodaj ga u PATH.');
+    if (importResult.status !== 0) {
+      throw new Error('PostgreSQL prijenos nije potvrđen. Provjeri vezu, ovlasti, praznu ciljnu bazu i integritet kopije.');
+    }
+    console.log(`Uvezeno je poslovno stanje revizije ${snapshot[0].revision}, ${users.length} računa i ${audit.length + exports.length + imports.length + accountSessions.length} audit zapisa.`);
   }
-  console.log(`Uvezeno je poslovno stanje revizije ${snapshot[0].revision}, ${users.length} računa i ${audit.length + exports.length + imports.length + accountSessions.length} audit zapisa.`);
 } catch (error) {
-  console.error('Probna migracija na PostgreSQL nije dovršena. ' + error.message);
+  const detail = error.code === 'ENOENT'
+    ? 'Instaliraj PostgreSQL klijent psql i dodaj ga u PATH.'
+    : error.message;
+  console.error((verify ? 'Provjera prijenosa nije dovršena. ' : 'Probna migracija na PostgreSQL nije dovršena. ') + detail);
   process.exitCode = 1;
 }

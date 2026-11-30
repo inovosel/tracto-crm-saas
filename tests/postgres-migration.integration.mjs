@@ -20,8 +20,8 @@ function psql(query) {
   return result.stdout.trim();
 }
 
-function migrate(file) {
-  return spawnSync(process.execPath, ['migrate-postgres.mjs', file], {
+function migrate(file, ...options) {
+  return spawnSync(process.execPath, ['migrate-postgres.mjs', ...options, file], {
     cwd: root, encoding: 'utf8', timeout: 15_000,
   });
 }
@@ -124,6 +124,27 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(a ORDER BY id) FROM tracto.seller_account_audit a')), sourceAudit);
   assert.deepEqual(JSON.parse(psql('SELECT row_to_json(a) FROM tracto.account_session_audit a')), accessEvent);
   assert.equal(psql('SELECT count(*) FROM tracto.sessions'), '0');
+
+  const checked = migrate(backupFile, '--verify');
+  assert.equal(checked.status, 0, checked.stderr || checked.error?.message);
+  assert.match(checked.stdout, /sadržaj.*podudara/);
+
+  psql(`UPDATE tracto.users SET name='synthetic wrong name' WHERE email='pilot-seller@example.test'`);
+  const mismatch = migrate(backupFile, '--verify');
+  assert.equal(mismatch.status, 1);
+  assert.match(mismatch.stderr, /ne podudara/);
+  assert.doesNotMatch(mismatch.stderr + mismatch.stdout, /synthetic wrong name|pilot-seller|Čaša/);
+  assert.equal(psql(`SELECT name FROM tracto.users WHERE email='pilot-seller@example.test'`), 'synthetic wrong name');
+  psql(`UPDATE tracto.users SET name=convert_from(decode('${Buffer.from(seller.name).toString('hex')}','hex'),'UTF8')
+    WHERE email='pilot-seller@example.test'`);
+
+  psql(`INSERT INTO tracto.sessions VALUES ('health-check-token','pilot-seller@example.test',1)`);
+  const unexpectedSession = migrate(backupFile, '--verify');
+  assert.equal(unexpectedSession.status, 1);
+  assert.match(unexpectedSession.stderr, /ne podudara/);
+  assert.doesNotMatch(unexpectedSession.stderr + unexpectedSession.stdout, /health-check-token/);
+  psql('DELETE FROM tracto.sessions');
+  assert.equal(migrate(backupFile, '--verify').status, 0);
   assert.notEqual(migrate(backupFile).status, 0);
   assert.equal(psql('SELECT count(*) FROM tracto.users'), '2');
   assert.equal(psql("SELECT nextval(pg_get_serial_sequence('tracto.seller_account_audit','id'))"), '4');

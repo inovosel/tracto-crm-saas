@@ -26,6 +26,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Pripremiti i provjeriti prijenos sintetičke SQLite kopije u PostgreSQL.
 - [x] Povezati CRM poslužitelj s PostgreSQL-om kroz opcionalnu Compose
   konfiguraciju i provjeriti HTTP tokove na novoj i probno migriranoj instanci.
+- [x] Automatizirati usporedbu sadržaja SQLite kopije i PostgreSQL baze
+  poslije probnog prijenosa, prije pokretanja CRM-a.
 - [ ] Ponoviti prijenos na odobrenoj kopiji aktivnog volumena i potvrditi
   ostale poslovne radnje prije produkcijskog prijelaza.
 - [x] Dodati administratorsku provjeru veze s e-racuni.com čitanjem artikla.
