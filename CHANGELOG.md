@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Promjene prodajnog programa, skupine kupca i teritorija čekaju
+  potvrdu spremanja. Ponovni pokušaj promjene skupine ostavlja jedan
+  zapis u povijesti. Poništavanje ručnog odabira teritorija vraća
+  automatsku dodjelu prema izvornom mjestu.
+
 - Dodavanje kontakta u Imenik i pretvorba u potencijalnog kupca
   ili kupca čekaju potvrdu spremanja. Ponovni pokušaj zadržava
   isti zapis i njegovu povijest.
