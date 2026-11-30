@@ -16,6 +16,7 @@
   async function request(input) {
     const response=await fetch('/api/crm/mail-inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
     const result=await response.json();
+    if (response.status===503 && result.connected===false) return result;
     if (!response.ok) throw Error(result.error||'Gmail nije dostupan.');
     return result;
   }
@@ -28,7 +29,7 @@
         <button type="button" class="btn soft small" data-inquiry-refresh ${loading?'disabled':''}>Osvježi</button></div>
       ${loading?'<p role="status">Dohvaćanje upita…</p>':''}
       ${failure?`<p class="note" role="alert">${esc(failure)}</p>`:''}
-      ${connected===false?'<p class="note">Google autorizacija još nije povezana. Kad se aktivira, poruke poslane na alias prikazivat će se ovdje.</p>':''}
+      ${connected===false?'<p class="note" role="status">Izravni prikaz poruka nije povezan. Upite možeš otvoriti u Gmailu.</p>':''}
       ${connected&&!loading&&!failure&&!messages.length?'<p>Nema pronađenih poruka za ovu adresu.</p>':''}
       ${messages.length?`<div class="tablewrap"><table><thead><tr><th>Predmet</th><th>Pošiljatelj</th><th>Primljeno</th></tr></thead>
         <tbody>${messages.map(row=>`<tr><td><button class="companylink" type="button" data-inquiry-open="${esc(row.id)}">${esc(row.subject)}</button></td>
@@ -59,8 +60,9 @@
     const current=++sequence;
     openOverlay('E-mail upit','<p id="inquiry-loading" role="status">Dohvaćanje poruke…</p>');
     try {
-      const {message}=await request({id});
+      const {message,connected:available}=await request({id});
       if(current!==sequence||!document.querySelector('#inquiry-loading')) return;
+      if (available===false) throw Error('Izravni prikaz poruka nije povezan. Otvori upite u Gmailu.');
       const link=inboxUrl+'#all/'+encodeURIComponent(message.threadId||id);
       openOverlay('E-mail upit',`<h3>${esc(message.subject)}</h3><p>${esc(message.from)}${message.date?' · '+date.format(new Date(message.date)):''}</p>
         ${message.body?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(message.body)}</div>`:`<p>${esc(message.snippet)}</p>`}

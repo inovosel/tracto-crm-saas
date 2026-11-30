@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Nacrti kampanja i ishodi po kupcu čekaju potvrdu spremanja. Privremena
+  pogreška zadržava otvoreni obrazac i dopušta ponovni pokušaj.
+- Panel upita prikazuje kad izravni prikaz Gmail poruka nije povezan
+  te zadržava prečac do upita u Gmailu.
+
 - Vraćanje potencijalnog kupca u Opću bazu čeka potvrdu spremanja.
   Nakon privremene greške ponovni pokušaj zadržava oznaku obrade,
   bilješku i datum ponovnog kontakta. Oznake se prikazuju u kartici

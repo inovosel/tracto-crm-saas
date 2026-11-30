@@ -68,6 +68,10 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  }
  if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
+ if(p==='/api/crm/mail-inquiries'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   return send(res,503,{connected:false});
+ }
  if(p==='/api/crm/exports'){
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
    const snapshot=await storage.transaction(async db=>{

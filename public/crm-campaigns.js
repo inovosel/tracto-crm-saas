@@ -85,6 +85,7 @@
         <div data-campaign-preview></div>
       </details>
       <div class="buttons campaign-picked" data-selected-targets></div>
+      <p class="base-import-error" role="alert"></p>
       <button class="btn blue full">Spremi nacrt</button>
     </form>`);
     const form = document.querySelector('#crm-campaign-editor');
@@ -170,6 +171,7 @@
     openOverlay('Ishod kampanje',`<p><strong>${esc(target.name)}</strong></p><form id="crm-campaign-result" data-id="${esc(campaign.id)}" data-target="${esc(id)}">
       ${select('Zadnji ishod','status',[['','Bez ishoda'],...Object.entries(outcomeLabels)],result.status)}
       ${field('Vrijednost narudžbe bez PDV-a (€)','amount',result.amount,'type="number" min="0" max="1000000000" step="0.01"')}
+      <p class="base-import-error" role="alert"></p>
       <button class="btn blue full">Spremi ishod</button></form>`);
   }
 
@@ -220,9 +222,11 @@
     <div class="campaign-demo-grid">${demos.map(demo=>`<article><small>${modes[demo.mode]}</small><h3>${esc(demo.name)}</h3>
       <p>5 tvrtki · ${Object.values(demo.results).filter(result=>result.status==='order').length} ogledna narudžba</p>${button('demo',demo.id,'Otvori simulaciju')}</article>`).join('')}</div></section>`;
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form = event.target;
-    if (!window.crmIsAdmin) return;
+    if (!window.crmIsAdmin || !['crm-campaign-editor','crm-campaign-result'].includes(form.id)) return;
+    event.preventDefault();
+    if (form.dataset.crmSaving) return;
     if (form.id==='crm-campaign-result') {
       const campaign = get(form.dataset.id);
       const id = form.dataset.target;
@@ -233,18 +237,22 @@
       const results = {...campaign.results};
       if (status) results[id]={status,amount:status==='order'?Number(amount):0};
       else delete results[id];
-      write({...campaign,results});
-      return show({...campaign,results});
+      const updated = {...campaign,results};
+      if (await crmConfirmFormSave(form, () => write(updated))) show(updated);
+      return;
     }
-    if (form.id!=='crm-campaign-editor') return;
     const {name,mode,start,end,products,terms,subject,body,search,...filter} = Object.fromEntries(new FormData(form));
-    if (!name.trim() || !modes[mode] || !start || end<start) return toast('Upiši naziv i ispravno razdoblje kampanje.');
+    if (!name.trim() || !Object.hasOwn(modes,mode) || !start || end<start) return toast('Upiši naziv i ispravno razdoblje kampanje.');
     if (mode!=='sales'&&(!subject.trim()||!body.trim())) return toast('Upiši predmet i poruku za e-mail kampanju.');
     if (form.dataset.id && get(form.dataset.id)?.active) return;
     const selected = [...selections.get(form)];
     if (!selected.length) return toast('Odaberi barem jednu tvrtku.');
     const campaign = {selected,id:form.dataset.id||crmRecordId(),name:name.trim(),mode,start,end,products,terms,subject,body,filter};
-    write(campaign);
+    const saved = await crmConfirmFormSave(form, () => {
+      write(campaign);
+      form.dataset.id = campaign.id;
+    });
+    if (!saved) return;
     crmRequestRender();
     show(campaign);
   });
