@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Engleski prijevod obuhvaća kopije CRM podataka, uvoz stare kopije
+  i povijest izvoza. Prikazane vrste izvoza i poruke prate odabrani jezik.
+
 - Engleski prijevod obuhvaća pravila prioriteta i postavke e-računa.
   Status provjere veze prati odabrani jezik i tijekom provjere.
 

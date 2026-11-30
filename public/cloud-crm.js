@@ -134,19 +134,20 @@
 
   async function exportCopy(button) {
     if (exporting) return;
+    const language = window.TractoCrmLanguage;
     const feedback = button.closest('[data-crm-export-controls]').querySelector('[role="status"]');
     exporting = true;
     button.disabled = true;
     try {
       if (button.dataset.crmExport === 'saved' && !pending && !saving && !blocked) {
-        feedback.textContent = 'Priprema JSON kopije…';
+        language.setText(feedback,'Priprema JSON kopije…');
         try {
           const response = await fetch('/api/crm/exports', {
             method:'POST', cache:'no-store', signal:AbortSignal.timeout(8000),
           });
           if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
             download(await response.blob());
-            feedback.textContent = 'JSON kopija iz baze je pripremljena.';
+            language.setText(feedback,'JSON kopija iz baze je pripremljena.');
             return;
           }
         } catch {
@@ -154,7 +155,7 @@
         }
       }
       download(new Blob([JSON.stringify({format:'tracto-crm-v1',state})],{type:'application/json'}));
-      feedback.textContent = 'Pripremljena je kopija iz preglednika. Taj izvoz nije evidentiran na serveru.';
+      language.setText(feedback,'Pripremljena je kopija iz preglednika. Taj izvoz nije evidentiran na serveru.');
     } finally {
       button.disabled = false;
       exporting = false;
@@ -165,15 +166,16 @@
   const exportDate = new Intl.DateTimeFormat('hr-HR', {dateStyle:'short',timeStyle:'medium'});
   async function loadExportHistory(button) {
     if (button.disabled || window.crmCanManageAccounts !== true) return;
+    const language = window.TractoCrmLanguage;
     const section = button.closest('[data-crm-export-history]');
     const feedback = section.querySelector('[role="status"]');
     const table = section.querySelector('table');
     button.disabled = true;
-    feedback.textContent = 'Učitavanje povijesti izvoza…';
+    language.setText(feedback,'Učitavanje povijesti izvoza…');
     try {
       const response = await fetch('/api/admin/crm-exports', {cache:'no-store'});
       if (response.status === 401 || response.status === 403) {
-        feedback.textContent = 'Za pregled povijesti prijavi se kao super administrator.';
+        language.setText(feedback,'Za pregled povijesti prijavi se kao super administrator.');
         return;
       }
       if (!response.ok) throw new Error('Export history unavailable');
@@ -181,20 +183,22 @@
       const rows = exports.map(entry => {
         const row = document.createElement('tr');
         const type = exportTypes.get(entry.kind) ?? 'CRM kopija';
-        for (const value of [exportDate.format(entry.occurredAt),entry.actorName,type,
-          entry.format?.toUpperCase()||'JSON',entry.rowCount??'—',entry.revision??'—']) {
+        const values = [exportDate.format(entry.occurredAt),entry.actorName,type,
+          entry.format?.toUpperCase()||'JSON',entry.rowCount??'—',entry.revision??'—'];
+        for (const [index,value] of values.entries()) {
           const cell = document.createElement('td');
-          cell.textContent = value;
+          if (index === 2) language.setText(cell,value);
+          else cell.textContent = value;
           row.append(cell);
         }
         return row;
       });
       table.tBodies[0].replaceChildren(...rows);
       table.hidden = !rows.length;
-      feedback.textContent = rows.length ? '' : 'Još nema evidentiranih izvoza.';
-      button.textContent = 'Osvježi povijest';
+      language.setText(feedback,rows.length ? '' : 'Još nema evidentiranih izvoza.');
+      language.setText(button,'Osvježi povijest');
     } catch {
-      feedback.textContent = 'Povijest se nije mogla učitati. Pokušaj ponovno.';
+      language.setText(feedback,'Povijest se nije mogla učitati. Pokušaj ponovno.');
     } finally {
       button.disabled = false;
     }
@@ -202,14 +206,16 @@
 
   function historyPanel() {
     if (window.crmCanManageAccounts !== true) return '';
+    const language = window.TractoCrmLanguage;
     return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-history-title"
-      data-crm-export-history>
-      <h2 id="crm-export-history-title">Povijest izvoza</h2>
-      <p>Posljednjih 50 evidentiranih izvoza. Broj redaka za izvještaje dolazi iz preglednika.</p>
-      <button type="button" class="btn soft" data-crm-export-history-load>Učitaj povijest</button>
+      data-crm-export-history ${language.region()}>
+      <h2 id="crm-export-history-title">${language.span('Povijest izvoza')}</h2>
+      <p>${language.span('Posljednjih 50 evidentiranih izvoza. Broj redaka za izvještaje dolazi iz preglednika.')}</p>
+      <button type="button" class="btn soft" data-crm-export-history-load ${language.textMarker('Učitaj povijest')}>${language.text('Učitaj povijest')}</button>
       <p class="crm-export-feedback" role="status"></p>
       <div class="tablewrap"><table hidden aria-labelledby="crm-export-history-title">
-        <thead><tr><th scope="col">Vrijeme</th><th scope="col">Korisnik</th><th scope="col">Vrsta</th><th scope="col">Format</th><th scope="col">Redaka</th><th scope="col">Revizija baze</th></tr></thead>
+        <thead><tr>${['Vrijeme','Korisnik','Vrsta','Format','Redaka','Revizija baze']
+          .map(label=>`<th scope="col">${language.span(label)}</th>`).join('')}</tr></thead>
         <tbody></tbody>
       </table></div>
     </section>`;
@@ -218,24 +224,26 @@
   window.TractoExports = {
     historyPanel,
     accountActions() {
-      return `<section class="crm-account-data" data-crm-export-controls>
-        <h3>CRM podaci</h3>
-        <button type="button" class="btn soft full" data-crm-export="saved">Preuzmi kopiju CRM podataka</button>
+      const language = window.TractoCrmLanguage;
+      return `<section class="crm-account-data" data-crm-export-controls ${language.region()}>
+        <h3>${language.span('CRM podaci')}</h3>
+        <button type="button" class="btn soft full" data-crm-export="saved">${language.span('Preuzmi kopiju CRM podataka')}</button>
         <p class="crm-export-feedback" role="status"></p>
-        <label class="field" for="cloud-import">Uvezi kopiju stare verzije</label>
+        <label class="field" for="cloud-import">${language.span('Uvezi kopiju stare verzije')}</label>
         <input id="cloud-import" type="file" accept=".json,application/json" aria-describedby="crm-account-import-feedback">
         <p id="crm-account-import-feedback" class="crm-export-feedback" role="status"></p>
       </section>`;
     },
     panel() {
-      return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-title" data-crm-export-controls>
-        <h2 id="crm-export-title">Kopije CRM podataka</h2>
-        <p>JSON kopija obuhvaća poslovne podatke cijelog radnog prostora.</p>
+      const language = window.TractoCrmLanguage;
+      return `<section class="card partner-card-section crm-export-panel" aria-labelledby="crm-export-title" data-crm-export-controls ${language.region()}>
+        <h2 id="crm-export-title">${language.span('Kopije CRM podataka')}</h2>
+        <p>${language.span('JSON kopija obuhvaća poslovne podatke cijelog radnog prostora.')}</p>
         <div class="crm-export-actions">
-          <button type="button" class="btn blue" data-crm-export="saved">Preuzmi JSON kopiju</button>
-          <button type="button" class="btn soft" data-crm-export="browser" aria-describedby="crm-browser-copy-help">Kopija iz preglednika</button>
+          <button type="button" class="btn blue" data-crm-export="saved">${language.span('Preuzmi JSON kopiju')}</button>
+          <button type="button" class="btn soft" data-crm-export="browser" aria-describedby="crm-browser-copy-help">${language.span('Kopija iz preglednika')}</button>
         </div>
-        <p id="crm-browser-copy-help">Kopiju iz preglednika koristi za nespremljene izmjene ili kad server nije dostupan.</p>
+        <p id="crm-browser-copy-help">${language.span('Kopiju iz preglednika koristi za nespremljene izmjene ili kad server nije dostupan.')}</p>
         <p class="crm-export-feedback" role="status"></p>
       </section>${historyPanel()}`;
     },
@@ -246,14 +254,21 @@
     if (!button) return;
     return button.dataset.crmExport ? exportCopy(button) : loadExportHistory(button);
   });
+  const importMessages = new Set([
+    'Kopija je prevelika.',
+    'Datoteka nije valjana TRACTO CRM kopija.',
+    'Cloud već sadrži novije izmjene.',
+    'Uvoz nije spremljen. Provjeri je li cloud baza još prazna.',
+  ]);
   document.addEventListener('change',async event => {
     if (event.target.id!=='cloud-import') return;
+    const language = window.TractoCrmLanguage;
     const feedback = document.querySelector('#crm-account-import-feedback');
     const file=event.target.files?.[0];
     event.target.value='';
     if (!file) return;
     if (revision || pending || saving) {
-      feedback.textContent='Uvoz je dostupan samo prije prvog spremanja u novu cloud bazu.';
+      language.setText(feedback,'Uvoz je dostupan samo prije prvog spremanja u novu cloud bazu.');
       return;
     }
     try {
@@ -272,7 +287,9 @@
       ({revision}=await result.json());
       location.reload();
     } catch (error) {
-      feedback.textContent=error.message;
+      const message = error instanceof SyntaxError ? 'Datoteka nije valjana TRACTO CRM kopija.'
+        : importMessages.has(error.message) ? error.message : 'Uvoz nije dovršen. Pokušaj ponovno.';
+      language.setText(feedback,message);
     } finally {
       saving=false;
       if (pending && !blocked) schedule(200);

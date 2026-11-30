@@ -99,6 +99,43 @@
     'API tajni ključ': 'API secret key',
     'API token tvrtke': 'Company API token',
     'Šifra postojećeg artikla': 'Existing product code',
+    'Kopije CRM podataka': 'CRM backups',
+    'JSON kopija obuhvaća poslovne podatke cijelog radnog prostora.':
+      'The JSON backup contains business data for the entire workspace.',
+    'Preuzmi JSON kopiju': 'Download JSON backup',
+    'Kopija iz preglednika': 'Browser backup',
+    'Kopiju iz preglednika koristi za nespremljene izmjene ili kad server nije dostupan.':
+      'Use a browser backup for unsaved changes or when the server is unavailable.',
+    'Priprema JSON kopije…': 'Preparing the JSON backup…',
+    'JSON kopija iz baze je pripremljena.': 'The database JSON backup is ready.',
+    'Pripremljena je kopija iz preglednika. Taj izvoz nije evidentiran na serveru.':
+      'The browser backup is ready. This export is excluded from server history.',
+    'Povijest izvoza': 'Export history',
+    'Posljednjih 50 evidentiranih izvoza. Broj redaka za izvještaje dolazi iz preglednika.':
+      'The latest 50 recorded exports. The browser provides row counts for reports.',
+    'Učitaj povijest': 'Load history',
+    'Učitavanje povijesti izvoza…': 'Loading export history…',
+    'Za pregled povijesti prijavi se kao super administrator.': 'Sign in as a super administrator to view export history.',
+    'Još nema evidentiranih izvoza.': 'No exports have been recorded yet.',
+    'Osvježi povijest': 'Refresh history',
+    'Povijest se nije mogla učitati. Pokušaj ponovno.': 'Could not load export history. Try again.',
+    'Vrijeme': 'Time',
+    'Vrsta': 'Type',
+    'Redaka': 'Rows',
+    'Revizija baze': 'Database revision',
+    'CRM kopija': 'CRM backup',
+    'Katalog artikala': 'Product catalogue',
+    'Partneri': 'Partners',
+    'CRM podaci': 'CRM data',
+    'Preuzmi kopiju CRM podataka': 'Download CRM backup',
+    'Uvezi kopiju stare verzije': 'Import a backup from an earlier version',
+    'Uvoz je dostupan samo prije prvog spremanja u novu cloud bazu.':
+      'You can import a backup before saving data to a new CRM database.',
+    'Kopija je prevelika.': 'The backup file is too large.',
+    'Datoteka nije valjana TRACTO CRM kopija.': 'This file is not a valid TRACTO CRM backup.',
+    'Cloud već sadrži novije izmjene.': 'The CRM database already has newer changes.',
+    'Uvoz nije spremljen. Provjeri je li cloud baza još prazna.': 'Import failed. Check that the CRM database is still empty.',
+    'Uvoz nije dovršen. Pokušaj ponovno.': 'Could not complete the import. Try again.',
   };
   let language = 'hr';
   try {

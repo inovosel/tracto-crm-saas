@@ -282,7 +282,9 @@ test('both roles can export the same updated business data without account detai
   assert.equal((await crm.request('/api/crm/exports', { method: 'POST', cookie: seller, requestOrigin: 'https://example.test' })).status, 403);
   assert.equal((await crm.request('/api/crm/exports', { cookie: seller })).status, 405);
   assert.equal((await crm.request('/api/admin/crm-exports', { cookie: seller })).status, 403);
-  const source = readFileSync(new URL('../public/cloud-crm.js', import.meta.url), 'utf8');
+  const languageSource = readFileSync(new URL('../public/crm-language.js', import.meta.url), 'utf8');
+  const cloudSource = readFileSync(new URL('../public/cloud-crm.js', import.meta.url), 'utf8');
+  const source = languageSource + '\n' + cloudSource;
   for (const [role, cookie] of [['super_admin', admin], ['seller', seller]]) {
     const response = await crm.request('/api/crm/state', { cookie });
     assert.equal(response.status, 200);
@@ -291,7 +293,7 @@ test('both roles can export the same updated business data without account detai
     let exportClick;
     let downloaded;
     const link = { click() { downloaded = this.download; } };
-    const feedback = {};
+    const feedback = { dataset: {} };
     const button = {
       dataset: { crmExport: 'saved' },
       closest(selector) {
