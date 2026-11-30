@@ -57,25 +57,25 @@ function crmLogDirectoryCall({key,name,phone}) {
   const history = activities.filter(entry=>entry.directoryCall?.key===key).slice(0,5);
   openOverlay('Zabilježi poziv', `<p class="note"><strong>${esc(name)}</strong><br>${esc(phone||'Telefon nije upisan')}</p>
     <form id="crm-directory-call">
-      <label class="field">Ishod<select name="outcome" required><option value="">Odaberi ishod</option>
-        <option>Razgovarano</option><option>Nije se javio</option><option>Zainteresiran</option><option>Treba ponudu</option><option>Dogovoren sastanak</option><option>Odbio</option>
-      </select></label>
-      <label class="field">Bilješka<textarea name="note" required maxlength="1000"></textarea></label>
-      <button class="btn blue full">Spremi poziv</button>
+      <fieldset class="crm-call-fields" data-crm-call-fields aria-label="Podaci o pozivu">
+        <label class="field">Ishod<select name="outcome" required><option value="">Odaberi ishod</option>
+          <option>Razgovarano</option><option>Nije se javio</option><option>Zainteresiran</option><option>Treba ponudu</option><option>Dogovoren sastanak</option><option>Odbio</option>
+        </select></label>
+        <label class="field">Bilješka<textarea name="note" required maxlength="1000"></textarea></label>
+      </fieldset>
+      <p class="team-error" role="alert"></p>
+      <button type="submit" class="btn blue full">Spremi poziv</button>
     </form>
     ${history.length?`<h3>Prethodni pozivi</h3><ul>${history.map(entry=>`<li><strong>${esc(entry.date)}</strong> · ${esc(entry.directoryCall.outcome)} · ${esc(entry.directoryCall.note)}</li>`).join('')}</ul>`:''}`,true);
-  document.querySelector('#crm-directory-call').addEventListener('submit',event=>{
-    event.preventDefault();
-    const {outcome,note} = Object.fromEntries(new FormData(event.currentTarget));
-    if (!outcome || !note.trim()) return toast('Odaberi ishod i upiši bilješku.');
+  crmBindCallSubmit($('#crm-directory-call'), ({outcome,note}) => {
+    if (!outcome || !note.trim()) return;
     const current = readStore('tracto_demo_activities',activities);
     const entry = {text:name+' · '+outcome,date:new Date().toLocaleString('hr-HR'),
       directoryCall:{key,outcome,note:note.trim()}};
     activities = [entry,...current];
     crmStore.setItem('tracto_demo_activities',JSON.stringify(activities));
-    closeOverlay();
-    toast('Poziv je spremljen.');
-  });
+    return 'Poziv je spremljen.';
+  }, closeOverlay);
 }
 
 
@@ -132,7 +132,46 @@ function cartTotal(){return cart.reduce((s,c)=>s+findProduct(c.id).price*c.qty,0
 function showCart(){openOverlay('Vaša košarica',cart.length?`${cart.map(c=>{let p=findProduct(c.id);return `<div class="cartitem"><img src="assets/${p.img}" alt=""><div><h3>${p.name}</h3><small>${esc(p.sku||'')} · ${money(p.price)}</small><div class="qty"><button data-action="qty" data-id="${p.id}" data-delta="-1" aria-label="Smanji količinu">−</button><span>${c.qty}</span><button data-action="qty" data-id="${p.id}" data-delta="1" aria-label="Povećaj količinu">+</button></div></div></div>`}).join('')}<div class="total"><span>Ukupno prema cijenama s weba</span><span>${money(cartTotal())}</span></div><button class="btn dark full" data-action="checkout">Izradi oglednu narudžbu →</button><p class="note">Probna košarica. Nema plaćanja ni slanja stvarne narudžbe.</p>`:'<p class="empty">Košarica je prazna.</p><a class="btn full" href="#catalog">Istraži proizvode →</a>')}
 function checkout(){openOverlay('Ogledna narudžba',`<p class="note">Ovu narudžbu vidjet ćete u CRM pregledu. Ne šalje se u e-racune.</p><form id="checkout"><label class="field">Tvrtka / kupac<input name="customer" placeholder="Naziv vaše tvrtke" required maxlength="100"></label><label class="field">Kontakt e-mail<input type="email" name="email" placeholder="ime@tvrtka.hr" required maxlength="100"></label><div class="total"><span>Ukupno prema cijenama s weba</span><span>${money(cartTotal())}</span></div><button class="btn full">Spremi oglednu narudžbu</button></form>`)}
 function detail(id){let l=leads.find(l=>l.id===id);openOverlay('Kartica kupca',`<div class="detailhero"><span class="avatar">${esc(l.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><div><h2>${esc(l.name)}</h2><p>${esc(l.segment)} · ${esc(l.region)}</p></div></div><span class="pill ${priorityColor(l)}">${l.priority} prioritet</span> <span class="pill blue">${esc(l.status)}</span><p class="detaillabel">Kontakt osoba</p><p class="detailvalue">${esc(l.person)}</p><p class="detaillabel">Telefon / e-mail · ogledni podaci</p><p class="detailvalue">${esc(l.phone)}<br>${esc(l.email)}</p><p class="detaillabel">Sljedeći korak</p><p class="detailvalue">${esc(l.reason)}</p><p class="detaillabel">Kvalificiranost · ogledni prikaz</p><div class="progress"><div style="width:${l.qualified}%"></div></div><p class="note">${l.qualified}% podataka · <a href="#crm/qualification">Otvori kvalifikaciju →</a></p><div class="buttons"><button class="btn blue small" data-action="call" data-id="${id}">Zabilježi poziv</button><button class="btn soft small" data-action="neworder" data-id="${id}">Nova narudžba</button></div><h3 style="font-size:13px;margin:28px 0 18px">Povijest suradnje</h3>${l.history.map(t=>`<div class="timeline-item">${esc(t)}<small>Ogledna povijest / zapis iz ove probe</small></div>`).join('')}`)}
-function call(id){const l=leads.find(l=>l.id===id);openOverlay('Zabilježi poziv',`<p class="note"><strong>${esc(l.name)}</strong> · ${esc(l.person)}<br>Ogledni telefonski broj: ${esc(l.phone)}</p><form id="callform" data-id="${id}"><label class="field">Vrsta poziva<select name="type"><option>Ponovno javljanje</option><option>Hladni poziv</option><option>Topli kontakt</option></select></label><label class="field">Ishod<select name="outcome" required><option>Zainteresiran</option><option>Treba ponudu</option><option>Dogovorena narudžba</option><option>Nije se javio</option><option>Odbio</option></select></label><label class="field">Bilješka<textarea name="note" placeholder="Što je dogovoreno?" required maxlength="1000"></textarea></label><label class="field">Sljedeći kontakt<input type="date" name="next" required min="${new Date().toISOString().slice(0,10)}"></label><button class="btn blue full">Spremi ishod i sljedeći korak</button></form>`,true)}
+function call(id) {
+  const record = leads.find(lead => lead.id === id);
+  if (!record) return;
+  openOverlay('Zabilježi poziv', `<p class="note"><strong>${esc(record.name)}</strong> · ${esc(record.person)}<br>Ogledni telefonski broj: ${esc(record.phone)}</p>
+    <form id="callform" data-id="${id}">
+      <fieldset class="crm-call-fields" data-crm-call-fields aria-label="Podaci o pozivu">
+        <label class="field">Vrsta poziva<select name="type"><option>Ponovno javljanje</option><option>Hladni poziv</option><option>Topli kontakt</option></select></label>
+        <label class="field">Ishod<select name="outcome" required><option>Zainteresiran</option><option>Treba ponudu</option><option>Dogovorena narudžba</option><option>Nije se javio</option><option>Odbio</option></select></label>
+        <label class="field">Bilješka<textarea name="note" placeholder="Što je dogovoreno?" required maxlength="1000"></textarea></label>
+        <label class="field">Sljedeći kontakt<input type="date" name="next" required min="${new Date().toISOString().slice(0,10)}"></label>
+      </fieldset>
+      <p class="team-error" role="alert"></p>
+      <button type="submit" class="btn blue full">Spremi ishod i sljedeći korak</button>
+    </form>`, true);
+  const form = $('#callform');
+  crmBindCallSubmit(form, data => {
+    const lead = leads.find(entry => entry.id === id);
+    if (!lead || !data.note.trim()) return;
+    const process = window.TractoSalesProcess;
+    if (process && !process.applyCall(lead,data)) return;
+
+    lead.done = true;
+    lead.lastLoggedCallDay = window.TractoPurchasePriority?.today() || new Date().toISOString().slice(0,10);
+    lead.last = 'Danas';
+    if (!process) {
+      lead.reason = `Ponovno kontaktirati ${new Date(data.next+'T12:00:00').toLocaleDateString('hr-HR')}`;
+      lead.nextDate = data.next;
+    }
+    lead.history = [`${data.type} · ${data.outcome}: ${data.note}`,...(Array.isArray(lead.history) ? lead.history : [])];
+    if (window.crmStage?.(lead) === 'lead') {
+      if (data.outcome === 'Treba ponudu') lead.status = 'Ponuda';
+      if (data.outcome === 'Zainteresiran') lead.status = 'Kontaktiran';
+    }
+    activities.unshift({text:`${lead.name} · ${data.outcome}`,date:new Date().toLocaleString('hr-HR')});
+    crmStore.setItem('tracto_demo_leads',JSON.stringify(leads));
+    crmStore.setItem('tracto_demo_activities',JSON.stringify(activities));
+    if (form.dataset.crmCampaign) window.TractoCampaigns?.complete(form.dataset.crmCampaign,lead.id,data.outcome);
+    return lead.nextDate ? 'Ishod poziva i sljedeći kontakt spremljeni.' : 'Ishod poziva je spremljen.';
+  }, crmRequestRender);
+}
 function newLead(){openOverlay('Novi potencijalni kupac',`<form id="newlead"><label class="field">Naziv tvrtke<input name="name" required maxlength="100"></label><label class="field">Kontakt osoba<input name="person" required maxlength="100"></label>${crmGroupFields()}${window.crmLeadProfileFields?.()||''}<label class="field">Grad / mjesto<input name="region" required maxlength="100"></label>${crmRegionFields()}<label class="field">Telefon<input name="phone" type="tel" maxlength="40"></label><label class="field">E-mail<input name="email" type="email" maxlength="100"></label><button class="btn blue full">Spremi oglednog potencijalnog kupca</button></form>`,true);document.querySelector('#overlay .scrim')?.classList.add('new-lead-modal')}
 function newOrder(id){orderDraft=[];openOverlay('Nova narudžba kupca',`<p class="note">Odaberite artikle iz uvezenog kataloga. Ovo je probna narudžba, bez slanja u e-racune.</p><form id="neworder"><label class="field">Kupac<select name="customer">${leads.map(l=>`<option value="${l.id}" ${l.id===id?'selected':''}>${esc(l.name)}${l.tabidooId?' · Tabidoo #'+esc(l.tabidooId):''}</option>`).join('')}</select></label><label class="field">Pretraži artikle<input id="order-product-search" placeholder="Naziv, šifra ili brend…" autocomplete="off"></label><div id="order-product-results"></div><div id="order-draft-lines"></div><button class="btn blue full" style="margin-top:20px">Spremi oglednu narudžbu</button></form>`);updateOrderResults('')}
 function addOrder(customer,items,source){const order={id:'DEMO-'+String(orders.length+1).padStart(4,'0'),customer,items:items.map(x=>({...x,name:findProduct(x.id).name,price:findProduct(x.id).price})),source,date:new Date().toLocaleDateString('hr-HR'),total:items.reduce((n,x)=>n+findProduct(x.id).price*x.qty,0)};orders.unshift(order);activities.unshift({text:`${order.id} · Nova ogledna narudžba: ${customer}`,date:new Date().toLocaleString('hr-HR')});save();return order}
@@ -172,6 +211,6 @@ function searchCrmLeads(query){
 function crmNormalizeSearch(value){
   return String(value??'').normalize('NFD').toLocaleLowerCase('hr').replace(/\p{M}/gu,'').replace(/đ/g,'d');
 }
-document.addEventListener('submit',e=>{const f=e.target;if(!f.id)return;e.preventDefault();const d=Object.fromEntries(new FormData(f));if(f.id==='shopsearch'){catalogPage=1;catalogBrand='all';catalogSub='all';search=d.q.trim();if(location.hash==='#catalog')crmRequestRender();else location.hash='#catalog'}if(f.id==='crmsearch')searchCrmLeads(d.q);if(f.id==='checkout'){if(!cart.length)return;const o=addOrder(d.customer,cart,'Webshop');cart=[];save();crmRequestRender();openOverlay('Narudžba je spremljena',`<div class="successbox"><strong>${o.id}</strong><br>${esc(o.customer)} · ${money(o.total)} prema cijenama s weba<br>Ogledna narudžba dostupna je u CRM-u.</div><p class="note">Ništa nije poslano u e-racune i nema obveze plaćanja.</p><a href="#crm/orders" class="btn full">Otvori narudžbe u CRM-u →</a>`,true)}if(f.id==='callform'){const l=leads.find(l=>l.id===Number(f.dataset.id));if(!l)return;if(window.TractoSalesProcess&&!TractoSalesProcess.applyCall(l,d)){toast('Odaberi ishod i unesi bilješku te datum kad je potreban.');return}l.done=true;l.lastLoggedCallDay=window.TractoPurchasePriority?.today() || new Date().toISOString().slice(0,10);l.last='Danas';if(!window.TractoSalesProcess){l.reason=`Ponovno kontaktirati ${new Date(d.next+'T12:00:00').toLocaleDateString('hr-HR')}`;l.nextDate=d.next}l.history=Array.isArray(l.history)?l.history:[];l.history.unshift(`${d.type} · ${d.outcome}: ${d.note}`);if(window.crmStage?.(l)==='lead'){if(d.outcome==='Treba ponudu')l.status='Ponuda';if(d.outcome==='Zainteresiran')l.status='Kontaktiran';}activities.unshift({text:`${l.name} · ${d.outcome}`,date:new Date().toLocaleString('hr-HR')});save();if(f.dataset.crmCampaign)window.TractoCampaigns?.complete(f.dataset.crmCampaign,l.id,d.outcome);crmRequestRender();toast('Ishod poziva i sljedeći kontakt spremljeni')}if(f.id==='newlead'){let profile;try{profile=crmReadLeadProfile(d)}catch(error){toast(error.message);return}const {primaryInterest,secondaryInterest,activity1,activity2,activity3,annualPlan,...details}=d;leads.unshift({id:Date.now(),salesProcessOpenedAt:TractoPurchasePriority.today(),...details,...profile,priority:'Visok',reason:'Novi potencijalni kupac · prvi kontakt',status:'Novi',last:'Bez kontakta',revenue:0,qualified:0,history:['Potencijalni kupac dodan u probnom CRM-u']});save();location.hash='#crm/leads';crmRequestRender();toast('Potencijalni kupac je spremljen u probnu bazu')}if(f.id==='neworder'){const items=orderDraft.filter(x=>x.qty>0);if(!items.length){toast('Unesite količinu barem jednog proizvoda');return}const customer=leads.find(l=>String(l.id)===d.customer);if(!customer){toast('Odaberite kupca ili potencijalnog kupca za narudžbu.');return}const o=addOrder(customer.name,items,'CRM',customer.id);location.hash='#crm/orders';crmRequestRender();toast(`${o.id} spremljena`)}if(f.id==='rules'){rules={callDays:Number(d.callDays),quoteDays:Number(d.quoteDays),newDays:Number(d.newDays)};save();toast('Intervali spremljeni za buduću automatiku')}if(f.id==='b2b'){leads.unshift({id:Date.now(),name:d.company,person:d.person,segment:d.segment,region:'Nije uneseno',priority:'Visok',reason:'Novi B2B upit iz webshopa',status:'Novi',last:'Bez kontakta',phone:'Nije uneseno',email:d.email,revenue:0,qualified:25,history:['Ogledni B2B upit iz webshopa']});save();openOverlay('Upit je spremljen',`<div class="successbox">${esc(d.company)} je dodan među potencijalne kupce u probnom CRM-u.</div><p class="note">Ovo je probni unos. Upit nije poslan e-mailom.</p><a href="#crm/leads" class="btn full">Pogledaj potencijalne kupce →</a>`,true)}});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.id)return;e.preventDefault();const d=Object.fromEntries(new FormData(f));if(f.id==='shopsearch'){catalogPage=1;catalogBrand='all';catalogSub='all';search=d.q.trim();if(location.hash==='#catalog')crmRequestRender();else location.hash='#catalog'}if(f.id==='crmsearch')searchCrmLeads(d.q);if(f.id==='checkout'){if(!cart.length)return;const o=addOrder(d.customer,cart,'Webshop');cart=[];save();crmRequestRender();openOverlay('Narudžba je spremljena',`<div class="successbox"><strong>${o.id}</strong><br>${esc(o.customer)} · ${money(o.total)} prema cijenama s weba<br>Ogledna narudžba dostupna je u CRM-u.</div><p class="note">Ništa nije poslano u e-racune i nema obveze plaćanja.</p><a href="#crm/orders" class="btn full">Otvori narudžbe u CRM-u →</a>`,true)}if(f.id==='newlead'){let profile;try{profile=crmReadLeadProfile(d)}catch(error){toast(error.message);return}const {primaryInterest,secondaryInterest,activity1,activity2,activity3,annualPlan,...details}=d;leads.unshift({id:Date.now(),salesProcessOpenedAt:TractoPurchasePriority.today(),...details,...profile,priority:'Visok',reason:'Novi potencijalni kupac · prvi kontakt',status:'Novi',last:'Bez kontakta',revenue:0,qualified:0,history:['Potencijalni kupac dodan u probnom CRM-u']});save();location.hash='#crm/leads';crmRequestRender();toast('Potencijalni kupac je spremljen u probnu bazu')}if(f.id==='neworder'){const items=orderDraft.filter(x=>x.qty>0);if(!items.length){toast('Unesite količinu barem jednog proizvoda');return}const customer=leads.find(l=>String(l.id)===d.customer);if(!customer){toast('Odaberite kupca ili potencijalnog kupca za narudžbu.');return}const o=addOrder(customer.name,items,'CRM',customer.id);location.hash='#crm/orders';crmRequestRender();toast(`${o.id} spremljena`)}if(f.id==='rules'){rules={callDays:Number(d.callDays),quoteDays:Number(d.quoteDays),newDays:Number(d.newDays)};save();toast('Intervali spremljeni za buduću automatiku')}if(f.id==='b2b'){leads.unshift({id:Date.now(),name:d.company,person:d.person,segment:d.segment,region:'Nije uneseno',priority:'Visok',reason:'Novi B2B upit iz webshopa',status:'Novi',last:'Bez kontakta',phone:'Nije uneseno',email:d.email,revenue:0,qualified:25,history:['Ogledni B2B upit iz webshopa']});save();openOverlay('Upit je spremljen',`<div class="successbox">${esc(d.company)} je dodan među potencijalne kupce u probnom CRM-u.</div><p class="note">Ovo je probni unos. Upit nije poslan e-mailom.</p><a href="#crm/leads" class="btn full">Pogledaj potencijalne kupce →</a>`,true)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOverlay()});
 window.addEventListener('hashchange',()=>{if(!/^#crm(?:\/|$)/.test(location.hash))history.replaceState(null,'','#crm');catalogPage=1;catalogBrand='all';catalogSub='all';render()});crmRequestRender();

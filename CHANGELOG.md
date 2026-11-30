@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Prodajni pozivi i pozivi iz imenika čekaju potvrdu poslužitelja. Kod
+  privremene greške ponovni pokušaj sprema isti unos bez duplikata.
+
 - Kalendar prikazuje termine iz CRM poziva i kada je učitan Tabidoo.
   Uvezeni termini ostaju dostupni u zasebnom dijelu istog kalendara.
 
