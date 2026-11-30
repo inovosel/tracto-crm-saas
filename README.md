@@ -36,6 +36,15 @@ ili ponude. Strelicama prelazi između rezultata, Enter ih otvara, a Escape
 zatvara prozor. Prikazuje se najviše pet rezultata po skupini.
 Za postojeće filtriranje popisa odaberi **Otvori popis potencijalnih kupaca**.
 
+## Izvoz kataloga u Excel i CSV
+
+U **Proizvodi → Izvoz artikala** odaberi **Preuzmi Excel** ili
+**Preuzmi CSV**. Datoteka uključuje sve proizvode koji odgovaraju
+trenutačnoj pretrazi i filtrima. Svaka varijanta ima svoj redak.
+Excel čuva šifre kao tekst i cijene kao brojeve. CSV koristi UTF-8 i
+točku sa zarezom kao razdjelnik. Pri ponovnom uvozu pregledaj predložene
+promjene u odjeljku **Upravljanje katalogom**.
+
 ## Vlastiti server
 
 Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).

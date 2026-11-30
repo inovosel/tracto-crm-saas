@@ -102,3 +102,37 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+.crm-catalog-export {
+  margin: 0 0 12px;
+  color: #17344f;
+}
+.crm-catalog-export > summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d8e4ef;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+.crm-catalog-export p {
+  margin: 8px 0;
+  font-size: 0.875rem;
+}
+.crm-catalog-export [data-crm-catalog-export-status]:empty {
+  margin: 0;
+}
+.crm-catalog-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.crm-catalog-export-actions button {
+  min-height: 44px;
+}
+.crm-catalog-export-actions button[aria-disabled="true"] {
+  opacity: 0.65;
+}

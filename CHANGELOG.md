@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Katalog izvozi sve filtrirane artikle i njihove varijante u Excel ili CSV.
+
 - Globalna pretraga iz zaglavlja pronalazi kupce, kontakte, artikle,
   narudžbe i ponude. Otvara se i prečacem Ctrl+K ili ⌘K.
 
