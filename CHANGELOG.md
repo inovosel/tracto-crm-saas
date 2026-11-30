@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Kartice potencijalnih kupaca na prodajnoj ploči zadržavaju poziciju
+  stranice i fokus pri promjeni prikaza.
+
 - Pretvorba ponude čeka potvrdu spremanja i zadržava odabir pri pogrešci.
   Nova narudžba preuzima spremljenu adresu iz poslane ponude. Ispis ponude
   ponovno učitava logotip i stil ispisa.
