@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Pretvorba ponude čeka potvrdu spremanja i zadržava odabir pri pogrešci.
+  Nova narudžba preuzima spremljenu adresu iz poslane ponude. Ispis ponude
+  ponovno učitava logotip i stil ispisa.
+
 - Dodana je administratorska povijest potvrđenih uvoza artikala i partnera.
   Evidencija se sprema u istoj transakciji kao podaci i prenosi na PostgreSQL.
 

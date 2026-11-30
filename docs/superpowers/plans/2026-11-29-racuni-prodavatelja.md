@@ -31,6 +31,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   spremanje kvalifikacijskog upitnika i nastanak nacrta ponude za obje uloge.
 - [x] Provjeriti XLSX uvoz kataloga i CSV uvoz partnera, uključujući
   nadopunu, ponavljanje bez duplikata i očuvanje novije revizije baze.
+- [x] Provjeriti ispis ponude, bilježenje odgovora i djelomičnu pretvorbu
+  u narudžbu za obje uloge, uključujući ponavljanje nakon privremene greške.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze

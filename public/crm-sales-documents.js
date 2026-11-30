@@ -43,6 +43,8 @@
   let checking;
   let currentDocument;
   const active = new Set();
+  const pendingConversions = new Map();
+  const visibleOrders = () => list().map(order=>pendingConversions.get(order.id)?.original ?? order);
   const checkingOrders = new Set();
   const checkingItemCodes = new Set();
   const itemCheckMessages = new Map([
@@ -222,11 +224,12 @@
     const address=[data.buyer.street,data.buyer.postalCode,data.buyer.city,data.buyer.country].filter(Boolean).join(' · ');
     const css=esc(new URL('/crm-sales-documents.css?v=quote-print-1',location.href).href);
     const logo=esc(new URL('/assets/logos/tracto-official.svg',location.href).href);
-    popup.document.open();
-    popup.document.write(`<!doctype html><html lang="hr"><head><meta charset="utf-8">
+    const script=esc(new URL('/crm-quote-print.js?v=1',location.href).href);
+    const html=`<!doctype html><html lang="hr"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1"><title>Ponuda ${esc(number)}</title>
-      <link rel="stylesheet" href="${css}"></head><body class="quote-print-page">
-      <div class="quote-print-toolbar"><button type="button" id="quote-print-button">Ispiši ili spremi kao PDF</button></div>
+      <link rel="stylesheet" href="${css}">
+      <script defer src="${script}"></script></head><body class="quote-print-page">
+      <div class="quote-print-toolbar"><button type="button" id="quote-print-button" disabled>Ispiši ili spremi kao PDF</button></div>
       <main class="quote-print-sheet">
         <header class="quote-print-header">
           <div><img src="${logo}" alt="TRACTO"><p>Tracto d.o.o. · tracto.hr</p></div>
@@ -242,9 +245,10 @@
             <td>${money(Math.round(item.quantity*item.netPrice*100)/100)}</td></tr>`).join('')}</tbody></table>
         <div class="quote-print-total"><span>Ukupno bez PDV-a</span><strong>${money(total(data))}</strong></div>
         ${data.note?`<section class="quote-print-note"><h2>Napomena</h2><p>${esc(data.note)}</p></section>`:''}
-      </main></body></html>`);
-    popup.document.close();
-    popup.document.querySelector('#quote-print-button').addEventListener('click',()=>popup.print());
+      </main></body></html>`;
+    const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    popup.location.replace(url);
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
 
   function updateQuoteSent(order,sent) {
@@ -272,33 +276,76 @@
   const canSelectQuoteItems = order => order.quoteOnly && !order.attempted && !order.remote && !order.quote?.convertedAt && !order.quote?.declinedAt;
 
   async function convertQuote(order) {
-    if (!order.quote || order.quote.declinedAt || active.has(order.id)) return;
-    if (!order.quote.convertedAt) {
+    const id=order.id;
+    if (!order.quote || order.quote.declinedAt || active.has(id)) return;
+    let pending=pendingConversions.get(id);
+
+    if (!pending) {
+      if (order.quote.convertedAt) {
+        showDocument(id);
+        if (!order.remote) await syncOrder(id,true);
+        return;
+      }
+
       const convertedAt=TractoPurchasePriority.today();
       const {buyer,items,note,deliverySnapshot}=quoteContent(order);
       const quote={...order.quote,convertedAt,content:{buyer,items,note,deliverySnapshot}};
+      let selected;
       let accepted=order.items;
       if (canSelectQuoteItems(order)) {
         const preview=$('#sales-document-preview');
-        if (currentDocument?.id!==order.id || !currentDocument.quote || !preview) return showDocument(order.id,true);
-        const selected=new Set([...preview.querySelectorAll('[data-quote-item]:checked')].map(input=>Number(input.value)));
+        if (currentDocument?.id!==id || !currentDocument.quote || !preview) return showDocument(id,true);
+        selected=new Set([...preview.querySelectorAll('[data-quote-item]:checked')].map(input=>Number(input.value)));
         accepted=items.filter((_,index)=>selected.has(index));
         if (!accepted.length) return toast('Označi barem jednu prihvaćenu stavku.');
       }
+
       try {
-        writeOrder({...order,brandOwnershipSnapshot:window.TractoBrandOwners?.snapshot(leads.find(r=>String(r.id)===String(order.customerId))||{}),items:accepted,quoteOnly:false,date:order.quoteOnly&&!order.attempted?convertedAt:order.date,quote});
+        writeOrder({...order,items:accepted,quoteOnly:false,quote,
+          date:order.quoteOnly&&!order.attempted?convertedAt:order.date,
+          ...(order.quoteOnly?{deliverySnapshot:deliverySnapshot??null}:{}),
+          brandOwnershipSnapshot:window.TractoBrandOwners?.snapshot(leads.find(r=>String(r.id)===String(order.customerId))||{})});
       } catch {
         return toast('Pretvorba ponude trenutačno se ne može spremiti.','error');
       }
-      crmRequestRender();
-      toast('Ponuda je pretvorena u narudžbu kupca.');
+      pending={original:order,selected,saving:false};
+      pendingConversions.set(id,pending);
     }
-    showDocument(order.id);
-    if (!order.remote) await syncOrder(order.id,true);
+
+    if (pending.saving) return;
+    pending.saving=true;
+    const previewIsOpen=()=>currentDocument?.id===id && $('#sales-document-preview');
+    if (previewIsOpen()) showDocument(id,true);
+
+    let confirmed;
+    try {
+      confirmed=await crmStore.flush();
+    } catch {
+      confirmed=false;
+    } finally {
+      pending.saving=false;
+    }
+    if (!confirmed) {
+      if (previewIsOpen()) showDocument(id,true);
+      else toast('Pretvorba ponude nije potvrđena. Ponovno otvori ponudu i provjeri spremanje.','error');
+      return;
+    }
+
+    pendingConversions.delete(id);
+    if (previewIsOpen()) {
+      crmRequestRender();
+      showDocument(id);
+    } else if (['#crm/quotes','#crm/orders'].includes(location.hash)&&!$('#overlay .drawer')) {
+      crmRequestRender();
+    }
+    toast('Ponuda je pretvorena u narudžbu kupca.');
+    if (!order.remote) await syncOrder(id,true);
   }
 
   function showDocument(id, quote=false) {
-    const order = orderById(id);
+    const pending = pendingConversions.get(id);
+    const order = pending?.original ?? orderById(id);
+    if (pending) quote=true;
     if (!order || (quote && !order.quote)) return;
     currentDocument = {id,quote};
     const document = quote ? order.quote : order;
@@ -327,7 +374,7 @@
         const description=`<span>${esc(item.name)}<br><small>${esc(item.code)} · ${item.quantity} × ${money(item.netPrice)}${item.discountRate?
           ` · osnovica ${money(item.basePrice)} · rabat ${item.discountRate} %`:''}</small></span>`;
         return `<div class="orderline">${chooseItems?`<label class="sales-quote-item">
-          <input type="checkbox" data-quote-item value="${index}" checked>${description}</label>`:description}
+          <input type="checkbox" data-quote-item value="${index}" ${(pending?.selected?.has(index)??true)?'checked':''} ${pending?'disabled':''}>${description}</label>`:description}
           <strong>${money(Math.round(item.quantity*item.netPrice*100)/100)}</strong></div>
           ${canCheck && typeof item.code === 'string' && item.code.trim() ? `<div class="sales-item-check" data-item-check="${number}">
             <button type="button" class="btn soft small" data-sales-doc="check-item-code" data-id="${esc(id)}"
@@ -339,7 +386,7 @@
       <div class="total"><span>${quote?'Ukupno ponuda bez PDV-a':'Ukupno bez PDV-a'}</span><strong>${money(total(data))}</strong></div>
       ${data.note?`<p class="note">${esc(data.note)}</p>`:''}
             ${quote && document.declinedAt ? `<p class="note">Razlog odbijanja · ${esc(document.declineReason)}</p>` : ''}
-      ${quote && document.sentAt && !document.convertedAt && !document.declinedAt && !busy ? `
+      ${quote && document.sentAt && !document.convertedAt && !document.declinedAt && !busy && !pending ? `
         <details><summary>Zabilježi odgovor na ponudu</summary>
           <form id="quote-followup" data-id="${esc(id)}">
             <label class="field">Ishod<select name="response" required><option value="">Odaberi ishod</option><option value="pending">Kupac još odlučuje</option><option value="declined">Kupac je odbio ponudu</option></select></label>
@@ -353,7 +400,9 @@
       ${quote?'<p class="note">Informativna ponuda. U e-račune prenosi se narudžba kupca nakon pretvorbe.</p>':
         !order.remote&&integration===false?'<p class="note">Narudžba je spremljena u CRM-u. Prijenos će biti dostupan kad se aktivira veza s e-računima.</p>':''}
       ${busy?'<p class="note" role="status">Prijenos je u tijeku…</p>':''}
-      <div class="buttons">
+      ${pending?pending.saving?'<p class="note" role="status">Spremanje pretvorbe ponude…</p>':
+        '<p class="note" role="alert">Pretvorba ponude nije potvrđena. Odabrane stavke su zadržane. Ponovi spremanje ili provjeri obavijest prije ponovnog učitavanja.</p>':''}
+      ${pending ? pending.saving?'':actionButton('convert-quote',id,'Ponovi spremanje pretvorbe','blue') : `<div class="buttons">
         ${!quote&&!order.attempted&&!(order.quoteOnly&&order.quote?.sentAt)?actionButton('edit',id,'Uredi narudžbu','soft'):''}
         ${!quote?actionButton(order.quote?'quote':'create-quote',id,order.quote?'Otvori ponudu':'Izradi nacrt ponude','soft'):''}
         ${quote?actionButton('print-quote',id,'Ispis / PDF','soft'):''}
@@ -361,14 +410,14 @@
           document.sentAt?'Poništi oznaku slanja':'Označi kao poslanu','soft'):''}
         ${quote&&!busy&&!document.declinedAt?actionButton(order.quote.convertedAt?'order':'convert-quote',id,order.quote.convertedAt?'Otvori narudžbu kupca':'Pretvori u narudžbu kupca','blue'):''}
         ${canSync?actionButton('sync-order',id,order.attempted?'Provjeri / ponovi prijenos':'Prenesi narudžbu u e-račune','blue'):''}
-      </div>
+      </div>`}
       </section>`);
     if (!quote) checkIntegration();
   }
 
   window.TractoSalesSearch = {
     entries() {
-      return list().flatMap(order=>{
+      return visibleOrders().flatMap(order=>{
         const entries=[];
         if (typeof order.id!=='string') return entries;
         if (!order.quoteOnly && order.buyer?.name) entries.push({
@@ -386,10 +435,10 @@
   const actionButton = (action,id,label,tone='soft') =>
     `<button type="button" class="btn ${tone} small" data-sales-doc="${action}" data-id="${esc(id)}">${label}</button>`;
 
-  window.crmBuyerDocuments = id => list().filter(order => String(order.customerId) === String(id));
+  window.crmBuyerDocuments = id => visibleOrders().filter(order => String(order.customerId) === String(id));
   window.crmDocumentsByBuyer = () => {
     const documents = new Map();
-    for (const order of list()) {
+    for (const order of visibleOrders()) {
       const id = String(order.customerId);
       if (!documents.has(id)) documents.set(id,[]);
       documents.get(id).push(order);
@@ -401,7 +450,7 @@
   function salesDocumentMatches(kind) {
     const quotes = kind==='quotes';
     const filters = filtersByKind[kind];
-    const documents = list().filter(order=>quotes?order.quote:!order.quoteOnly);
+    const documents = visibleOrders().filter(order=>quotes?order.quote:!order.quoteOnly);
     const query = crmNormalizeSearch(filters.query.trim());
     const matches = documents.map(order=>({
       order,
@@ -849,10 +898,11 @@
     const {salesDoc:action,id} = button.dataset;
     const order = orderById(id);
     if (!order) return;
+    if (pendingConversions.has(id)&&!['convert-quote','quote','order'].includes(action)) return;
     if (action==='check-readiness') return void checkReadiness(id);
     if (action==='check-item-code') return void checkItemCode(order,Number(button.dataset.itemNumber));
     if (action==='print-quote'&&order.quote) return printQuote(order);
-    if (action==='convert-quote') return void convertQuote(order);
+    if (action==='convert-quote') return convertQuote(order);
     if (action==='mark-sent-quote'||action==='undo-sent-quote') return updateQuoteSent(order,action==='mark-sent-quote');
     if (action==='edit') return editOrder(order);
     if (action==='order'||action==='quote') return showDocument(id,action==='quote');

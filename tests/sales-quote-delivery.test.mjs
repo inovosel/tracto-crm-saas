@@ -37,26 +37,25 @@ function loadDocument(initial, flush = async () => true) {
   let closes = 0;
   let writes = 0;
   const messages = [];
+  const requests = [];
   const listeners = new Map();
   const get = () => JSON.parse(records)[0];
-  runInNewContext(source, {
+  const context = {
     document: { addEventListener(name, listener) {
       if (!listeners.has(name)) listeners.set(name, []);
       listeners.get(name).push(listener);
     } },
     window: {
       TractoDelivery: { snapshot: () => null, summary: record => record.deliverySnapshot?.address ?? '' },
-      open: () => ({
-        document: {
-          open() {},
-          close() {},
-          write: html => { print = html; },
-          querySelector: () => ({ addEventListener() {} }),
-        },
-      }),
+      open: () => ({ location: { replace() {} } }),
     },
     location: { hash: '#crm', href: 'http://localhost:8088/crm.html' },
-    URL,
+    URL: class extends URL {
+      static createObjectURL(blob) { print = blob.html; return 'blob:http://localhost:8088/quote-test'; }
+      static revokeObjectURL() {}
+    },
+    Blob: class { constructor(parts) { this.html = parts.join(''); } },
+    setTimeout() {},
     readStore: () => JSON.parse(records),
     crmStore: { flush, setItem: (_, value) => { records = value; writes++; } },
     render() {},
@@ -73,29 +72,32 @@ function loadDocument(initial, flush = async () => true) {
     findProduct: () => ({ sku: 'TEST-1', name: 'Testni artikl' }),
     esc: value => String(value ?? ''),
     money: String,
-    fetch: async () => ({ ok: false }),
+    navigator: {},
+    fetch: async url => { requests.push(url); return { ok: false }; },
     leads: [],
     TractoPurchasePriority: { today: () => today },
     $: selector => selector === '#sales-document-preview'
       ? { querySelectorAll: () => [{ value: '0' }] }
       : null,
-  });
+  };
+  runInNewContext(source, context);
   return {
     get,
-    messages,
+    searchKinds: () => Array.from(context.window.TractoSalesSearch.entries(), item => item.kind),
+    messages, requests,
     get closes() { return closes; },
     get writes() { return writes; },
     setAddress: deliverySnapshot => { records = JSON.stringify([{ ...get(), deliverySnapshot }]); },
     get preview() { return preview; },
     get print() { return print; },
     click(action) {
-      for (const listener of listeners.get('click')) listener({
+      return Promise.all(listeners.get('click').map(listener => listener({
         target: {
           closest: selector => selector === '[data-sales-doc]'
             ? { dataset: { salesDoc: action, id: initial.id } }
             : null,
         },
-      });
+      })));
     },
     submit(form) {
       return Promise.all(listeners.get('submit').map(listener => listener({ target: form, preventDefault() {} })));
@@ -115,11 +117,11 @@ test('sending a new offer freezes its delivery address in the preview and printo
   assert.doesNotMatch(editor.print, /Novija testna adresa/);
 });
 
-test('partial acceptance restores the known address for a legacy standalone offer', () => {
+test('partial acceptance restores the known address for a legacy standalone offer', async () => {
   const editor = loadDocument(sentWithoutAddress(draft()));
   editor.click('quote');
   assert.match(editor.preview, /Izvorna testna adresa/);
-  editor.click('convert-quote');
+  await editor.click('convert-quote');
   const order = editor.get();
   assert.equal(order.quoteOnly, false);
   assert.deepEqual(order.items.map(item => item.code), ['TEST-1']);
@@ -127,6 +129,41 @@ test('partial acceptance restores the known address for a legacy standalone offe
   assert.deepEqual(order.quote.content.deliverySnapshot, originalAddress);
   editor.click('print-quote');
   assert.match(editor.print, /Izvorna testna adresa/);
+});
+
+test('a rejected conversion keeps the accepted item selection and retries the same write', async () => {
+  const confirmation = [false, true];
+  const editor = loadDocument(draft(), async () => confirmation.shift());
+  await editor.click('quote');
+  await editor.click('convert-quote');
+
+  assert.equal(editor.writes, 1);
+  assert.match(editor.preview, /Pretvorba ponude nije potvrđena/);
+  assert.match(editor.preview, /Ponovi spremanje pretvorbe/);
+  assert.match(editor.preview, /data-quote-item value="0"[^>]*checked/);
+  assert.doesNotMatch(editor.preview, /data-quote-item value="1"[^>]*checked/);
+  assert.deepEqual(editor.messages, []);
+  assert.deepEqual(editor.requests, []);
+  assert.deepEqual(editor.searchKinds(), ['quotes']);
+
+  await editor.click('convert-quote');
+  assert.equal(editor.writes, 1);
+  assert.equal(editor.get().quoteOnly, false);
+  assert.deepEqual(editor.get().items.map(item => item.code), ['TEST-1']);
+  assert.match(editor.preview, /Lokalni nacrt/);
+  assert.ok(editor.messages.includes('Ponuda je pretvorena u narudžbu kupca.'));
+});
+
+test('a converted standalone offer transfers the sent delivery snapshot', async () => {
+  const initial = sentWithoutAddress(draft());
+  initial.quote.content.deliverySnapshot = originalAddress;
+  initial.deliverySnapshot = otherAddress;
+  const editor = loadDocument(initial);
+  await editor.click('quote');
+  await editor.click('convert-quote');
+
+  assert.deepEqual(editor.get().deliverySnapshot, originalAddress);
+  assert.deepEqual(editor.get().quote.content.deliverySnapshot, originalAddress);
 });
 
 test('an offer explicitly saved without delivery must stay without delivery', () => {
@@ -220,4 +257,12 @@ test('an unconfirmed quote stays open and can be edited before retrying', async 
   assert.equal(editor.get().note, 'Ponovljeni unos');
   assert.match(editor.preview, /Ponovljeni unos/);
   assert.deepEqual(editor.messages, ['Nacrt ponude je spremljen.']);
+});
+
+test('quote printing loads its styles and print control from a dedicated document', async () => {
+  const editor = loadDocument(draft());
+  await editor.click('print-quote');
+  assert.match(editor.print, /<link rel="stylesheet" href="http:\/\/localhost:8088\/crm-sales-documents\.css/);
+  assert.match(editor.print, /<script defer src="http:\/\/localhost:8088\/crm-quote-print\.js/);
+  assert.match(editor.print, /Informativna ponuda/);
 });
