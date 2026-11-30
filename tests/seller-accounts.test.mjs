@@ -626,3 +626,33 @@ test('Docker SQLite startup and restore reject directories outside the persisten
   assert.match(restore.stderr, /DATA_DIR.*trajni SQLite volumen/);
   assert.equal(existsSync(outside), false);
 });
+
+test('readiness reports an unavailable database state without exposing or changing CRM data', async t => {
+  const crm = await isolatedCrm(t);
+  const health = await crm.request('/healthz');
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get('cache-control'), 'private, no-store');
+  assert.equal(health.headers.get('set-cookie'), null);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+
+  const head = await crm.request('/healthz', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const post = await crm.request('/healthz', { method: 'POST' });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET, HEAD');
+
+  const database = new DatabaseSync(crm.databasePath);
+  t.after(() => database.close());
+  database.exec('DELETE FROM snapshot WHERE id=1');
+  assert.equal((await crm.request('/login')).status, 200);
+  const unavailable = await crm.request('/healthz', { cookie: crm.legacySession });
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { status: 'unavailable' });
+  assert.equal(database.prepare('SELECT count(*) AS rows FROM snapshot').get().rows, 0);
+
+  database.prepare('INSERT INTO snapshot VALUES (1,7,?)').run(JSON.stringify(state));
+  const recovered = await crm.request('/healthz');
+  assert.equal(recovered.status, 200);
+  assert.deepEqual(await recovered.json(), { status: 'ok' });
+});

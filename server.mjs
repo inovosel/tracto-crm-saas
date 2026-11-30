@@ -26,12 +26,21 @@ const cookie=(v,age)=>`tracto_session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-
 const allowed=new Set('tracto_crm_products_v1 tracto_demo_leads tracto_demo_orders tracto_demo_activities tracto_demo_rules tracto_company_dashboard_v1 tracto_sales_documents_v1 tracto_general_base_checks_v1 tracto_requests tracto_tabidoo_version tracto_crm_qualification_v1 tracto_crm_campaigns_v1 tracto_crm_market_history_v1'.split(' '));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const root=path.resolve('public'); const attempts=new Map();
+let readinessCheck;
+function databaseReady() {
+  return readinessCheck ??= storage.isReady().catch(() => false).finally(() => { readinessCheck = undefined; });
+}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
 const login=`<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title><style>body{margin:0;font:16px system-ui;background:#eef4fa;color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:#0b4682}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:#087bf5;color:white;border:0;font-weight:bold}</style><main><h1>TRACTO CRM</h1><p>Pristup privatnom CRM prostoru.</p><form method="post" action="/login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button>Prijavi se</button></form><small>The Cleanest Choice</small></main></html>`;
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
  const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+ if(p==='/healthz'){
+   if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
+   const ready=await databaseReady();
+   return send(res,ready?200:503,{status:ready?'ok':'unavailable'});
+ }
  if(writeMethods.has(method)){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
  const session=await getSession(token);
  if(p==='/login'&&method==='GET'){if(session)return redirect(res,'/crm.html#crm');res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(login);}

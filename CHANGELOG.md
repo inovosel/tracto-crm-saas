@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Docker provjerava spremnost CRM-a putem `/healthz`, uključujući
+  dostupnost baze. Nakon prekida veze provjera vraća HTTP 503, a nakon
+  oporavka ponovno HTTP 200.
+
 - Docker pokretanje, izrada kopije i obnova provjeravaju da je
   SQLite putanja unutar trajnog volumena. Izravno pokretanje Nodeja
   i dalje može koristiti vlastiti direktorij baze.

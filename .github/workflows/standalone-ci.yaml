@@ -56,5 +56,5 @@ jobs:
             APP_URL=http://127.0.0.1:18094 PORT=18094 DATA_DIR="$smoke_dir" node server.mjs > "$smoke_dir/server.log" 2>&1 &
           smoke_pid=$!
           trap 'kill "$smoke_pid" 2>/dev/null || true; rm -rf "$smoke_dir"' EXIT
-          curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/login >/dev/null
+          curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/healthz >/dev/null
           python3 tests/http-smoke.py http://127.0.0.1:18094 full

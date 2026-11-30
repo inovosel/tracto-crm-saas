@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { initialAdministrator, initializeSqliteAccounts } from './accounts.mjs';
 import { postgresSchema, postgresWriteLock } from './postgres-schema.mjs';
 
+const readinessQuery = 'SELECT 1 FROM snapshot WHERE id=1';
+
 export function createSqliteStorage(database, credentials) {
   database.exec(`
     PRAGMA busy_timeout=5000;
@@ -61,6 +63,7 @@ export function createSqliteStorage(database, credentials) {
     binaryCollation: 'BINARY',
     get: (...args) => enqueue(() => queries.get(...args)),
     all: (...args) => enqueue(() => queries.all(...args)),
+    isReady: () => enqueue(() => Boolean(queries.get(readinessQuery))),
     transaction: operation => enqueue(async () => {
       database.exec('BEGIN IMMEDIATE');
       try {
@@ -97,6 +100,10 @@ async function createPostgresStorage(credentials) {
   pool.on('error', () => console.error('Prekinuta je neaktivna veza s PostgreSQL bazom.'));
   const store = {
     ...postgresQueries(pool),
+    async isReady() {
+      const result = await pool.query({ text: readinessQuery, query_timeout: 2000 });
+      return result.rows.length > 0;
+    },
     emailKey: column => `lower(${column} COLLATE "C")`,
     binaryCollation: '"C"',
     async transaction(operation) {

@@ -88,6 +88,12 @@ def snapshot(base, cookie):
     assert status == 200, status
     return json.loads(body)
 
+def verify_readiness(base, ready=True):
+    status, headers, body = request(base, '/healthz')
+    assert status == (200 if ready else 503), (status, ready)
+    assert headers['Cache-Control'] == 'private, no-store'
+    assert json.loads(body) == {'status': 'ok' if ready else 'unavailable'}
+
 
 def save_marker(base, cookie, name):
     original = snapshot(base, cookie)
@@ -260,6 +266,8 @@ def main():
             for project in projects:
                 compose(*project, 'up', '-d', '--build', '--wait', '--wait-timeout', '60')
             alpha, beta = bases
+            verify_readiness(alpha)
+            verify_readiness(beta)
             alpha_cookie = login(alpha, 'alpha', 303)
             beta_cookie = login(beta, 'beta', 303)
             login(alpha, 'beta', 401)
@@ -273,6 +281,15 @@ def main():
             alpha_marker = save_marker(alpha, alpha_cookie, 'alpha')
             assert snapshot(beta, beta_cookie) == before_beta
             beta_marker = save_marker(beta, beta_cookie, 'beta')
+            if postgres_beta:
+                compose(*projects[1], 'stop', '--timeout', '2', 'postgres')
+                assert request(beta, '/login')[0] == 200
+                verify_readiness(beta, ready=False)
+                verify_readiness(alpha)
+                compose(*projects[1], 'up', '-d', '--wait', '--wait-timeout', '60', 'postgres')
+                verify_readiness(beta)
+                assert snapshot(beta, beta_cookie)['state']['tracto_demo_activities'] == beta_marker
+                print('PASS PostgreSQL outage changes readiness and restores it without data loss', flush=True)
             invalid_sqlite_directory = compose(
                 *projects[0], 'exec', '-T', '-e', 'DATA_DIR=/tmp/tracto-outside-volume', 'crm',
                 'node', '--input-type=module', '-e',

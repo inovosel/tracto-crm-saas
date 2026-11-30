@@ -72,6 +72,11 @@ jednu instancu zamijeni kolačić druge. [RFC 6265, odjeljak 8.5](https://www.rf
 
 ## Kopije i provjere
 
+Docker provjerava `/healthz` nakon pokretanja i tijekom rada. HTTP 200
+potvrđuje da aplikacija može dohvatiti zapis CRM stanja iz baze. HTTP 503
+označava da provjera spremnosti nije uspjela. Ruta je dostupna bez prijave
+i vraća samo stanje spremnosti. Za vanjski nadzor koristi `/healthz`.
+
 - Pokreći `ps`, `logs`, `exec` i `cp` preko iste skripte s pripadajućim
   imenom i direktorijem. Primijeni postupak za [SQLite kopije](../README.md)
   ili [PostgreSQL kopije](../README.md#postgresql-sigurnosna-kopija-i-obnova).

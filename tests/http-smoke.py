@@ -16,6 +16,7 @@ def test(label,path,status,method='GET',body=None,headers=None,check=lambda h,b:
 origin={'Origin':base}
 login=p.urlencode({'email':email,'password':password}).encode()
 if mode=='full':
+ test('readiness without login','/healthz',200,check=lambda h,b:json.loads(b)=={'status':'ok'})
  test('login form','/login',200,check=lambda h,b:b'password' in b)
  test('private CRM redirect','/crm.html',303,check=lambda h,b:h['Location']=='/login')
  test('private static module','/cloud-crm.js',303)

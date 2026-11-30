@@ -9,9 +9,9 @@ services:
       PORT: "${PORT:-8080}"
       TRACTO_SQLITE_VOLUME: /app/data
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/login').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz', {redirect:'error',signal:AbortSignal.timeout(8000)}).then(r => { if (r.status !== 200) process.exit(1) }).catch(() => process.exit(1))"]
       interval: 5s
-      timeout: 3s
+      timeout: 9s
       retries: 8
       start_period: 5s
     ports:
