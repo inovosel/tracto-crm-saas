@@ -781,19 +781,34 @@
     }
     if (form.id === 'team-assign-record') {
       event.preventDefault();
+      const submit = form.querySelector('button[type=submit]');
+      if (submit.disabled) return;
+      const owner = form.elements.sellerId;
+      const sellerId = owner.value;
       const current = readStore('tracto_demo_leads',leads);
       const record = current.find(entry => String(entry.id)===form.dataset.id);
-      const sellerId = new FormData(form).get('sellerId');
       if (!record || (sellerId && !ids.includes(sellerId))) return;
       const updated = current.map(entry => entry===record ? {...entry,sellerId} : entry);
+      const error = form.querySelector('[role=alert]');
+      error.textContent = '';
+      submit.disabled = true;
+      owner.disabled = true;
       try {
         crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
+        leads = updated;
+        if (!await crmStore.flush()) {
+          error.textContent = 'Spremanje vlasnika nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.';
+          return;
+        }
       } catch {
-        form.querySelector('[role=alert]').textContent = 'Dodjela se trenutačno ne može spremiti.';
+        error.textContent = 'Dodjela se trenutačno ne može spremiti.';
         return;
+      } finally {
+        submit.disabled = false;
+        owner.disabled = false;
       }
+      if (!form.isConnected) return;
       const inDrawer = Boolean(form.closest('#overlay'));
-      leads = updated;
       crmRequestRender();
       if (inDrawer) detail(record.id);
       else $('#team-assign-record select')?.focus();

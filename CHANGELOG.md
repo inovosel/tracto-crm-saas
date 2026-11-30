@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Kartica partnera potvrđuje dodjelu vlasnika nakon uspješnog spremanja.
+  Odbijena dodjela ostaje u obrascu uz obavijest.
+
 - Prodajni pregled potvrđuje unos rezultata nakon uspješnog spremanja. Kod
   odbijene izmjene obrazac ostaje otvoren s upisanim vrijednostima.
 

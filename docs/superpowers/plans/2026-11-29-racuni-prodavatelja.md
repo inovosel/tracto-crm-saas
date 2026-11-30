@@ -21,6 +21,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   ponudu i adresu dostave te dodati pitanje u obrazac kvalifikacije.
 - [x] Provjeriti dnevne i tjedne unose te izračun i preuzimanje tjednog PDF-a
   za obje uloge. Potvrditi da odbijeni unos ostaje otvoren pri sukobu revizija.
+- [x] Provjeriti dodavanje potencijalnog kupca, pretvaranje u kupca i dodjelu
+  vlasnika za obje uloge te odbijanje zastarjele dodjele.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze
