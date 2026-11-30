@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Rokovi prodajnog procesa, pragovi prioriteta i kvalifikacijski upitnici
+  čekaju potvrdu poslužitelja. Prijedlog artikala prikazuje se nakon
+  potvrđenog spremanja odgovora.
+
 - Prodajni pozivi i pozivi iz imenika čekaju potvrdu poslužitelja. Kod
   privremene greške ponovni pokušaj sprema isti unos bez duplikata.
 

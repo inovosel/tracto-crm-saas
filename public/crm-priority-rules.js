@@ -128,13 +128,15 @@
       <label class="field">Rok za nastavak faze bez upisanog datuma (radni dani)<input type="number" min="1" max="60" name="phase-days" value="${settings.phase.days??3}" ${window.crmIsAdmin?'':'disabled'} required></label>
       <label class="field">Crveno nakon više od ovog broja kalendarskih dana bez narudžbe<input type="number" min="1" max="365" name="purchase-cap" value="${settings.purchase.cap??30}" ${window.crmIsAdmin?'':'disabled'} required></label>
       <p class="note">Ako ritam kupnje nije poznat, koristi se gornji prag bez narudžbe. Za sezonske kupce podsjetnik je isključen. Rokovi za ponude podešavaju se u odjeljku Rokovi prodajnog procesa.</p>
+      <p role="alert" class="team-error"></p>
       ${window.crmIsAdmin?'<button type="submit" class="btn blue">Spremi prioritete</button>':'<p class="note">Pragove uređuje administrator.</p>'}</form></section>`;
   }
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const target=event.target;
     if (target.id!=='crm-priority-rules'||!window.crmIsAdmin) return;
     event.preventDefault();
+    if (target.dataset.crmSaving) return;
     const values=new FormData(target);
     const settings={};
     for (const id of Object.keys(definitions)) {
@@ -151,9 +153,10 @@
     if (!Number.isInteger(phaseDays)||phaseDays<1||phaseDays>60) return;
     settings.purchase.cap=cap;
     settings.phase.days=phaseDays;
-    crmStore.setItem(key,JSON.stringify({...readStore(key,{names:{},weeks:{}}),priorityRules:settings}));
-    crmRequestRender();
-    toast('Žuti i crveni prioriteti su spremljeni.');
+    const saved = await crmConfirmFormSave(target, () => {
+      crmStore.setItem(key,JSON.stringify({...readStore(key,{names:{},weeks:{}}),priorityRules:settings}));
+    });
+    if (saved) toast('Žuti i crveni prioriteti su spremljeni.');
   });
   function forRecords(views) {
     const settings=config();

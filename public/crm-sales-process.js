@@ -105,7 +105,7 @@
     return `<section class="card partner-card-section"><h2>Rokovi prodajnog procesa</h2>
       <form id="sales-process-settings"><div class="crm-admin-grid">${Object.entries(rules()).filter(([id])=>labels[id]).map(([id,value])=>
       `<label class="field">${labels[id]} · radni dani<input name="${id}" type="number" min="1" max="60" required value="${esc(value)}"></label>`).join('')}</div>
-      <button class="btn blue small">Spremi rokove</button></form><p class="note">Rokovi se računaju od ponedjeljka do petka. Istekli zadaci pojavljuju se na dashboardu, a nakon dodatnog roka u pregledu direktora.</p></section>`;
+      <p role="alert" class="team-error"></p><button type="submit" class="btn blue small">Spremi rokove</button></form><p class="note">Rokovi se računaju od ponedjeljka do petka. Istekli zadaci pojavljuju se na dashboardu, a nakon dodatnog roka u pregledu direktora.</p></section>`;
   }
 
   function exceptions() {
@@ -166,16 +166,18 @@
     if (suggestions) window.crmDocumentFromProducts?.(suggestions.dataset.processSuggestions,suggestions.dataset.products.split(',').map(Number),'quote');
   });
 
-  document.addEventListener('submit', event => {
+  document.addEventListener('submit', async event => {
     const form = event.target;
     if (form.id!=='sales-process-settings' || !window.crmIsAdmin) return;
+    if (form.dataset.crmSaving) return;
     event.preventDefault();
     const values = new FormData(form);
     const salesProcess = Object.fromEntries(Object.keys(defaults).map(id=>[id,Number(values.get(id))]));
     if (Object.values(salesProcess).some(value=>!Number.isInteger(value)||value<1||value>60)) return;
-    crmStore.setItem(key,JSON.stringify({...readStore(key,{names:{},weeks:{}}),salesProcess}));
-    crmRequestRender();
-    toast('Rokovi prodajnog procesa su spremljeni.');
+    const saved = await crmConfirmFormSave(form, () => {
+      crmStore.setItem(key,JSON.stringify({...readStore(key,{names:{},weeks:{}}),salesProcess}));
+    });
+    if (saved) toast('Rokovi prodajnog procesa su spremljeni.');
   });
 
   window.TractoSalesProcess = {inspect,rules,control,summary,settings,exceptions,applyCall,workday};

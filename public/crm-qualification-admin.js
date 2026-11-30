@@ -212,28 +212,34 @@
     if (question) question.open=true;
   },true);
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form=event.target;
     const {qualificationAdmin:program,customerGroup,activity}=form.dataset;
     const scope={segment:program,customerGroup,activity};
     if (!validScope(scope) || !window.crmIsAdmin) return;
     event.preventDefault();
+    if (form.dataset.crmSaving) return;
+    let questions;
     try {
-      const questions=readQuestions(form,program);
+      questions=readQuestions(form,program);
       if (questions.length>maxQuestions) throw new Error('Najviše 25 pitanja po upitniku.');
+    } catch(error) {
+      adminError(form,error.message);
+      return;
+    }
+
+    const saved = await crmConfirmFormSave(form, () => {
       const current=savedConfig();
       const update=customerGroup
         ? {scopes:{...current.scopes,[scopeKey(scope)]:questions}}
         : {programs:{...current.programs,[program]:questions}};
       crmStore.setItem(key,JSON.stringify({...current,...update}));
-      for (const section of form.querySelectorAll('[data-question-id]')) {
-        section.querySelector('summary').textContent=section.querySelector('[name=questionLabel]').value.trim();
-      }
-      adminError(form);
-      toast('Upitnik je spremljen.');
-    } catch(error) {
-      adminError(form,error.message);
+    });
+    if (!saved) return;
+    for (const section of form.querySelectorAll('[data-question-id]')) {
+      section.querySelector('summary').textContent=section.querySelector('[name=questionLabel]').value.trim();
     }
+    toast('Upitnik je spremljen.');
   });
 
   let selectedBuyer='';
@@ -366,10 +372,11 @@
         :'<p class="note">Nema artikala koji odgovaraju postavljenim pravilima za ove odgovore. U Adminu provjeri poveznice odgovora sa skupinama ili šiframa artikala.</p>'}`;
   }
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form=event.target;
     if (form.id!=='qualification') return;
     event.preventDefault();
+    if (form.dataset.crmSaving) return;
     const data=Object.fromEntries(new FormData(form));
     const scope=selectedScope(form.elements);
     const {segment,customerGroup,activity}=scope;
@@ -401,15 +408,12 @@
         qualificationsByScope:{...entry.qualificationsByScope,[scopeKey(scope)]:qualification},
         ...(!customerGroup?{qualificationsByProgram:{...entry.qualificationsByProgram,[segment]:qualification}}:{}),
         ...(!entry.program||entry.program===segment?{program:segment,...(customerGroup&&!entry.customerGroup?{customerGroup,segment:customerGroup}:{})}:{})}:entry);
-    try {
+    $('#recommendation').innerHTML=emptyRecommendation();
+    const saved = await crmConfirmFormSave(form, () => {
       crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
       leads=updated;
-    } catch {
-      form.querySelector('[role=alert]').textContent='Odgovori se trenutačno ne mogu spremiti.';
-      return;
-    }
-    form.querySelector('[role=alert]').textContent='';
-    showResults(record,qualification,rules);
+    });
+    if (saved) showResults(record,qualification,rules);
   });
 
   document.addEventListener('click',event=>{

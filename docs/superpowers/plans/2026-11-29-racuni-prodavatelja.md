@@ -27,6 +27,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   uz uvezene termine iz Tabidooa te da odbijanje uklanja termin iz CRM poziva.
 - [x] Provjeriti potvrdu prodajnih poziva i poziva iz imenika, očuvanje
   bilješke pri sukobu i spremanje samo jednog zapisa pri ponovnom pokušaju.
+- [x] Provjeriti rokove preko vikenda, pragove i doseg prioriteta te
+  spremanje kvalifikacijskog upitnika i nastanak nacrta ponude za obje uloge.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze
