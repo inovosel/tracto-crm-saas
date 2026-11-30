@@ -46,6 +46,21 @@ kao pri prvom pokretanju. PostgreSQL ima vlastiti volumen i privatnu mrežu
 projekta. Za prijenos SQLite podataka slijedi pripremljeni postupak
 [migracije](../README.md#probni-prijenos-na-postgresql).
 
+## Paleta sučelja
+
+U privatnoj `.env` datoteci instance opcionalno postavi `CRM_THEME`.
+`tracto` je zadana plava paleta, `forest` koristi tamnozelene naglaske,
+a `indigo` indigo naglaske. Paleta se primjenjuje na prijavu, glavne
+gumbe i navigaciju CRM-a. Boje statusa i serija na grafovima ostaju
+vezane uz njihovo značenje.
+
+Nakon izmjene postavke ponovno pokreni Compose s istim ID-jem i direktorijem
+instance te s istim opcijama koje koristi ta instalacija.
+
+```sh
+scripts/compose-instance.sh tracto "$tracto_config_dir" up -d --wait
+```
+
 ## HTTPS i dodatna instanca
 
 Za sljedećeg klijenta stvori zaseban direktorij i upotrijebi novo ime

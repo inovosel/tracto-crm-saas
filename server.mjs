@@ -16,6 +16,14 @@ const accounts = createAccounts(storage);
 const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
+const themePalettes = new Map([
+  ['forest', { primary:'#12664f', 'nav-top':'#15372e', 'nav-bottom':'#0c231d', accent:'#80d3b7', focus:'#3d806b', surface:'#edf5f1' }],
+  ['indigo', { primary:'#4847a3', 'nav-top':'#2c2d51', 'nav-bottom':'#191a35', accent:'#b3b6ff', focus:'#6666b9', surface:'#f0f1fa' }],
+]);
+const palette = themePalettes.get(process.env.CRM_THEME?.trim());
+const themeCss = palette
+  ? ':root {\n' + Object.entries(palette).map(([token, color]) => `  --crm-theme-${token}: ${color};`).join('\n') + '\n}\n'
+  : '';
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
@@ -33,13 +41,17 @@ function databaseReady() {
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
-const login=`<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title><style>body{margin:0;font:16px system-ui;background:#eef4fa;color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:#0b4682}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:#087bf5;color:white;border:0;font-weight:bold}</style><main><h1>TRACTO CRM</h1><p>Pristup privatnom CRM prostoru.</p><form method="post" action="/login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button>Prijavi se</button></form><small>The Cleanest Choice</small></main></html>`;
+const login=`<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title><link rel="stylesheet" href="/crm-theme.css"><style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}</style><main><h1>TRACTO CRM</h1><p>Pristup privatnom CRM prostoru.</p><form method="post" action="/login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button>Prijavi se</button></form><small>The Cleanest Choice</small></main></html>`;
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
  const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
  if(p==='/healthz'){
    if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
    const ready=await databaseReady();
    return send(res,ready?200:503,{status:ready?'ok':'unavailable'});
+ }
+ if(p==='/crm-theme.css'&&(method==='GET'||method==='HEAD')){
+   res.writeHead(200,{'Content-Type':mime['.css'],'Content-Length':Buffer.byteLength(themeCss)});
+   return res.end(method==='HEAD' ? undefined : themeCss);
  }
  if(writeMethods.has(method)){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
  const session=await getSession(token);

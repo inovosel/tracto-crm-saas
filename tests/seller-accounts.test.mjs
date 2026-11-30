@@ -45,7 +45,7 @@ function seedLegacyDatabase(path) {
   }
 }
 
-async function isolatedCrm(t, seed = seedLegacyDatabase) {
+async function isolatedCrm(t, seed = seedLegacyDatabase, env = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'tracto-account-test-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const databasePath = join(directory, 'crm.sqlite');
@@ -56,7 +56,7 @@ async function isolatedCrm(t, seed = seedLegacyDatabase) {
   async function start() {
     const child = spawn(process.execPath, ['server.mjs'], {
       cwd: new URL('../', import.meta.url),
-      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '', ERACUNI_API_TOKEN: '' },
+      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '', ERACUNI_API_TOKEN: '', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let errorOutput = '';
@@ -785,4 +785,27 @@ test('account history applies event and Zagreb date filters before paging', asyn
   for (const query of ['?action=unknown','?from=2026-02-30','?from=2026-03-30&to=2026-03-29','?cursor=invalid']) {
     assert.equal((await crm.request(path+query,auth)).status,400);
   }
+});
+
+
+test('the configured CRM palette is available before login and supports HEAD', async t => {
+  const crm = await isolatedCrm(t, undefined, { CRM_THEME: 'forest' });
+  const stylesheet = await crm.request('/crm-theme.css');
+  assert.equal(stylesheet.status, 200);
+  assert.match(stylesheet.headers.get('content-type'), /^text\/css/);
+  assert.match(await stylesheet.text(), /--crm-theme-primary:\s*#12664f/);
+  const login = await crm.request('/login');
+  assert.match(await login.text(), /href="\/crm-theme\.css"/);
+  const head = await crm.request('/crm-theme.css', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const authenticated = await crm.request('/crm.html', { cookie: await crm.login(adminEmail, adminPassword) });
+  assert.match(await authenticated.text(), /href="\/crm-theme\.css"/);
+});
+
+test('an unknown CRM palette uses the default without reflecting the configuration', async t => {
+  const crm = await isolatedCrm(t, undefined, { CRM_THEME: 'unknown;} html { display:none }' });
+  const stylesheet = await crm.request('/crm-theme.css');
+  assert.equal(stylesheet.status, 200);
+  assert.equal(await stylesheet.text(), '');
 });

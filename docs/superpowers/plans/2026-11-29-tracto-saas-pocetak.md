@@ -48,6 +48,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Dodati provjeru starosti i SHA-256 zbroja najnovije dovršene kopije
   po instanci.
 - [ ] Aktivirati raspored kopija na VPS-u i provjeriti obnovu prve VPS kopije.
+- [x] Dodati odabir osnovne palete prijave i CRM sučelja po instanci.
 
 ## Provjere privatnosti prije produkcije
 

@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Svaka instalacija može odabrati zadanu TRACTO, zelenu ili indigo
+  paletu prijave i osnovnih CRM kontrola putem postavke `CRM_THEME`.
+
 - TRACTO Dashboard i prodajni pregled prikazuju imena povezanih računa
   uz prodajne profile, ciljeve i rezultate za obje uloge.
 
