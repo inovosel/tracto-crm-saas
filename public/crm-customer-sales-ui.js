@@ -45,7 +45,7 @@
         <div class="partner-plan-inputs">${months.map(({month,amounts})=>`<label class="field">${monthName(month)}
           <input type="number" name="month-${month}" min="0" max="999999999" step="0.01" inputmode="decimal" value="${amounts[2]??''}"></label>`).join('')}</div>
         <button class="btn blue small" type="submit">Spremi plan za ${years[2]}.</button>
-        <p role="alert" class="note" data-card-error></p>
+        <p role="alert" class="base-import-error"></p>
       </form>
     </details>
     <ol class="partner-sales-chart" aria-label="Usporedba prometa po istim mjesecima kroz tri godine">
@@ -160,7 +160,7 @@
             `<option value="${value}" ${record.brandFit?.[id]===value?'selected':''}>${label}</option>`).join('')}</select>`}</label>`).join('')}
         </fieldset>
         <button class="btn blue small" type="submit">Spremi podatke kartice</button>
-        <p role="alert" class="note" data-card-error></p>
+        <p role="alert" class="base-import-error"></p>
       </form></details>`;
   }
 
@@ -226,12 +226,14 @@
   document.addEventListener('visibilitychange',refreshCalendarYear);
   window.setInterval(refreshCalendarYear,60000);
 
-  document.addEventListener('submit',event => {
+  document.addEventListener('submit',async event => {
     const form = event.target;
     const planForm = form.id === 'customer-monthly-plan';
     if (!planForm && form.id !== 'customer-sales-settings') return;
     event.preventDefault();
-    const record = leads.find(entry=>String(entry.id)===form.dataset.id && crmStage(entry)==='customer');
+    if (form.dataset.crmSaving) return;
+    const current = readStore('tracto_demo_leads',leads);
+    const record = current.find(entry=>String(entry.id)===form.dataset.id && crmStage(entry)==='customer');
     if (!record) return;
     const values = new FormData(form);
     let changes;
@@ -253,17 +255,14 @@
         if (['check','opportunity','na'].includes(fit)) brandFit[id] = fit;
         else delete brandFit[id];
       }
-      changes = {brandFit,deliveryAddress:record.deliveryAddress||'',
+      changes = {brandFit,
         purchaseCadence:values.get('purchaseCadence')==='seasonal'?'seasonal':''};
     }
-    try {
-      const current = readStore('tracto_demo_leads',leads);
-      crmStore.setItem('tracto_demo_leads',JSON.stringify(current.map(entry=>entry.id===record.id?{...entry,...changes}:entry)));
-    } catch {
-      form.querySelector('[data-card-error]').textContent = 'Podaci se trenutačno ne mogu spremiti.';
-      return;
-    }
-    Object.assign(record,changes);
+    const updated = current.map(entry=>entry===record?{...entry,...changes}:entry);
+    if (!await crmConfirmFormSave(form, () => {
+      crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
+      leads=updated;
+    })) return;
     crmRequestRender();
     if (planForm) document.querySelector('.partner-plan summary')?.focus();
     toast(planForm?'Mjesečni plan je spremljen.':'Podaci kartice su spremljeni.');

@@ -119,27 +119,33 @@
       <form id="partner-lead-profile" data-id="${esc(record.id)}">
         ${crmLeadProfileFields(record,true)}
         <button type="submit" class="btn blue small">Spremi prodajni potencijal</button>
-        <p class="note" role="alert"></p>
+        <p class="base-import-error" role="alert"></p>
       </form>
     </section>`;
   }
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form=event.target;
     if (form.id!=='partner-lead-profile') return;
     event.preventDefault();
+    if (form.dataset.crmSaving) return;
+    let change;
     try {
-      const change=crmReadLeadProfile(Object.fromEntries(new FormData(form)));
-      const current=readStore('tracto_demo_leads',leads);
-      const record=current.find(entry=>String(entry.id)===form.dataset.id && ['lead','customer'].includes(crmStage(entry)));
-      if (!record) return;
-      const updated=current.map(entry=>entry===record?{...entry,...change}:entry);
-      crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
-      leads=updated;
-      crmRequestRender();
-      toast('Prodajni potencijal je spremljen.');
+      change=crmReadLeadProfile(Object.fromEntries(new FormData(form)));
     } catch (error) {
       form.querySelector('[role=alert]').textContent=error.message;
+      return;
+    }
+    const current=readStore('tracto_demo_leads',leads);
+    const record=current.find(entry=>String(entry.id)===form.dataset.id && ['lead','customer'].includes(crmStage(entry)));
+    if (!record) return;
+    const updated=current.map(entry=>entry===record?{...entry,...change}:entry);
+    if (await crmConfirmFormSave(form, () => {
+      crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
+      leads=updated;
+    })) {
+      crmRequestRender();
+      toast('Prodajni potencijal je spremljen.');
     }
   });
 
@@ -180,20 +186,23 @@
         <p class="note">Jedinično nakon rabata: <strong data-crm-final>${crmProductPricing.display(terms)}</strong></p>
         <button type="submit" class="btn soft small">Spremi cijenu i rabat</button>
         <p role="status" class="note" data-partner-price-status></p>
+        <p role="alert" class="base-import-error"></p>
       </form>
     </details>`;
   }
 
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form=event.target;
     if (!form.matches('[data-partner-price]')) return;
     event.preventDefault();
+    if (form.dataset.crmSaving) return;
     const id=Number(form.dataset.partnerPrice);
     const partnerId=form.closest('.partner-products').dataset.partnerId;
     const status=form.querySelector('[data-partner-price-status]');
+    status.textContent='';
     const terms=crmProductPricing.read(form.elements.base.value,form.elements.discount.value);
     if (!terms) {
-      status.textContent='Unesi cijenu bez PDV-a i rabat od 0 do 100 %.';
+      form.querySelector('[role=alert]').textContent='Unesi cijenu bez PDV-a i rabat od 0 do 100 %.';
       return;
     }
     const current=readStore('tracto_demo_leads',leads);
@@ -203,13 +212,10 @@
     if (terms.basePrice===null) delete productPricing[id];
     else productPricing[id]={basePrice:terms.basePrice,discountRate:terms.discountRate};
     const next=current.map(entry=>entry===record?{...record,productPricing}:entry);
-    try {
+    if (!await crmConfirmFormSave(form, () => {
       crmStore.setItem('tracto_demo_leads',JSON.stringify(next));
       leads=next;
-    } catch {
-      status.textContent='Cijena i rabat trenutačno se ne mogu spremiti.';
-      return;
-    }
+    })) return;
     form.closest('details').querySelector('summary').textContent=pricingSummary(terms);
     status.textContent=terms.basePrice===null?'Cijena je uklonjena.':'Cijena i rabat su spremljeni.';
   });
@@ -248,7 +254,7 @@
         <input type="search" data-partner-product-search autocomplete="off" placeholder="Traži po nazivu, šifri ili brendu">
       </label>
       <div data-partner-product-results></div>
-      <p class="note" role="alert"></p>
+      <p class="base-import-error" role="alert" data-partner-products-error></p>
       <h3>Naručeno od Tracta · ${ordered.length}</h3>
       ${ordered.length?tiles(ordered):'<p class="note">Još nema artikala u povezanim narudžbama.</p>'}
       <h3>Poslane ponude · bez narudžbe · ${offered.length}</h3>
@@ -297,15 +303,15 @@
       :'<p class="note">Nema novih proizvoda koji odgovaraju pretrazi.</p>';
   });
 
-  document.addEventListener('click',event=>{
+  document.addEventListener('click',async event=>{
     const button=event.target.closest('[data-partner-product], [data-partner-document]');
     if (!button) return;
     const section=button.closest('.partner-products');
-    const selection=selectedProducts(section);
     if (button.dataset.partnerDocument) {
-      crmDocumentFromProducts(section.dataset.partnerId,[...selection],button.dataset.partnerDocument);
+      crmDocumentFromProducts(section.dataset.partnerId,[...selectedProducts(section)],button.dataset.partnerDocument);
       return;
     }
+    if (section.dataset.savingProducts) return;
     const current=readStore('tracto_demo_leads',leads);
     const record=current.find(entry=>String(entry.id)===section.dataset.partnerId && ['lead','customer'].includes(crmStage(entry)));
     if (!record) return;
@@ -316,17 +322,30 @@
       if (!findProduct(id)) return;
       used.add(id);
     } else used.delete(id);
-    const updated={...record,usedProductIds:[...used]};
+    const error=section.querySelector('[data-partner-products-error]');
+    error.textContent='';
+    section.dataset.savingProducts='true';
+    button.disabled=true;
     try {
-      const next=current.map(entry=>entry===record?updated:entry);
+      const next=current.map(entry=>entry===record?{...record,usedProductIds:[...used]}:entry);
       crmStore.setItem('tracto_demo_leads',JSON.stringify(next));
       leads=next;
+      if (!await crmStore.flush()) {
+        error.textContent='Spremanje popisa nije potvrđeno. Provjeri obavijest o spremanju ili pokušaj ponovno.';
+        return;
+      }
     } catch {
-      section.querySelector('[role=alert]').textContent='Promjena se trenutačno ne može spremiti.';
+      error.textContent='Promjena se trenutačno ne može spremiti.';
       return;
+    } finally {
+      delete section.dataset.savingProducts;
+      button.disabled=false;
     }
+    if (!section.isConnected) return;
+    const updated=leads.find(entry=>entry.id===record.id);
+    if (!updated) return;
     const parent=section.parentElement;
-    section.outerHTML=partnerProducts(updated,selection);
+    section.outerHTML=partnerProducts(updated,selectedProducts(section));
     const refreshed=parent.querySelector('.partner-products');
     updateProductActions(refreshed);
     refreshed.querySelector('[data-partner-product-search]').focus();

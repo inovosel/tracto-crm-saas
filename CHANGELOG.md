@@ -2,6 +2,12 @@
 
 ## U pripremi
 
+- Kartica partnera prikazuje potvrdu spremanja cijene i rabata,
+  mjesečnog plana, ritma kupnje, prodajnih prilika i godišnjeg plana
+  nakon odgovora poslužitelja. Privremena greška zadržava unos.
+  Dodavanje i uklanjanje proizvoda koje kupac koristi zadržava
+  odabir za ponudu i čeka potvrdu spremanja.
+
 - Ručni unos artikla i uklanjanje objave iz odjeljka Novo u ponudi
   čekaju potvrdu poslužitelja. Ponovni pokušaj nakon privremene greške
   sprema isti artikl, a uklanjanjem objave artikl ostaje u katalogu.
