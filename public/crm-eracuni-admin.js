@@ -1,4 +1,5 @@
 (() => {
+  const language = window.TractoCrmLanguage;
   const setup = 'Za provjeru popuni navedene postavke na serveru i ponovno izradi CRM kontejner.';
   const messages = new Map([
     ['ready', ['Veza još nije provjerena', 'Provjera čita jedan artikl prema šifri postavljenoj na serveru.']],
@@ -20,20 +21,20 @@
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
     const [title, description] = message();
-    return `<section class="card partner-card-section crm-eracuni-panel" data-eracuni-panel aria-labelledby="eracuni-settings-heading">
+    return `<section class="card partner-card-section crm-eracuni-panel" data-eracuni-panel ${language.region()} aria-labelledby="eracuni-settings-heading">
       <h2 id="eracuni-settings-heading">e-računi</h2>
       <div class="crm-eracuni-status" role="status" aria-atomic="true">
-        <strong data-eracuni-status-title>${title}</strong>
-        <span data-eracuni-status-text>${description}</span>
+        <strong data-eracuni-status-title ${language.textMarker(title)}>${esc(language.text(title))}</strong>
+        <span data-eracuni-status-text ${language.textMarker(description)}>${esc(language.text(description))}</span>
       </div>
-      <button type="button" class="btn blue" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>Provjeri vezu s e-računima</button>
-      <h3>Postavljanje na serveru</h3>
-      <p>U privatnu datoteku <code>.env</code> unesi podatke iz e-računa i šifru artikla za provjeru.</p>
+      <button type="button" class="btn blue" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>${language.span('Provjeri vezu s e-računima')}</button>
+      <h3>${language.span('Postavljanje na serveru')}</h3>
+      <p>${language.span('U privatnu datoteku ')}<code>.env</code>${language.span(' unesi podatke iz e-računa i šifru artikla za provjeru.')}</p>
       <dl class="crm-eracuni-config">
-        <div><dt>API korisničko ime</dt><dd><code>ERACUNI_API_USERNAME</code></dd></div>
-        <div><dt>API tajni ključ</dt><dd><code>ERACUNI_API_SECRET_KEY</code></dd></div>
-        <div><dt>API token tvrtke</dt><dd><code>ERACUNI_API_TOKEN</code></dd></div>
-        <div><dt>Šifra postojećeg artikla</dt><dd><code>ERACUNI_PROBE_PRODUCT_CODE</code></dd></div>
+        <div><dt>${language.span('API korisničko ime')}</dt><dd><code>ERACUNI_API_USERNAME</code></dd></div>
+        <div><dt>${language.span('API tajni ključ')}</dt><dd><code>ERACUNI_API_SECRET_KEY</code></dd></div>
+        <div><dt>${language.span('API token tvrtke')}</dt><dd><code>ERACUNI_API_TOKEN</code></dd></div>
+        <div><dt>${language.span('Šifra postojećeg artikla')}</dt><dd><code>ERACUNI_PROBE_PRODUCT_CODE</code></dd></div>
       </dl>
     </section>`;
   }
@@ -43,8 +44,8 @@
     const section = document.querySelector('[data-eracuni-panel]');
     if (!section) return;
     const [title, description] = message();
-    section.querySelector('[data-eracuni-status-title]').textContent = title;
-    section.querySelector('[data-eracuni-status-text]').textContent = description;
+    language.setText(section.querySelector('[data-eracuni-status-title]'),title);
+    language.setText(section.querySelector('[data-eracuni-status-text]'),description);
     section.querySelector('[data-eracuni-check]').disabled = next === 'checking';
   }
 

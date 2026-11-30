@@ -51,6 +51,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Dodati odabir osnovne palete prijave i CRM sučelja po instanci.
 - [x] Dodati lokalni odabir jezika i engleski prijevod navigacije,
   zaglavlja i globalne pretrage.
+- [x] Prevesti pravila prioriteta, postavke e-računa i poruke provjere veze.
 - [ ] Prevesti ostale CRM module i poruke po poslovnim tokovima.
 
 ## Provjere privatnosti prije produkcije

@@ -47,8 +47,58 @@
     'Super administrator': 'Super administrator',
     'Prodavatelj': 'Seller',
     'Jezik sučelja': 'Interface language',
-    'Jezik se pamti u ovom pregledniku. Engleski je zasad dostupan za izbornik, zaglavlje i globalnu pretragu.':
-      'The language is saved in this browser. English currently covers navigation, the header and global search.',
+    'Jezik se pamti u ovom pregledniku. Engleski je dostupan za izbornik, zaglavlje, globalnu pretragu i dio Postavki.':
+      'The language is saved in this browser. English is available for navigation, the header, global search and some settings.',
+    'Pravila prioriteta': 'Priority rules',
+    'Postavke za buduće povezivanje': 'Settings for future automation',
+    'Redoviti kontakt s kupcem': 'Regular customer follow-up',
+    'Broj dana od prethodnog kontakta': 'Days since the last contact',
+    'Interval kontakta u danima': 'Customer follow-up interval in days',
+    'Ponovno javljanje nakon ponude': 'Follow-up after a quote',
+    'Broj radnih dana nakon slanja': 'Business days after sending the quote',
+    'Interval nakon ponude': 'Quote follow-up interval in days',
+    'Prvi kontakt za novi upit': 'First contact for a new enquiry',
+    'Željeni rok obrade novog potencijalnog kupca': 'Target response time for a new prospect',
+    'Rok za novi upit': 'New enquiry response time in days',
+    'dana': 'days',
+    'Spremi postavke': 'Save settings',
+    'Intervali se spremaju u CRM bazu.': 'These intervals are saved in the CRM database.',
+    'Intervali spremljeni za buduću automatiku': 'Intervals saved for future automation',
+    'Veza još nije provjerena': 'Connection has not been checked',
+    'Provjera čita jedan artikl prema šifri postavljenoj na serveru.':
+      'The check looks up one product using the code configured on the server.',
+    'Veza nije postavljena': 'The connection is not configured',
+    'Za provjeru popuni navedene postavke na serveru i ponovno izradi CRM kontejner.':
+      'To run the check, configure the settings below on the server and recreate the CRM container.',
+    'Provjera veze je u tijeku…': 'Checking the connection…',
+    'Veza je potvrđena': 'Connection verified',
+    'e-računi su vratili traženi artikl.': 'e-računi returned the requested product.',
+    'Provjera nije pokrenuta': 'The check did not start',
+    'e-računi nisu prihvatili API prijavu': 'e-računi rejected the API credentials',
+    'Provjeri API korisničko ime i API tajni ključ za isti račun u datoteci .env.':
+      'In the .env file, check that the API username and secret key belong to the same account.',
+    'Artikl nije pronađen u e-računima': 'Product not found in e-računi',
+    'U .env prekopiraj šifru postojećeg artikla iz iste tvrtke u ERACUNI_PROBE_PRODUCT_CODE.':
+      'In .env, set ERACUNI_PROBE_PRODUCT_CODE to the code of an existing product from the same company.',
+    'e-računi su odbili provjeru': 'e-računi rejected the check',
+    'Provjeri vjerodajnice, ovlasti za artikle i šifru artikla.':
+      'Check the credentials, product permissions and product code.',
+    'Veza trenutačno nije dostupna': 'The connection is temporarily unavailable',
+    'Pokušaj ponovno.': 'Try again.',
+    'Odgovor e-računa nije očekivan': 'Unexpected response from e-računi',
+    'Provjeri šifru provjernog artikla.': 'Check the product code used for the connection test.',
+    'Za provjeru je potrebna prijava': 'Sign in to check the connection',
+    'Prijavi se kao super administrator.': 'Sign in as a super administrator.',
+    'Provjera nije dovršena': 'The check could not be completed',
+    'Provjeri vezu s e-računima': 'Check the e-računi connection',
+    'Postavljanje na serveru': 'Server configuration',
+    'U privatnu datoteku ': 'In the private ',
+    ' unesi podatke iz e-računa i šifru artikla za provjeru.':
+      ' file, enter the e-računi credentials and the product code used for the check.',
+    'API korisničko ime': 'API username',
+    'API tajni ključ': 'API secret key',
+    'API token tvrtke': 'Company API token',
+    'Šifra postojećeg artikla': 'Existing product code',
   };
   let language = 'hr';
   try {
@@ -58,7 +108,12 @@
 
   const current = () => language;
   const text = label => language === 'en' && Object.hasOwn(english,label) ? english[label] : label;
-  const span = label => `<span data-crm-text="${esc(label)}">${esc(text(label))}</span>`;
+  const textMarker = label => `data-crm-text="${esc(label)}"`;
+  const span = label => `<span ${textMarker(label)}>${esc(text(label))}</span>`;
+  function setText(element,label) {
+    element.dataset.crmText = label;
+    element.textContent = text(label);
+  }
   const attributes = { 'aria-label':'aria', title:'title', placeholder:'placeholder' };
   const attr = (name,label) => `data-crm-${attributes[name]}="${esc(label)}" ${name}="${esc(text(label))}"`;
   const region = () => `data-crm-lang lang="${language}"`;
@@ -66,7 +121,8 @@
   function apply() {
     for (const element of document.querySelectorAll('[data-crm-lang]')) element.lang = language;
     for (const element of document.querySelectorAll('[data-crm-text]')) {
-      element.textContent = text(element.dataset.crmText);
+      const translated = text(element.dataset.crmText);
+      if (element.textContent !== translated) element.textContent = translated;
     }
     for (const [name,suffix] of Object.entries(attributes)) {
       for (const element of document.querySelectorAll('[data-crm-'+suffix+']')) {
@@ -83,7 +139,7 @@
           <option value="en" lang="en" ${language==='en'?'selected':''}>English</option>
         </select>
       </label>
-      <p class="note" id="crm-language-help">${span('Jezik se pamti u ovom pregledniku. Engleski je zasad dostupan za izbornik, zaglavlje i globalnu pretragu.')}</p>
+      <p class="note" id="crm-language-help">${span('Jezik se pamti u ovom pregledniku. Engleski je dostupan za izbornik, zaglavlje, globalnu pretragu i dio Postavki.')}</p>
     </section>`;
   }
 
@@ -95,5 +151,5 @@
     apply();
   });
 
-  window.TractoCrmLanguage = { current,text,span,attr,region,apply,panel };
+  window.TractoCrmLanguage = { current,text,textMarker,span,setText,attr,region,apply,panel };
 })();

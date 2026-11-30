@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Engleski prijevod obuhvaća pravila prioriteta i postavke e-računa.
+  Status provjere veze prati odabrani jezik i tijekom provjere.
+
 - Postavke pamte odabir hrvatskog ili engleskog u pregledniku. Engleski
   je dostupan u navigaciji, zaglavlju i globalnoj pretrazi.
 

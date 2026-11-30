@@ -3,29 +3,37 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
+const languageSource = readFileSync(new URL('../public/crm-language.js', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../public/crm-eracuni-admin.js', import.meta.url), 'utf8');
 
-function mount({ configured, fetch }) {
+function mount({ configured, fetch, language = 'hr' }) {
   const window = { crmCanManageAccounts: true, crmERacuniConfigured: configured };
-  let click;
+  const listeners = new Map();
   let nodes;
   function render() {
     const markup = window.TractoERacuniAdmin.panel();
     nodes = Object.fromEntries(['[data-eracuni-check]', '[data-eracuni-status-title]', '[data-eracuni-status-text]']
-      .map(selector => [selector, { textContent: '', disabled: false }]));
+      .map(selector => [selector, { dataset: {}, textContent: '', disabled: false }]));
     return markup;
   }
-  runInNewContext(source, {
-    window, fetch,
+  const context = {
+    window, fetch, esc: value => String(value ?? '').replaceAll('"','&quot;'),
+    localStorage: { getItem: () => language, setItem() {} },
     document: {
-      addEventListener(_, listener) { click = listener; },
+      addEventListener(type, listener) { listeners.set(type,listener); },
       querySelector: () => ({ querySelector: selector => nodes[selector] }),
+      querySelectorAll: selector => selector === '[data-crm-text]'
+        ? Object.values(nodes).filter(node => Object.hasOwn(node.dataset,'crmText'))
+        : [],
     },
-  });
+  };
+  runInNewContext(languageSource, context);
+  runInNewContext(source, context);
   return {
     render,
     get status() { return nodes['[data-eracuni-status-title]'].textContent; },
-    click: () => click({ target: { closest: () => nodes['[data-eracuni-check]'] } }),
+    click: () => listeners.get('click')({ target: { closest: () => nodes['[data-eracuni-check]'] } }),
+    changeLanguage: value => listeners.get('change')({ target: { id:'crm-language', value } }),
   };
 }
 
@@ -59,4 +67,25 @@ test('the admin panel explains which settings to check after a provider login re
   await ui.click();
   assert.equal(ui.status, 'e-računi nisu prihvatili API prijavu');
   assert.match(ui.render(), /API korisničko ime i API tajni ključ/);
+});
+
+
+test('the connection check follows language changes while a request is running', async () => {
+  let reply;
+  let requests = 0;
+  const ui = mount({ configured: true, language: 'en', fetch: () => {
+    requests++;
+    return new Promise(resolve => { reply = resolve; });
+  } });
+  assert.match(ui.render(), /Connection has not been checked/);
+  const check = ui.click();
+  assert.equal(ui.status, 'Checking the connection…');
+  ui.changeLanguage('hr');
+  assert.equal(ui.status, 'Provjera veze je u tijeku…');
+  reply({ status: 503, json: async () => ({ result: 'unavailable' }) });
+  await check;
+  assert.equal(ui.status, 'Veza trenutačno nije dostupna');
+  ui.changeLanguage('en');
+  assert.equal(ui.status, 'The connection is temporarily unavailable');
+  assert.equal(requests, 1);
 });
