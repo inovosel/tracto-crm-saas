@@ -137,6 +137,8 @@ evidentira na serveru.
 
 ## SQLite sigurnosna kopija i obnova
 
+Za kopije izrađene rasporedom koristi [postupak obnove po instanci](docs/instalacije-na-vps-u.md#probna-obnova-automatske-kopije).
+
 Kopija se može izraditi dok CRM radi. Sadrži poslovne podatke, račune,
 hashove lozinki i audit, bez aktivnih sesija. Za svaku naredbu na izvoru
 koristi isti Compose projekt i datoteke kojima je instalacija pokrenuta.

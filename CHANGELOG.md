@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana je obnova raspoređenih kopija za obje baze uz SHA-256 provjeru
+  prije obnove i zaštitu od prepisivanja odredišne baze.
+
 - Dodana je naredba za raspoređene SQLite i PostgreSQL kopije po instanci.
   Dovršene kopije sprema u privatne mape uz SHA-256 i upute za systemd na VPS-u.
 

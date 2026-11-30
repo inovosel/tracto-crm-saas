@@ -41,6 +41,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 
 - [x] Pripremiti raspoređene kopije SQLite i PostgreSQL baza po instanci,
   provjeriti integritet i dokumentirati aktivaciju na VPS-u.
+- [x] Provjeriti obnovu raspoređenih SQLite i PostgreSQL kopija u izdvojenoj
+  instalaciji i odbiti oštećenu kopiju i zauzeto odredište.
 - [ ] Aktivirati raspored kopija na VPS-u i provjeriti obnovu prve VPS kopije.
 
 ## Provjere privatnosti prije produkcije

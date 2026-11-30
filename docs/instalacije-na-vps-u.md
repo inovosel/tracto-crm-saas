@@ -138,3 +138,40 @@ sudo journalctl -u tracto-backup.service -n 30
 sudo systemctl enable --now tracto-backup.timer
 systemctl list-timers tracto-backup.timer
 ```
+
+### Probna obnova automatske kopije
+
+Pripremi zasebnu instancu `tracto-proba` prema gornjim uputama s vlastitim
+direktorijem konfiguracije, slobodnim portom i zasebnim volumenom. Za probu
+koristi lokalnu adresu i ostavi vjerodajnice vanjskih integracija praznima.
+Postavi putanju do dovršene kopije koju je ispisala naredba za izradu.
+
+```sh
+kopija=/srv/backups/tracto/ODABRANA_KOPIJA
+proba=/srv/tracto/tracto-proba
+```
+
+Za SQLite najprije izgradi sliku CRM-a, zatim obnovi bazu i pokreni
+aplikaciju.
+
+```sh
+scripts/compose-instance.sh tracto-proba "$proba" build crm
+scripts/restore-instance.sh tracto-proba "$proba" "$kopija"
+scripts/compose-instance.sh tracto-proba "$proba" up -d --wait
+```
+
+Za PostgreSQL pokreni samo servis baze prije obnove. CRM pokreni nakon
+uspješne obnove.
+
+```sh
+scripts/compose-instance.sh tracto-proba "$proba" --postgres up -d --wait postgres
+scripts/restore-instance.sh tracto-proba "$proba" "$kopija" --postgres
+scripts/compose-instance.sh tracto-proba "$proba" --postgres up -d --build --wait
+```
+
+Skripta provjerava SHA-256 zbroj prije učitavanja arhive. Obnova zahtijeva
+prazan SQLite volumen ili praznu PostgreSQL CRM shemu. Nakon pokretanja
+prijavi se računom iz kopije i provjeri poslovne zapise i povijest
+izvoza. Ako instalacija koristi zasebne referentne datoteke, pripremi
+`instance-data/` iz zasebne kopije i dodaj `--source-data` pri pokretanju
+CRM-a.

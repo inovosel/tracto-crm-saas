@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = ROOT / 'scripts' / 'compose-instance.sh'
 PG_BACKUP = ROOT / 'scripts' / 'postgres-backup.sh'
 SCHEDULED_BACKUP = ROOT / 'scripts' / 'backup-instance.sh'
+RESTORE = ROOT / 'scripts' / 'restore-instance.sh'
 STATE = '/api/crm/state'
 
 
@@ -119,7 +120,15 @@ def scheduled_backup(project, directory):
     return archive
 
 
-def verify_scheduled_sqlite(source, expected, temporary):
+def restore(project, archive, check=True):
+    name, config, postgres = project
+    arguments = [str(RESTORE), name, str(config), str(archive.parent)]
+    if postgres:
+        arguments.append('--postgres')
+    return subprocess.run(arguments, check=check, capture_output=not check, text=True)
+
+
+def verify_scheduled_sqlite(source, base, cookie, expected, temporary, suffix):
     directory = temporary / 'scheduled sqlite backups'
     first = scheduled_backup(source, directory)
     second = scheduled_backup(source, directory)
@@ -135,7 +144,32 @@ def verify_scheduled_sqlite(source, expected, temporary):
                             capture_output=True, text=True)
     assert failed.returncode != 0 and not failed.stdout
     assert set(directory.iterdir()) == published
-    print('PASS scheduled SQLite backups are private, checksummed, unique and omit sessions', flush=True)
+
+    target = (f'test-{suffix}-sqlite-restore', temporary / 'sqlite restore config', False)
+    restored_base = prepare(target[1], 'restore', available_ports()[0])
+    expected_state = snapshot(base, cookie)
+    try:
+        corrupt = temporary / 'corrupt sqlite backup'
+        corrupt.mkdir()
+        corrupt_archive = corrupt / second.name
+        corrupt_archive.write_bytes(second.read_bytes() + b'corruption')
+        (corrupt / 'SHA256SUMS').write_bytes((second.parent / 'SHA256SUMS').read_bytes())
+        missing_config = (target[0], temporary / 'missing config', False)
+        refusal = restore(missing_config, corrupt_archive, check=False)
+        assert refusal.returncode != 0 and 'SHA-256' in refusal.stderr, refusal.stderr
+
+        compose(*target, 'build', 'crm')
+        restore(target, second)
+        compose(*target, 'up', '-d', '--wait', '--wait-timeout', '60', 'crm')
+        assert request(restored_base, STATE, headers={'Cookie': cookie})[0] == 401
+        restored_cookie = login(restored_base, 'alpha', 303)
+        assert snapshot(restored_base, restored_cookie) == expected_state
+        saved = save_marker(restored_base, restored_cookie, 'after restore')
+        assert restore(target, second, check=False).returncode != 0
+        assert snapshot(restored_base, restored_cookie)['state']['tracto_demo_activities'] == saved
+        print('PASS SQLite restores intact backups and rejects corrupted copies and occupied targets', flush=True)
+    finally:
+        compose(*target, 'down', '-v', '--rmi', 'local', '--timeout', '2', check=False)
 
 
 def verify_postgres_restore(source, base, cookie, temporary, suffix):
@@ -175,7 +209,7 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
         invalid = temporary / 'invalid.dump'
         invalid.write_text('invalid archive')
         assert backup('restore', target, invalid, check=False).returncode != 0
-        backup('restore', target, archive)
+        restore(target, archive)
         compose(*target, 'up', '-d', '--build', '--wait', '--wait-timeout', '60', 'crm')
         assert request(restored_base, STATE, headers={'Cookie': cookie})[0] == 401
         restored_cookie = login(restored_base, 'beta', 303)
@@ -183,7 +217,7 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
         assert exports(restored_base, restored_cookie) == expected_exports
         status, _, body = request(restored_base, '/api/admin/sellers', headers={'Cookie': restored_cookie})
         assert status == 200 and seller in json.loads(body)['sellers']
-        assert backup('restore', target, archive, check=False).returncode != 0
+        assert restore(target, archive, check=False).returncode != 0
         assert snapshot(restored_base, restored_cookie) == expected_state
         print('PASS PostgreSQL live backup and restore preserve state, accounts and audit without old sessions', flush=True)
     finally:
@@ -192,6 +226,7 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
 
 def main():
     assert SCHEDULED_BACKUP.is_file(), 'Scheduled backup launcher is missing'
+    assert RESTORE.is_file(), 'Scheduled restore launcher is missing'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--postgres-beta', action='store_true')
     postgres_beta = parser.parse_args().postgres_beta
@@ -224,7 +259,7 @@ def main():
             assert snapshot(alpha, alpha_cookie)['state']['tracto_demo_activities'] == alpha_marker
             assert snapshot(beta, beta_cookie)['state']['tracto_demo_activities'] == beta_marker
             print('PASS separate credentials, sessions, reference files and persistent state', flush=True)
-            verify_scheduled_sqlite(projects[0], alpha_marker, Path(tmp))
+            verify_scheduled_sqlite(projects[0], alpha, alpha_cookie, alpha_marker, Path(tmp), suffix)
             if postgres_beta:
                 verify_postgres_restore(projects[1], beta, beta_cookie, Path(tmp), suffix)
         finally:
