@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Mjesečni pregled prodaje razlikuje nedostajući unos od unesene
+  nule za svaki pokazatelj i zbraja novčane iznose u centima. Graf
+  prekida liniju ponuda u mjesecima bez unosa. Promjena godine
+  zadržava otvorenu tablicu, fokus i poziciju pomicanja.
+
 - Karta prometa provjerava datume i zbraja valjane stavke u centima.
   Ručni datumi ostaju odabrani pri prelasku na vlastito razdoblje,
   a odabir regije tipkovnicom zadržava fokus.
