@@ -15,6 +15,53 @@ export class AccountRequestError extends Error {
   }
 }
 
+const activityPageSize = 50;
+const activityActions = new Set([
+  'login','logout','created','updated','deactivated','reactivated','profile_linked','profile_unlinked','profile_changed',
+]);
+const activityDayLength = 86_400_000;
+const activityDayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone:'Europe/Zagreb', calendar:'gregory', year:'numeric', month:'numeric', day:'numeric', era:'short',
+});
+
+function activityDate(value) {
+  if (!value) return null;
+  const date = Date.parse(value+'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date) ||
+      new Date(date).toISOString().slice(0,10)!==value) {
+    throw new AccountRequestError(400,'Unesi valjani datum.');
+  }
+  return date;
+}
+
+function zagrebDayStart(utcDay) {
+  const date = new Date(utcDay);
+  const target = date.getUTCFullYear()*10000+(date.getUTCMonth()+1)*100+date.getUTCDate();
+  let before = utcDay-activityDayLength, after = utcDay+activityDayLength;
+  // Find the first instant of the local date even when daylight saving changes its length.
+  while (after-before>1) {
+    const middle = Math.floor((before+after)/2);
+    const parts = Object.fromEntries(activityDayFormat.formatToParts(middle).map(({type,value})=>[type,value]));
+    const year = parts.era==='BC'?1-Number(parts.year):Number(parts.year);
+    if (year*10000+Number(parts.month)*100+Number(parts.day)<target) before=middle;
+    else after=middle;
+  }
+  return after;
+}
+
+function activityCursor(value) {
+  if (!value) return null;
+  try {
+    if (!/^[\w-]{1,320}$/.test(value)) throw new Error();
+    const cursor = JSON.parse(Buffer.from(value,'base64url').toString('utf8'));
+    if (Array.isArray(cursor) && cursor.length===3 && Number.isSafeInteger(cursor[0]) &&
+        [0,1].includes(cursor[1]) && typeof cursor[2]==='string' && /^[\w-]{1,128}$/.test(cursor[2])) return cursor;
+  } catch {
+    // Malformed cursors use the same response as unrecognized cursor fields.
+  }
+  throw new AccountRequestError(400,'Poveznica za starije događaje nije valjana.');
+}
+
 function transact(db, operation) {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -186,22 +233,44 @@ export function createAccounts(store) {
       return db.run('INSERT INTO account_session_audit(id,account_id,action,occurred_at) VALUES (?,?,?,?)',
         randomUUID(), accountId, action, occurredAt);
     },
-    async listActivity() {
-      const activity = await store.all(`
+    async listActivity(params) {
+      const action=params.get('action')||'';
+      if (action && !activityActions.has(action)) throw new AccountRequestError(400,'Vrsta događaja nije valjana.');
+      const from=activityDate(params.get('from')),to=activityDate(params.get('to'));
+      if (from!==null && to!==null && from>to) throw new AccountRequestError(400,'Datum početka ne smije biti nakon završetka.');
+      const filters=[], values=[];
+      if (action) { filters.push('action=?'); values.push(action); }
+      if (from!==null) { filters.push('occurred_at>=?'); values.push(zagrebDayStart(from)); }
+      if (to!==null) { filters.push('occurred_at<?'); values.push(zagrebDayStart(to+activityDayLength)); }
+      const before=activityCursor(params.get('cursor'));
+      const slice = (source,table,columns,key) => {
+        const conditions = [...filters];
+        if (before) conditions.push(`(occurred_at,${source},${key} COLLATE ${binaryCollation}) < (?,?,?)`);
+        const where = conditions.length?`WHERE ${conditions.join(' AND ')}`:'';
+        return `SELECT ${key} AS event_id, ${columns}, ${source} AS source, action, occurred_at
+          FROM ${table} ${where} ORDER BY occurred_at DESC,${key} COLLATE ${binaryCollation} DESC LIMIT ${activityPageSize+1}`;
+      };
+      const args = [...values,...(before||[])];
+      const rows = await store.all(`
         WITH management AS (
-          SELECT CAST(id AS TEXT) AS event_id, actor_id, seller_id AS account_id, action, occurred_at
-          FROM seller_account_audit ORDER BY occurred_at DESC,id DESC LIMIT 50
+          ${slice(1,'seller_account_audit','actor_id, seller_id AS account_id','CAST(id AS TEXT)')}
         ), access_events AS (
-          SELECT id AS event_id, account_id AS actor_id, account_id, action, occurred_at
-          FROM account_session_audit ORDER BY occurred_at DESC,id DESC LIMIT 50
+          ${slice(0,'account_session_audit','account_id AS actor_id, account_id','id')}
         ), recent AS (
           SELECT * FROM management UNION ALL SELECT * FROM access_events
         )
-        SELECT actor.name AS "actorName", account.name AS "accountName", recent.action, recent.occurred_at AS "occurredAt"
+        SELECT actor.name AS "actorName", account.name AS "accountName", recent.action, recent.occurred_at AS "occurredAt",
+          recent.source,recent.event_id
         FROM recent JOIN users actor ON actor.id=recent.actor_id JOIN users account ON account.id=recent.account_id
-        ORDER BY recent.occurred_at DESC,recent.event_id DESC LIMIT 50
-      `);
-      return activity.map(entry => ({...entry, occurredAt:Number(entry.occurredAt)}));
+        ORDER BY recent.occurred_at DESC,recent.source DESC,recent.event_id COLLATE ${binaryCollation} DESC LIMIT ${activityPageSize+1}
+      `, ...args,...args);
+      const page = rows.slice(0,activityPageSize);
+      const last = page.at(-1);
+      const nextCursor = rows.length>activityPageSize
+        ? Buffer.from(JSON.stringify([Number(last.occurredAt),last.source,last.event_id])).toString('base64url')
+        : null;
+      return {activity:page.map(({actorName,accountName,action,occurredAt}) =>
+        ({actorName,accountName,action,occurredAt:Number(occurredAt)})),nextCursor};
     },
     async listSellers() {
       const sellers = await store.all(`SELECT ${sellerFields} FROM users WHERE role=? ORDER BY name COLLATE ${binaryCollation}, email COLLATE ${binaryCollation}`, sellerRole);

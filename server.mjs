@@ -86,7 +86,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  if(p==='/api/admin/account-activity'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});
    if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
-   return send(res,200,{activity:await accounts.listActivity()});
+   return send(res,200,await accounts.listActivity(u.searchParams));
  }
  if(p==='/api/crm/mail-inquiries'){
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}

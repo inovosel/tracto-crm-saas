@@ -89,13 +89,14 @@ i vraća samo stanje spremnosti. Za vanjski nadzor koristi `/healthz`.
 ### Povijest korisničkih računa
 
 U **Admin → Povijest korisničkih računa** super administrator vidi
-posljednjih 50 uspješnih prijava, odjava i promjena računa. Za događaj
-pristupa baza čuva ID računa, vrstu događaja i vrijeme. Prikaz koristi
+uspješne prijave, odjave i promjene računa. Odaberi vrstu događaja i
+raspon datuma u vremenskoj zoni Europe/Zagreb, pa učitaj do 50 zapisa
+po koraku. Za događaj pristupa baza čuva ID računa, vrstu događaja i vrijeme. Prikaz koristi
 trenutačna imena računa. Lozinke, tokeni sjednica i IP adrese ne ulaze
 u evidenciju pristupa.
 
 Evidencija je dio SQLite i PostgreSQL kopija te se prenosi pri migraciji
-na PostgreSQL. Ograničenje od 50 odnosi se na prikaz. Za radnu instalaciju
+na PostgreSQL. Za radnu instalaciju
 odredi rok čuvanja evidencije i kopija prema svrsi obrade.
 [GDPR, članak 5. stavak 1. točka (e)](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/)
 

@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Povijest korisničkih računa može se filtrirati po događaju i
+  datumima u vremenskoj zoni Europe/Zagreb. Stariji zapisi učitavaju
+  se u skupinama do 50 prema primijenjenim filtrima.
+
 - Super administrator može pregledati posljednjih 50 prijava, odjava
   i promjena korisničkih računa. Događaji pristupa čuvaju se i pri
   obnovi SQLite i PostgreSQL kopija te pri migraciji između baza.

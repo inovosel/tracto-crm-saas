@@ -737,3 +737,43 @@ test('account history returns only the latest 50 events from both sources', asyn
   assert.equal(activity.at(-1).occurredAt, start+10);
   assert.deepEqual(activity.slice(0,2).map(entry => entry.action), ['login','updated']);
 });
+
+test('account history applies event and Zagreb date filters before paging', async t => {
+  const crm = await isolatedCrm(t);
+  const db = new DatabaseSync(crm.databasePath);
+  const beforeDay = Date.parse('2026-03-28T22:59:59.999Z');
+  const dayStart = beforeDay+1;
+  const nextDay = Date.parse('2026-03-29T22:00:00Z');
+  const firstWithinDay = dayStart+5;
+  const lastWithinDay = nextDay-1;
+  try {
+    const {id} = db.prepare("SELECT id FROM users WHERE role='super_admin'").get();
+    const event = db.prepare('INSERT INTO account_session_audit VALUES (?,?,?,?)');
+    const change = db.prepare('INSERT INTO seller_account_audit(actor_id,seller_id,action,occurred_at) VALUES (?,?,?,?)');
+    for (let index=0; index<55; index++) {
+      event.run('older-'+String(index).padStart(2,'0'),id,'login',firstWithinDay+index);
+      change.run(id,id,'updated',lastWithinDay+index);
+    }
+    event.run('before',id,'login',beforeDay);
+    event.run('after',id,'login',nextDay);
+  } finally {
+    db.close();
+  }
+  const path='/api/admin/account-activity';
+  const auth={cookie:crm.legacySession};
+  const filtered=path+'?action=login&from=2026-03-29&to=2026-03-29';
+  const response=await crm.request(filtered,auth);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  const {activity,nextCursor}=await response.json();
+  assert.equal(activity.length,50);
+  assert.equal(activity[0].occurredAt,firstWithinDay+54);
+  assert.ok(activity.every(entry=>entry.action==='login' && entry.occurredAt>=dayStart && entry.occurredAt<nextDay));
+  assert.ok(nextCursor);
+  const older=await (await crm.request(filtered+'&cursor='+encodeURIComponent(nextCursor),auth)).json();
+  assert.deepEqual(older.activity.map(entry=>entry.occurredAt),[4,3,2,1,0].map(offset=>firstWithinDay+offset));
+  assert.equal(older.nextCursor,null);
+  for (const query of ['?action=unknown','?from=2026-02-30','?from=2026-03-30&to=2026-03-29','?cursor=invalid']) {
+    assert.equal((await crm.request(path+query,auth)).status,400);
+  }
+});

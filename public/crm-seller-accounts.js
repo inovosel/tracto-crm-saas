@@ -4,6 +4,7 @@
   const panelId = 'seller-accounts-panel';
   const lists = new WeakMap();
   const loads = new WeakMap();
+  const activityPages = new WeakMap();
   const activityLabels = new Map([
     ['login','Prijava'], ['logout','Odjava'], ['created','Račun dodan'], ['updated','Račun uređen'],
     ['deactivated','Račun deaktiviran'], ['reactivated','Račun ponovno aktiviran'],
@@ -48,14 +49,24 @@
       </details>
       <details data-account-activity>
         <summary><strong>Povijest korisničkih računa</strong></summary>
-        <p class="note">Posljednjih 50 prijava, odjava i promjena računa. Vrijeme je prikazano prema vremenskoj zoni Europe/Zagreb.</p>
-        <button type="button" data-account-activity-load class="btn soft small">Učitaj povijest računa</button>
-        <p role="status" class="note"></p>
-        <div class="tablewrap"><table hidden>
+        <p class="note">Prijave, odjave i promjene računa. Datumi i vrijeme koriste vremensku zonu Europe/Zagreb.</p>
+        <form data-account-activity-filters>
+          <fieldset class="crm-import-fields" aria-label="Filtri povijesti računa">
+            <label class="field">Događaj<select name="action"><option value="">Svi događaji</option>
+              ${[...activityLabels].map(([action,label])=>`<option value="${action}">${label}</option>`).join('')}
+            </select></label>
+            <label class="field">Od datuma<input type="date" name="from"></label>
+            <label class="field">Do datuma<input type="date" name="to"></label>
+            <div><button type="submit" class="btn soft small">Učitaj povijest računa</button></div>
+          </fieldset>
+        </form>
+        <p role="status" class="note" tabindex="-1"></p>
+        <div class="tablewrap" hidden><table>
           <caption class="sr-only">Povijest korisničkih računa</caption>
           <thead><tr><th scope="col">Vrijeme</th><th scope="col">Događaj</th><th scope="col">Račun</th><th scope="col">Izvršio</th></tr></thead>
           <tbody></tbody>
         </table></div>
+        <div hidden><button type="button" data-account-activity-more class="btn soft small">Učitaj starije događaje</button></div>
       </details>
     </section>`;
   }
@@ -102,15 +113,23 @@
     }
   }
 
-  async function loadActivity(button) {
-    if (button.disabled || window.crmCanManageAccounts !== true) return;
-    const section = button.closest('[data-account-activity]');
+  async function loadActivity(section, older=false) {
+    if (window.crmCanManageAccounts !== true) return;
+    const form = section.querySelector('[data-account-activity-filters]');
+    const fields = form.querySelector('fieldset');
+    if (fields.disabled) return;
+    const page = activityPages.get(section);
+    if (older && !page?.cursor) return;
+    const params = older?new URLSearchParams(page.filters):new URLSearchParams(new FormData(form));
+    const more = section.querySelector('[data-account-activity-more]');
     const feedback = section.querySelector('[role=status]');
     const table = section.querySelector('table');
-    button.disabled = true;
+    if (older) params.set('cursor',page.cursor);
+    fields.disabled = true;
+    more.disabled = true;
     feedback.textContent = 'Učitavanje povijesti računa…';
     try {
-      const {activity} = await request(activityEndpoint);
+      const {activity,nextCursor} = await request(activityEndpoint+'?'+params);
       if (!section.isConnected) return;
       const rows = activity.map(entry => {
         const row = document.createElement('tr');
@@ -122,14 +141,22 @@
         }
         return row;
       });
-      table.tBodies[0].replaceChildren(...rows);
-      table.hidden = !rows.length;
-      feedback.textContent = rows.length ? '' : 'Još nema evidentiranih događaja.';
-      button.textContent = 'Osvježi povijest računa';
+      const body = table.tBodies[0];
+      if (older) body.append(...rows);
+      else body.replaceChildren(...rows);
+      const count = body.rows.length;
+      table.closest('.tablewrap').hidden = !count;
+      more.parentElement.hidden = !nextCursor;
+      params.delete('cursor');
+      activityPages.set(section,{filters:params,cursor:nextCursor});
+      feedback.textContent = count ? `Prikazano događaja: ${count}.` : 'Nema događaja za odabrane filtre.';
+      form.querySelector('button[type=submit]').textContent = 'Primijeni filtre';
+      if (older && !nextCursor) feedback.focus({preventScroll:true});
     } catch (error) {
       if (section.isConnected) feedback.textContent = error.message;
     } finally {
-      button.disabled = false;
+      fields.disabled = false;
+      more.disabled = false;
     }
   }
 
@@ -139,8 +166,8 @@
   }, true);
 
   document.addEventListener('click', event => {
-    const activityButton = event.target.closest('[data-account-activity-load]');
-    if (activityButton) return void loadActivity(activityButton);
+    const activityButton = event.target.closest('[data-account-activity-more]');
+    if (activityButton) return void loadActivity(activityButton.closest('[data-account-activity]'),true);
     const reload = event.target.closest('[data-seller-accounts-reload]');
     if (reload) {
       void load(reload.closest('#' + panelId));
@@ -159,6 +186,10 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.matches('[data-account-activity-filters]')) {
+      event.preventDefault();
+      return void loadActivity(form.closest('[data-account-activity]'));
+    }
     if (!form.matches('[data-seller-account-form]')) return;
     event.preventDefault();
     if (window.crmCanManageAccounts !== true) return;

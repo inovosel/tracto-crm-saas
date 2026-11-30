@@ -142,6 +142,15 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   const admin = await login('pilot-admin@example.test', 'synthetic admin password');
   const accountHistory = await (await api('/api/admin/account-activity', admin)).json();
   assert.ok(accountHistory.activity.some(entry => entry.action === accessEvent.action && entry.occurredAt === accessEvent.occurred_at));
+  const date = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zagreb',year:'numeric',month:'2-digit',day:'2-digit'})
+    .format(accessEvent.occurred_at);
+  const cursor = Buffer.from(JSON.stringify([accessEvent.occurred_at+1,0,accessEvent.id])).toString('base64url');
+  const filteredHistory = await (await api(
+    `/api/admin/account-activity?action=login&from=${date}&to=${date}&cursor=${cursor}`,admin)).json();
+  assert.deepEqual(filteredHistory,{
+    activity:[{action:'login',actorName:'Administrator',accountName:'Administrator',occurredAt:accessEvent.occurred_at}],
+    nextCursor:null,
+  });
   await login(seller.email, 'synthetic seller password', 401);
   const initial = await (await api('/api/crm/state', admin)).json();
   assert.equal(initial.revision, 23);
