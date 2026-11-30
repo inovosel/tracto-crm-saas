@@ -10,7 +10,7 @@ relevantne.
 | Tok | Dosadašnja provjera | Provjera prije prijelaza |
 | --- | --- | --- |
 | Prijava, odjava, sjednice i uloge | HTTP i automatizirani testovi računa, deaktivacije, opoziva sjednice i povezivanja prodajnog profila | Prijaviti se preuzetim računima. Potvrditi pristup poslovnim podacima i ovlasti superadministratora. |
-| TRACTO dashboard, prodajni dashboard, ciljevi i rezultati | Mobilni i desktop prikaz TRACTO dashboarda, promjena tjedna i otvaranje prodajnog profila | Unijeti dnevni i tjedni rezultat, usporediti ukupne iznose i izvesti tjedni PDF. |
+| TRACTO dashboard, prodajni dashboard, ciljevi i rezultati | Mobilni i desktop prikaz, promjena tjedna i otvaranje prodajnog profila. Obje uloge na sintetičkim podacima spremaju dnevne i tjedne rezultate, vide iste iznose i preuzimaju isti tjedni PDF. Provjeren je i odbijeni unos iz zastarjele sesije. | Usporediti promet novih i postojećih kupaca s odobrenim izvorom i potvrditi iznose u PDF-u. |
 | Potencijalni kupci, kupci i kartica partnera | Automatizirana provjera potvrde spremanja. U Chromeu su obje uloge spremile novu adresu dostave. | Dodati i urediti partnera, promijeniti vlasnika i status, provjeriti cjenik, adrese i prikazane dokumente. |
 | Imenik, kontakt osobe, poslovnice, aktivnosti i pregled Tabidoo uvoza | Poveznice su provjerene sa sintetičkim Tabidoo izvorom | Montirati odobrene referentne datoteke. Usporediti broj zapisa, veze i prikaz nepovezanih zapisa. |
 | Opća baza, distributeri, karta tržišta i teritoriji | Inventar izvornih putanja i modula | Provjeriti kartice, pretragu, sortiranje, teritorije, filtriranje i čuvanje oznaka. |

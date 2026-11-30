@@ -19,6 +19,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   kampanje te da druga uloga vidi spremljene zapise nakon učitavanja.
 - [x] Na lokalnoj HTTP adresi provjeriti da obje uloge mogu spremiti novu
   ponudu i adresu dostave te dodati pitanje u obrazac kvalifikacije.
+- [x] Provjeriti dnevne i tjedne unose te izračun i preuzimanje tjednog PDF-a
+  za obje uloge. Potvrditi da odbijeni unos ostaje otvoren pri sukobu revizija.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze

@@ -45,6 +45,7 @@
 .team-crumb{justify-content:flex-start;margin:5px 0 12px}
 .team-crumb a{color:#2163ad;font-weight:700}
 .team-seller-panel>p{color:#52627b;font-size:11px;margin:9px 0 0}
+.team-dashboard-fields{border:0;padding:0;margin:0;min-inline-size:0}
 .team-form-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid #d8e4f1;border-radius:8px;padding:8px;margin:0 0 10px}
 .team-form-pair legend{font-weight:700;padding:0 4px}
 .team-form-pair .field{margin-bottom:0;min-width:0}

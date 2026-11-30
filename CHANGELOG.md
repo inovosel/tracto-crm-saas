@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Prodajni pregled potvrđuje unos rezultata nakon uspješnog spremanja. Kod
+  odbijene izmjene obrazac ostaje otvoren s upisanim vrijednostima.
+
 - Nacrti kampanja i prodajnih dokumenata, adrese dostave i kvalifikacijska
   pitanja dobivaju UUID i pri lokalnom pristupu preko običnog HTTP-a.
 

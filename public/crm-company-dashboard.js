@@ -656,7 +656,9 @@
           ${numericField('target-'+metric.id,'Target',result.targets[metric.id],metric.currency ? .01 : 1,metric.currency ? .01 : 1,metric.id!=='newSales')}</fieldset>`).join('');
     }
     openOverlay(title,`<form id="team-dashboard-edit" data-edit="${action}" data-seller="${esc(id||'')}" data-week="${week}">
-      ${action==='daily'?'':`<p class="note">Tjedan ${weekLabel()}</p>`}${fields}<p class="team-error" role="alert"></p>
+      ${action==='daily'?'':`<p class="note">Tjedan ${weekLabel()}</p>`}
+      <fieldset class="team-dashboard-fields" data-team-dashboard-fields aria-label="Podaci o rezultatima">${fields}</fieldset>
+      <p class="team-error" role="alert"></p>
       <button type="submit" class="btn blue full">Spremi</button></form>`);
   }
 
@@ -694,11 +696,15 @@
     crmRequestRender();
   });
 
-  document.addEventListener('submit', event => {
+  document.addEventListener('submit', async event => {
     const form = event.target;
     if (form.id === 'team-dashboard-edit') {
       event.preventDefault();
       if (!window.crmIsAdmin) return;
+      const submit = form.querySelector('button[type=submit]');
+      if (submit.disabled) return;
+      const error = form.querySelector('[role=alert]');
+      error.textContent = '';
       const fields = new FormData(form);
       const readNumber = name => fields.get(name)==='' ? null : Number(fields.get(name));
       const settings = data();
@@ -709,7 +715,7 @@
         if (!ids.includes(id) || asDate(date)===null || date>TractoPurchasePriority.today()) return;
         const actual=Object.fromEntries(metrics.map(metric=>[metric.id,readNumber('actual-'+metric.id)]));
         if (actual.sales!==null && actual.newSales!==null && actual.newSales>actual.sales) {
-          form.querySelector('[role=alert]').textContent='Promet novih kupaca mora biti uključen u ukupni promet.';
+          error.textContent='Promet novih kupaca mora biti uključen u ukupni promet.';
           return;
         }
         settings.dailyResults ||= {};
@@ -731,12 +737,12 @@
         const weights = Object.fromEntries(metrics.map(metric => [metric.id,readNumber('weight-'+metric.id)]));
         const names = Object.fromEntries(ids.map(id => [id,fields.get('name-'+id).trim()]));
         if (Object.values(weights).reduce((sum,value) => sum+value,0)!==100 || Object.values(names).some(name=>!name)) {
-          form.querySelector('[role=alert]').textContent = 'Unesi sva imena i postavi težine tako da zbroj bude 100%.';
+          error.textContent = 'Unesi sva imena i postavi težine tako da zbroj bude 100%.';
           return;
         }
         const green=readNumber('threshold-green'), amber=readNumber('threshold-amber');
         if (!Number.isInteger(green) || !Number.isInteger(amber) || amber<0 || green>100 || amber>=green) {
-          form.querySelector('[role=alert]').textContent='Prag žute mora biti niži od praga zelene.';
+          error.textContent='Prag žute mora biti niži od praga zelene.';
           return;
         }
         settings.names = names;
@@ -746,18 +752,29 @@
         const actual=Object.fromEntries(metrics.map(metric => [metric.id,readNumber('actual-'+metric.id)]));
         const targets=Object.fromEntries(metrics.map(metric => [metric.id,readNumber('target-'+metric.id)]));
         if (actual.newSales!==null && (actual.sales===null || actual.newSales>actual.sales)) {
-          form.querySelector('[role=alert]').textContent='Promet novih kupaca mora biti uključen u ukupni promet prodavatelja.';
+          error.textContent='Promet novih kupaca mora biti uključen u ukupni promet prodavatelja.';
           return;
         }
         report.results ||= {};
         report.results[form.dataset.seller] = {actual,targets};
       }
+      const controls = form.querySelector('[data-team-dashboard-fields]');
+      submit.disabled = true;
+      controls.disabled = true;
       try {
         crmStore.setItem(storageKey, JSON.stringify(settings));
+        if (!await crmStore.flush()) {
+          error.textContent = 'Spremanje rezultata nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.';
+          return;
+        }
       } catch {
-        form.querySelector('[role=alert]').textContent = 'Preglednik trenutačno ne može spremiti rezultate.';
+        error.textContent = 'Rezultati se nisu mogli spremiti. Pokušaj ponovno.';
         return;
+      } finally {
+        controls.disabled = false;
+        submit.disabled = false;
       }
+      if (!form.isConnected) return;
       demo = false;
       crmRequestRender();
       toast(({annual:'Godišnji plan je spremljen.',daily:'Dnevni rezultat je spremljen.'})[form.dataset.edit]||'Tjedni podaci su spremljeni.');
