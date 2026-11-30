@@ -49,11 +49,15 @@
     const record=leads.find(entry=>String(entry.id)===button.dataset.reviewLead&&crmStage(entry)==='lead');
     if(!record)return;
     openOverlay('Vraćanje u Opću bazu',`<p><strong>${esc(record.name)}</strong></p><form id="lead-review-return" data-id="${record.id}">
+      <fieldset class="crm-import-fields" aria-label="Podaci o obradi">
       <label class="field">Razlog<select name="reason" required><option value="">Odaberi razlog</option>${Object.entries(labels).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
       <label class="field">Bilješka<textarea name="note" required maxlength="1000"></textarea></label>
-      <label class="field">Ponovni kontakt<input type="date" name="next" min="${today()}"></label><button class="btn blue">Potvrdi vraćanje</button></form>`,true);
+      <label class="field">Ponovni kontakt<input type="date" name="next" min="${today()}"></label>
+      </fieldset>
+      <p class="base-import-error" role="alert"></p>
+      <button type="submit" class="btn blue">Potvrdi vraćanje</button></form>`,true);
   });
-  document.addEventListener('submit',event=>{
+  document.addEventListener('submit',async event=>{
     const form=event.target;
     if(form.id==='lead-review-settings'&&window.crmIsAdmin){
       const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));
@@ -62,16 +66,34 @@
       crmRequestRender();return;
     }
     if(form.id!=='lead-review-return')return;
-    const record=leads.find(entry=>String(entry.id)===form.dataset.id&&crmStage(entry)==='lead');
-    const {reason,note,next}=Object.fromEntries(new FormData(form));
-    if(!record||!labels[reason]||!note.trim())return;
-    if(reason==='deferred'&&(!next||next<=today()))return toast('Za odgođeni kontakt unesi budući datum.');
-    if(next&&(day(next)===null||next<today()))return;
-    if((window.crmBuyerDocuments?.(record.id)||[]).some(doc=>doc.quote&&!doc.quote.convertedAt&&!doc.quote.declinedAt))return toast('Prvo evidentiraj ishod otvorene ponude.');
-    record.generalBaseReview={reason,label:labels[reason],note:note.trim(),date:today(),next:next||'',previousSeller:record.sellerId||''};
-    record.lifecycle='contact';record.status='Kontakt';record.done=true;
-    record.history=[today()+' · '+labels[reason]+' · '+note.trim(),...(record.history||[])];
-    save();closeOverlay();crmRequestRender();toast('Zapis je vraćen u Opću bazu s oznakom obrade.');
+    event.preventDefault();
+    if(form.dataset.crmSaving)return;
+
+    let write = () => {};
+    if (!form.dataset.reviewQueued) {
+      const record=leads.find(entry=>String(entry.id)===form.dataset.id&&crmStage(entry)==='lead');
+      const {reason,note,next}=Object.fromEntries(new FormData(form));
+      const date=today();
+      if(!record||!Object.hasOwn(labels,reason)||!note.trim())return;
+      if(reason==='deferred'&&(!next||next<=date))return toast('Za odgođeni kontakt unesi budući datum.');
+      if(next&&(day(next)===null||next<date))return;
+      if((window.crmBuyerDocuments?.(record.id)||[]).some(doc=>doc.quote&&!doc.quote.convertedAt&&!doc.quote.declinedAt))return toast('Prvo evidentiraj ishod otvorene ponude.');
+      write = () => {
+        record.generalBaseReview={reason,label:labels[reason],note:note.trim(),date,next:next||'',previousSeller:record.sellerId||''};
+        record.lifecycle='contact';record.status='Kontakt';record.done=true;
+        record.history=[date+' · '+labels[reason]+' · '+note.trim(),...(record.history||[])];
+        save();
+        form.dataset.reviewQueued='true';
+      };
+    }
+    if (!await crmConfirmFormSave(form, write)) {
+      if (form.isConnected && form.dataset.reviewQueued) {
+        form.querySelector('fieldset').disabled=true;
+        form.querySelector('button[type=submit]').textContent='Ponovi spremanje';
+      }
+      return;
+    }
+    closeOverlay();crmRequestRender();toast('Zapis je vraćen u Opću bazu s oznakom obrade.');
   });
   window.TractoLeadReview={card,panel,admin,status};
 })();

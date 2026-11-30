@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Vraćanje potencijalnog kupca u Opću bazu čeka potvrdu spremanja.
+  Nakon privremene greške ponovni pokušaj zadržava oznaku obrade,
+  bilješku i datum ponovnog kontakta. Oznake se prikazuju u kartici
+  Obrađeni i za firme s važećom provjerom iz registra.
+
 - Uvoz provjere i dodavanje potencijalnog kupca iz Opće baze čekaju
   potvrdu poslužitelja. Nakon pogreške moguće je ponoviti spremanje
   iste datoteke ili istog unosa.

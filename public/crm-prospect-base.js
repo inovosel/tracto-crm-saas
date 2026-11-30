@@ -287,9 +287,12 @@
     for (const company of importedRows) {
       if (isCustomer(company) || !company.active || company.blocked || !company.programs.length) continue;
       const details = importedDetails.get(company) || [];
+      const processedContact = details.find(row => row.reviewed);
       const activity = [company.activity, ...details.map(row => row.activity)].filter(Boolean).join(' / ');
       const relatedPrograms = details.filter(row => row.references?.length).flatMap(row => row.programs);
       const entry = {...company, activity, references: mergeReferences(details),
+        reviewed: Boolean(processedContact),
+        marketStatus: processedContact?.marketStatus,
         email: company.email || details.find(row=>row.email)?.email,
         phone: company.phone || details.find(row=>row.phone)?.phone,
         locations: mergeLocations(details),
@@ -300,7 +303,8 @@
       if (company.checked === today()) verified.push(entry);
       else review.push(entry);
     }
-    const value={verified,review};
+    const processed = [...review, ...verified].filter(company => company.reviewed);
+    const value={verified,review,processed};
     baseCache={dependencies,value};
     return value;
   }
@@ -561,7 +565,7 @@
       unavailableSources.length ? `Trenutno nedostaju izvori (${esc(unavailableSources.join(', '))}). Osvježite stranicu za ponovni pokušaj.` : ''
     ].filter(Boolean).join(' · ');
 
-    const list = state.view==='processed'?base.review.filter(company=>company.reviewed):base[state.view];
+    const list = base[state.view];
     const activities = new Map();
     for (const company of [...base.review, ...base.verified]) {
       for (const label of activityLabels(company.activity)) {
@@ -600,7 +604,7 @@
       </button>`
     ).join('');
     const controls = [['verified', 'Provjerene firme'], ['review', 'Kandidati za provjeru'],['processed','Obrađeni']].map(([id, label]) =>
-      `<button type="button" class="btn ${state.view === id ? 'blue' : 'soft'}" data-base-view="${id}" aria-pressed="${state.view === id}">${label} · ${(id==='processed'?base.review.filter(company=>company.reviewed).length:base[id].length)}</button>`
+      `<button type="button" class="btn ${state.view === id ? 'blue' : 'soft'}" data-base-view="${id}" aria-pressed="${state.view === id}">${label} · ${base[id].length}</button>`
     ).join('');
     const empty = state.view === 'verified' && !base.verified.length
       ? 'Uvezite evidenciju s današnjom potvrdom aktivnosti i statusa blokade.'
