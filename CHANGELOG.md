@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Kalendar prikazuje termine iz CRM poziva i kada je učitan Tabidoo.
+  Uvezeni termini ostaju dostupni u zasebnom dijelu istog kalendara.
+
 - Kartica partnera potvrđuje dodjelu vlasnika nakon uspješnog spremanja.
   Odbijena dodjela ostaje u obrascu uz obavijest.
 

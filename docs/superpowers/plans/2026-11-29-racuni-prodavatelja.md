@@ -23,6 +23,8 @@ Prvo izdanje koristi lokalne račune, postojeće poslovne ovlasti i dvije uloge.
   za obje uloge. Potvrditi da odbijeni unos ostaje otvoren pri sukobu revizija.
 - [x] Provjeriti dodavanje potencijalnog kupca, pretvaranje u kupca i dodjelu
   vlasnika za obje uloge te odbijanje zastarjele dodjele.
+- [x] Provjeriti da pozivi i sljedeći kontakti obiju uloga ostaju vidljivi
+  uz uvezene termine iz Tabidooa te da odbijanje uklanja termin iz CRM poziva.
 - [ ] Zaključiti ostale poslovne tokove prema regresijskoj matrici.
 
 ## Provjera lokalne faze
