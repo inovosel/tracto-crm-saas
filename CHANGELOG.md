@@ -2,6 +2,12 @@
 
 ## U pripremi
 
+- Dodavanje kontakta u Imenik i pretvorba u potencijalnog kupca
+  ili kupca čekaju potvrdu spremanja. Ponovni pokušaj zadržava
+  isti zapis i njegovu povijest.
+- Pregled Tabidoo uvoza izračunava broj otvorenih i nepovezanih
+  otvorenih aktivnosti iz uvezenih zapisa.
+
 - Kartica partnera prikazuje potvrdu spremanja cijene i rabata,
   mjesečnog plana, ritma kupnje, prodajnih prilika i godišnjeg plana
   nakon odgovora poslužitelja. Privremena greška zadržava unos.

@@ -12,7 +12,106 @@
  if(migrated)save();
  const originalAddOrder=addOrder;addOrder=function(customer,items,source,customerId=null){const o=originalAddOrder(customer,items,source);o.createdAt=new Date().toISOString();if(customerId!=null)o.customerId=customerId;const match=resolveOrder(o,leads);o.customerMatch=match.status;if(match.record){o.customerId=match.record.id;if(promote(match.record,o)){o.convertedLeadId=match.record.id;activities.unshift({text:`${match.record.name} · prva narudžba ${o.id}: potencijalni kupac premješten u kupce`,date:new Date().toLocaleString('hr-HR')})}}save();return o};
  const originalNewLead=newLead;newLead=function(){originalNewLead();const submit=$('#newlead button[type=submit]')||$('#newlead button');if(submit)submit.textContent='Spremi potencijalnog kupca';$('#newlead')?.insertAdjacentHTML('afterbegin','<p class="note">Novi potencijalni kupac ulazi u prodajni lijevak. Nakon prve spremljene narudžbe automatski prelazi u kupce.</p>')};
- function newContact(){openOverlay('Novi kontakt u imeniku',`<p class="note">Ovaj unos ostaje samo u imeniku. U prodajni lijevak ulazi tek kada ga dodate u potencijalne kupce.</p><form id="new-directory-contact"><label class="field">Naziv tvrtke<input name="name" required maxlength="150"></label><label class="field">Kontakt osoba<input name="person" maxlength="150"></label><label class="field">Telefon<input name="phone" type="tel" maxlength="50"></label><label class="field">E-mail<input name="email" type="email" maxlength="150"></label><label class="field">Grad / mjesto<input name="region" maxlength="100"></label>${crmRegionFields()}${crmGroupFields()}<button class="btn blue full">Spremi u imenik</button></form>`)}
- document.addEventListener('click',e=>{const b=e.target.closest('[data-lifecycle]');if(!b)return;if(b.dataset.lifecycle==='new-contact')newContact();if(b.dataset.lifecycle==='make-customer'){const l=leads.find(l=>l.id===Number(b.dataset.id));if(!l||stage(l)==='customer')return;l.previousLeadStatus=l.status;l.lifecycle='customer';l.status='Kupac';l.customerSince=new Date().toISOString();l.customerConversion='manual';l.history=Array.isArray(l.history)?l.history:[];l.history.unshift('Ručno pretvoren u kupca');activities.unshift({text:`${l.name} · ručno pretvoren u kupca`,date:new Date().toLocaleString('hr-HR')});save();closeOverlay();location.hash='#crm/clients';crmRequestRender();toast('Zapis je pretvoren u kupca.')}if(b.dataset.lifecycle==='make-lead'){const l=leads.find(l=>l.id===Number(b.dataset.id));if(!l||stage(l)==='customer')return;startLead(l,'Kontakt iz imenika dodan u potencijalne kupce');save();closeOverlay();location.hash='#crm/leads';crmRequestRender();toast('Kontakt je dodan u potencijalne kupce.')}});
- document.addEventListener('submit',e=>{if(e.target.id!=='new-directory-contact')return;e.preventDefault();const data=Object.fromEntries(new FormData(e.target));let id=Date.now();while(leads.some(l=>l.id===id))id++;leads.unshift({id,...data,lifecycle:'contact',status:'Kontakt',done:true,priority:'Nije određen',reason:'Samo imenik · nije u prodajnom lijevku',last:'Bez kontakta',revenue:0,qualified:0,history:['Kontakt dodan u imenik']});save();closeOverlay();location.hash='#crm/directory';crmRequestRender();toast('Kontakt je spremljen u imenik.')});
+ function newContact() {
+   openOverlay('Novi kontakt u imeniku',`<p class="note">Ovaj unos ostaje samo u imeniku. U prodajni lijevak ulazi tek kada ga dodate u potencijalne kupce.</p>
+     <form id="new-directory-contact">
+       <fieldset class="crm-import-fields" aria-label="Podaci o kontaktu">
+         <label class="field">Naziv tvrtke<input name="name" required maxlength="150"></label>
+         <label class="field">Kontakt osoba<input name="person" maxlength="150"></label>
+         <label class="field">Telefon<input name="phone" type="tel" maxlength="50"></label>
+         <label class="field">E-mail<input name="email" type="email" maxlength="150"></label>
+         <label class="field">Grad / mjesto<input name="region" maxlength="100"></label>
+         ${crmRegionFields()}${crmGroupFields()}
+       </fieldset>
+       <p class="base-import-error" role="alert"></p>
+       <button type="submit" class="btn blue full">Spremi u imenik</button>
+     </form>`);
+ }
+
+ const savingConversions = new Set();
+ document.addEventListener('click', async event => {
+   const button=event.target.closest('[data-lifecycle]');
+   if (!button) return;
+   const {lifecycle,id}=button.dataset;
+   if (lifecycle==='new-contact') return newContact();
+   if (!['make-lead','make-customer'].includes(lifecycle) || savingConversions.has(id)) return;
+
+   const record=leads.find(entry=>String(entry.id)===id);
+   if (!record) return;
+   const customer=lifecycle==='make-customer';
+   const expected=customer?'customer':'lead';
+   const previousStage=stage(record);
+   if (button.dataset.conversionQueued) {
+     if (previousStage!==expected) return;
+   } else if (previousStage==='customer' || (!customer && previousStage!=='contact')) return;
+   savingConversions.add(id);
+   button.disabled=true;
+   try {
+     if (!button.dataset.conversionQueued) {
+       if (customer) {
+         record.previousLeadStatus=record.status;
+         record.lifecycle='customer';
+         record.status='Kupac';
+         record.customerSince=new Date().toISOString();
+         record.customerConversion='manual';
+         record.history=['Ručno pretvoren u kupca',...(Array.isArray(record.history)?record.history:[])];
+         activities.unshift({text:`${record.name} · ručno pretvoren u kupca`,date:new Date().toLocaleString('hr-HR')});
+       } else {
+         startLead(record,'Kontakt iz imenika dodan u potencijalne kupce');
+       }
+       save();
+       button.dataset.conversionQueued='true';
+     }
+     if (!await crmStore.flush()) {
+       button.textContent='Ponovi spremanje';
+       return;
+     }
+     if (!button.isConnected) return;
+     closeOverlay();
+     location.hash=customer?'#crm/clients':'#crm/leads';
+     crmRequestRender();
+     toast(customer?'Zapis je pretvoren u kupca.':'Kontakt je dodan u potencijalne kupce.');
+   } finally {
+     savingConversions.delete(id);
+     button.disabled=false;
+   }
+ });
+
+ document.addEventListener('submit', async event => {
+   const form=event.target;
+   if (form.id!=='new-directory-contact') return;
+   event.preventDefault();
+   if (form.dataset.crmSaving) return;
+
+   let write=()=>{};
+   if (!form.dataset.contactQueued) {
+     const data=Object.fromEntries(new FormData(form));
+     const name=data.name.trim();
+     if (!name) {
+       form.querySelector('[role=alert]').textContent='Upiši naziv tvrtke.';
+       return;
+     }
+     write=()=>{
+       let id=Date.now();
+       while(leads.some(record=>record.id===id)) id++;
+       leads.unshift({id,...data,name,lifecycle:'contact',status:'Kontakt',done:true,priority:'Nije određen',
+         reason:'Samo imenik · nije u prodajnom lijevku',last:'Bez kontakta',revenue:0,qualified:0,
+         history:['Kontakt dodan u imenik']});
+       save();
+       form.dataset.contactQueued='true';
+     };
+   }
+
+   if (!await crmConfirmFormSave(form,write)) {
+     if (form.isConnected && form.dataset.contactQueued) {
+       form.querySelector('fieldset').disabled=true;
+       form.querySelector('button[type=submit]').textContent='Ponovi spremanje';
+     }
+     return;
+   }
+   closeOverlay();
+   location.hash='#crm/directory';
+   crmRequestRender();
+   toast('Kontakt je spremljen u imenik.');
+ });
 })();
