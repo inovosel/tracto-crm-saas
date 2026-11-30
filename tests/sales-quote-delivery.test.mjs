@@ -30,7 +30,7 @@ function sentWithoutAddress(record) {
   return record;
 }
 
-function loadDocument(initial, flush = async () => true) {
+function loadDocument(initial, flush = async () => true, options = {}) {
   let records = JSON.stringify([initial]);
   let preview;
   let print;
@@ -55,7 +55,8 @@ function loadDocument(initial, flush = async () => true) {
       static revokeObjectURL() {}
     },
     Blob: class { constructor(parts) { this.html = parts.join(''); } },
-    setTimeout() {},
+    AbortController,
+    setTimeout: options.setTimeout || (() => {}),
     readStore: () => JSON.parse(records),
     crmStore: { flush, setItem: (_, value) => { records = value; writes++; } },
     render() {},
@@ -73,7 +74,7 @@ function loadDocument(initial, flush = async () => true) {
     esc: value => String(value ?? ''),
     money: String,
     navigator: {},
-    fetch: async url => { requests.push(url); return { ok: false }; },
+    fetch: options.fetch || (async url => { requests.push(url); return { ok: false }; }),
     leads: [],
     TractoPurchasePriority: { today: () => today },
     $: selector => selector === '#sales-document-preview'
@@ -90,11 +91,11 @@ function loadDocument(initial, flush = async () => true) {
     setAddress: deliverySnapshot => { records = JSON.stringify([{ ...get(), deliverySnapshot }]); },
     get preview() { return preview; },
     get print() { return print; },
-    click(action) {
+    click(action, button = {}) {
       return Promise.all(listeners.get('click').map(listener => listener({
         target: {
           closest: selector => selector === '[data-sales-doc]'
-            ? { dataset: { salesDoc: action, id: initial.id } }
+            ? Object.assign(button,{ dataset: { salesDoc: action, id: initial.id } })
             : null,
         },
       })));
@@ -265,4 +266,43 @@ test('quote printing loads its styles and print control from a dedicated documen
   assert.match(editor.print, /<link rel="stylesheet" href="http:\/\/localhost:8088\/crm-sales-documents\.css/);
   assert.match(editor.print, /<script defer src="http:\/\/localhost:8088\/crm-quote-print\.js/);
   assert.match(editor.print, /Informativna ponuda/);
+});
+
+test('batch item checks group repeated codes and stop before another request when the saved draft changes', async () => {
+  const initial = draft();
+  initial.quoteOnly = false;
+  initial.demoScenario = false;
+  initial.items = ['TEST-1','TEST-2','TEST-1','TEST-3'].map(code => ({code,name:code,quantity:1,netPrice:10}));
+  const results = initial.items.map(() => ({textContent:''}));
+  const feedback = {textContent:''};
+  const controls = [{disabled:false}];
+  const preview = {
+    isConnected:true,
+    querySelector: () => feedback,
+    querySelectorAll: selector => selector.includes('role=status') ? results : controls,
+  };
+  const button = {closest: () => preview,textContent:'Provjeri sve šifre'};
+  const requests = [];
+  const outcomes = ['verified','verified','busy','draft_changed'];
+  let saves = 0;
+  const editor = loadDocument(initial, async () => { saves++; return true; }, {
+    setTimeout: callback => queueMicrotask(callback),
+    fetch: async (url, options) => {
+      requests.push([url,JSON.parse(options.body)]);
+      return {json:async () => ({result:outcomes.shift()})};
+    },
+  });
+
+  await editor.click('check-all-item-codes',button);
+  assert.equal(saves,1);
+  assert.equal(editor.writes,0);
+  assert.deepEqual(requests.map(([url,body])=>[url.split('/').at(-2),body]), [
+    ['1',{expectedCode:'TEST-1'}], ['3',{expectedCode:'TEST-1'}],
+    ['2',{expectedCode:'TEST-2'}], ['2',{expectedCode:'TEST-2'}],
+  ]);
+  assert.match(results[1].textContent,/Ponovno učitaj nacrt/);
+  assert.equal(results[3].textContent,'');
+  assert.match(feedback.textContent,/2 od 4/);
+  assert.equal(button.textContent,'Provjeri sve šifre');
+  assert.equal(controls[0].disabled,false);
 });

@@ -108,6 +108,10 @@ e-računa. CRM čita šifru iz spremljenog nacrta i šalje je na
 `ProductGetByCode`. Rezultat pokazuje postoji li artikl i je li označen
 kao neaktivan. Podaci kupca, količine i cijene ostaju u CRM-u.
 
+Odaberi **Provjeri sve šifre** za uzastopnu provjeru stavki spremljenog
+nacrta. Rezultat se prikazuje uz svaku stavku. **Zaustavi provjeru**
+prekida daljnje provjere i ostavlja već prikazane rezultate.
+
 ## Pokretanje s PostgreSQL-om
 
 Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`

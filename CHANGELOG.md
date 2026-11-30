@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Spremljeni nacrt narudžbe omogućuje provjeru svih šifri u
+  katalogu e-računa, uz rezultat po stavci i zaustavljanje provjere.
+
 - Povijest korisničkih računa može se filtrirati po događaju i
   datumima u vremenskoj zoni Europe/Zagreb. Stariji zapisi učitavaju
   se u skupinama do 50 prema primijenjenim filtrima.

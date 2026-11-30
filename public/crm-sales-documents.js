@@ -47,6 +47,8 @@
   const visibleOrders = () => list().map(order=>pendingConversions.get(order.id)?.original ?? order);
   const checkingOrders = new Set();
   const checkingItemCodes = new Set();
+  const itemBatches = new WeakMap();
+  const completedItemChecks = new Set(['verified','product_inactive','product_not_found','invalid_code']);
   const itemCheckMessages = new Map([
     ['verified', 'Artikl je pronađen u e-računima.'],
     ['product_inactive', 'Artikl postoji u e-računima i označen je kao neaktivan.'],
@@ -60,6 +62,8 @@
     ['item_unavailable', 'Stavka više nije dostupna u spremljenom nacrtu.'],
     ['draft_changed', 'Spremljena šifra ove stavke se promijenila. Ponovno učitaj nacrt.'],
     ['busy', 'Druga provjera je u tijeku ili je upravo završila. Pokušaj ponovno za trenutak.'],
+    ['session_expired', 'Sesija je istekla. Prijavi se ponovno.'],
+    ['incomplete', 'Provjera šifre nije dovršena. Pokušaj ponovno.'],
   ]);
 
   function checkIntegration(refresh=false) {
@@ -363,10 +367,13 @@
       <p class="note"><strong>${esc(data.buyer.name)}</strong><br>${esc([data.buyer.street,data.buyer.postalCode,data.buyer.city,data.buyer.country].filter(Boolean).join(' · '))}</p>${window.TractoDelivery?.summary(data)||''}
       ${canCheck ? `<section class="sales-readiness" data-order-readiness="${esc(id)}" aria-labelledby="sales-readiness-heading">
         <h3 id="sales-readiness-heading">Provjera prije prijenosa</h3>
-        <p>Provjeri podatke spremljenog nacrta u CRM-u. Šifre artikala možeš zasebno provjeriti uz svaku stavku.</p>
+        <p>Provjeri podatke spremljenog nacrta u CRM-u i šifre u katalogu e-računa.</p>
         <button type="button" class="btn soft" data-sales-doc="check-readiness" data-id="${esc(id)}"
           aria-disabled="${checkingOrders.has(id)}">Provjeri podatke za e-račune</button>
         <div class="sales-readiness-result" role="status" aria-atomic="true"></div>
+        ${data.items.length>0&&data.items.length<=100?`<button type="button" class="btn soft" data-sales-doc="check-all-item-codes"
+          data-id="${esc(id)}">Provjeri sve šifre</button>
+          <p class="note" role="status" data-item-batch-status></p>`:''}
       </section>` : ''}
       ${chooseItems?'<p class="note"><strong>Prihvaćene stavke</strong> · Ostavi označene samo artikle koje je kupac prihvatio.</p>':''}
       ${data.items.map((item,index)=>{
@@ -376,10 +383,10 @@
         return `<div class="orderline">${chooseItems?`<label class="sales-quote-item">
           <input type="checkbox" data-quote-item value="${index}" ${(pending?.selected?.has(index)??true)?'checked':''} ${pending?'disabled':''}>${description}</label>`:description}
           <strong>${money(Math.round(item.quantity*item.netPrice*100)/100)}</strong></div>
-          ${canCheck && typeof item.code === 'string' && item.code.trim() ? `<div class="sales-item-check" data-item-check="${number}">
-            <button type="button" class="btn soft small" data-sales-doc="check-item-code" data-id="${esc(id)}"
+          ${canCheck ? `<div class="sales-item-check" data-item-check="${number}">
+            ${typeof item.code === 'string' && item.code.trim()?`<button type="button" class="btn soft small" data-sales-doc="check-item-code" data-id="${esc(id)}"
               data-item-number="${number}" aria-label="Provjeri šifru stavke ${number} u e-računima"
-              ${checkingItemCodes.has(id+':'+number) ? 'disabled' : ''}>Provjeri šifru</button>
+              ${checkingItemCodes.has(id+':'+number) ? 'disabled' : ''}>Provjeri šifru</button>`:''}
             <span role="status" aria-atomic="true"></span>
           </div>` : ''}`;
       }).join('')}
@@ -851,12 +858,98 @@
     }
   }
 
+  async function requestItemCheck(id, number, expectedCode, signal) {
+    try {
+      const response = await fetch(api+'orders/'+encodeURIComponent(id)+'/items/'+number+'/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedCode }),
+        signal,
+      });
+      if (response.status===401) return 'session_expired';
+      const {result} = await response.json();
+      return itemCheckMessages.has(result)?result:'incomplete';
+    } catch {
+      return 'incomplete';
+    }
+  }
+
+  async function checkAllItemCodes(order, button) {
+    const preview=button.closest('#sales-document-preview');
+    const activeBatch=itemBatches.get(preview);
+    if (activeBatch) {
+      activeBatch.abort();
+      return;
+    }
+    const feedback=preview.querySelector('[data-item-batch-status]');
+    if (order.items.some((_,index)=>checkingItemCodes.has(order.id+':'+(index+1)))) {
+      feedback.textContent='Pričekaj da završi provjera pojedine stavke.';
+      return;
+    }
+    const controller=new AbortController();
+    const isRunning=()=>preview.isConnected&&!controller.signal.aborted;
+    const controls=preview.querySelectorAll('[data-sales-doc="check-item-code"]');
+    const results=[...preview.querySelectorAll('[data-item-check] [role=status]')];
+    itemBatches.set(preview,controller);
+    for (const control of controls) control.disabled=true;
+    for (const row of results) row.textContent='';
+    button.textContent='Zaustavi provjeru';
+    feedback.textContent='Priprema provjere šifri…';
+
+    let checked=0, verified=0, stopReason='';
+    const progress=()=>`Provjera ${checked} od ${order.items.length} stavki. Aktivnih artikala ${verified}. Za ispravak ${checked-verified}.`;
+    try {
+      if (!await crmStore.flush()) {
+        stopReason='Spremanje nacrta nije potvrđeno. Provjeri status spremanja.';
+        return;
+      }
+      // Check repeated codes consecutively so the existing provider cache can serve them.
+      const groups=new Map();
+      order.items.forEach(({code},index)=>{
+        const key=typeof code==='string'?code.trim():'';
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push({code,number:index+1});
+      });
+      for (const {code,number} of [...groups.values()].flat()) {
+        if (!isRunning()) return;
+        let result='invalid_code';
+        if (typeof code==='string'&&code.trim()) {
+          result=await requestItemCheck(order.id,number,code,controller.signal);
+          for (let retry=0; result==='busy' && retry<2 && isRunning(); retry++) {
+            await new Promise(resolve=>setTimeout(resolve,1200));
+            if (!isRunning()) return;
+            result=await requestItemCheck(order.id,number,code,controller.signal);
+          }
+        }
+        if (!isRunning()) return;
+        results[number-1].textContent=itemCheckMessages.get(result);
+        if (!completedItemChecks.has(result)) {
+          stopReason=itemCheckMessages.get(result);
+          return;
+        }
+        checked++;
+        if (result==='verified') verified++;
+        feedback.textContent=progress();
+      }
+    } catch {
+      stopReason='Provjera šifri nije dovršena. Pokušaj ponovno.';
+    } finally {
+      itemBatches.delete(preview);
+      if (preview.isConnected) {
+        for (const control of controls) control.disabled=false;
+        button.textContent='Provjeri sve šifre';
+        feedback.textContent=controller.signal.aborted?`Provjera je zaustavljena. ${progress()}`
+          : [progress(),stopReason].filter(Boolean).join(' ');
+      }
+    }
+  }
+
   async function checkItemCode(order, number) {
     if (!Number.isInteger(number) || number < 1 || number > 100) return;
     const { id } = order;
     const expectedCode = order.items[number - 1]?.code;
     const requestKey = id + ':' + number;
-    if (!expectedCode || checkingItemCodes.has(requestKey)) return;
+    if (!expectedCode || checkingItemCodes.has(requestKey) || itemBatches.has($('#sales-document-preview'))) return;
     const update = message => {
       if (currentDocument?.id !== id || currentDocument.quote) return;
       const panel = $(`#sales-document-preview [data-item-check="${number}"]`);
@@ -866,23 +959,14 @@
     };
     checkingItemCodes.add(requestKey);
     update('Provjera šifre u e-računima…');
-    let message = 'Provjera šifre nije dovršena. Pokušaj ponovno.';
+    let message = itemCheckMessages.get('incomplete');
     try {
       if (!await crmStore.flush()) {
         message = 'Spremanje nacrta nije potvrđeno. Provjeri status spremanja.';
         return;
       }
-      const response = await fetch(api+'orders/'+encodeURIComponent(id)+'/items/'+number+'/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedCode }),
-      });
-      if (response.status === 401) {
-        message = 'Sesija je istekla. Prijavi se ponovno.';
-      } else {
-        const { result } = await response.json();
-        message = itemCheckMessages.get(result) ?? message;
-      }
+      const result=await requestItemCheck(id,number,expectedCode);
+      message=itemCheckMessages.get(result);
     } catch {
       // The fallback covers network failures and unexpected responses.
     } finally {
@@ -901,6 +985,7 @@
     if (pendingConversions.has(id)&&!['convert-quote','quote','order'].includes(action)) return;
     if (action==='check-readiness') return void checkReadiness(id);
     if (action==='check-item-code') return void checkItemCode(order,Number(button.dataset.itemNumber));
+    if (action==='check-all-item-codes') return checkAllItemCodes(order,button);
     if (action==='print-quote'&&order.quote) return printQuote(order);
     if (action==='convert-quote') return convertQuote(order);
     if (action==='mark-sent-quote'||action==='undo-sent-quote') return updateQuoteSent(order,action==='mark-sent-quote');
