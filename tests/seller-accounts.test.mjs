@@ -656,3 +656,84 @@ test('readiness reports an unavailable database state without exposing or changi
   assert.equal(recovered.status, 200);
   assert.deepEqual(await recovered.json(), { status: 'ok' });
 });
+
+test('the account activity log is private and records one successful login and logout without secrets', async t => {
+  const crm = await isolatedCrm(t);
+  const path = '/api/admin/account-activity';
+  assert.equal((await crm.request(path)).status, 401);
+
+  const admin = await crm.login(adminEmail, adminPassword);
+  const email = 'activity-seller@example.test';
+  assert.equal((await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Ogledni prodavatelj', email, password: sellerPassword },
+  })).status, 201);
+  await crm.login(email, 'wrong password', 401);
+  const seller = await crm.login(email, sellerPassword);
+  assert.equal((await crm.request(path, { cookie: seller })).status, 403);
+  const logoutResponses = await Promise.all(Array.from({length:2}, () =>
+    crm.request('/logout', { method: 'POST', cookie: seller })));
+  assert.deepEqual(logoutResponses.map(response => response.status), [303,303]);
+  assert.equal((await crm.request('/api/crm/state', { cookie: seller })).status, 401);
+  assert.equal((await crm.request(path, { method: 'POST', cookie: admin })).status, 405);
+
+  const response = await crm.request(path, { cookie: admin });
+  assert.equal(response.status, 200);
+  const { activity } = await response.json();
+  assert.equal(activity.length, 4);
+  const sellerEvents = activity.filter(entry => entry.accountName === 'Ogledni prodavatelj');
+  assert.deepEqual(sellerEvents.map(entry => entry.action).sort(), ['created','login','logout']);
+  assert.equal(sellerEvents.find(entry => entry.action === 'created').actorName, 'Administrator');
+  assert.equal(sellerEvents.find(entry => entry.action === 'logout').actorName, 'Ogledni prodavatelj');
+  for (const entry of activity) {
+    assert.deepEqual(Object.keys(entry).sort(), ['accountName','action','actorName','occurredAt']);
+    assert.ok(Number.isSafeInteger(entry.occurredAt));
+  }
+
+  const database = new DatabaseSync(crm.databasePath, { readOnly: true });
+  try {
+    const rows = database.prepare('SELECT * FROM account_session_audit').all();
+    assert.equal(rows.length, 3);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['account_id','action','id','occurred_at']);
+    const file = join(dirname(crm.databasePath), 'Account activity backup.sqlite');
+    const backup = backupCommand(dirname(crm.databasePath), 'create', file);
+    assert.equal(backup.status, 0, backup.stderr);
+    const restoredDirectory = join(dirname(crm.databasePath), 'activity-restore');
+    const restore = backupCommand(restoredDirectory, 'restore', file);
+    assert.equal(restore.status, 0, restore.stderr);
+    const copy = new DatabaseSync(join(restoredDirectory,'crm.sqlite'), { readOnly: true });
+    try {
+      assert.equal(copy.prepare('SELECT count(*) AS count FROM sessions').get().count, 0);
+      assert.deepEqual(copy.prepare('SELECT * FROM account_session_audit ORDER BY id').all(),
+        database.prepare('SELECT * FROM account_session_audit ORDER BY id').all());
+    } finally {
+      copy.close();
+    }
+  } finally {
+    database.close();
+  }
+});
+
+test('account history returns only the latest 50 events from both sources', async t => {
+  const crm = await isolatedCrm(t);
+  const database = new DatabaseSync(crm.databasePath);
+  const start = 1700000000000;
+  try {
+    const { id } = database.prepare("SELECT id FROM users WHERE role='super_admin'").get();
+    const sessionEvent = database.prepare('INSERT INTO account_session_audit VALUES (?,?,?,?)');
+    const managementEvent = database.prepare('INSERT INTO seller_account_audit(actor_id,seller_id,action,occurred_at) VALUES (?,?,?,?)');
+    for (let index=0; index<60; index++) {
+      if (index%2) sessionEvent.run('fixture-'+index, id, 'login', start+index);
+      else managementEvent.run(id, id, 'updated', start+index);
+    }
+  } finally {
+    database.close();
+  }
+  const response = await crm.request('/api/admin/account-activity', { cookie: crm.legacySession });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const { activity } = await response.json();
+  assert.equal(activity.length, 50);
+  assert.equal(activity[0].occurredAt, start+59);
+  assert.equal(activity.at(-1).occurredAt, start+10);
+  assert.deepEqual(activity.slice(0,2).map(entry => entry.action), ['login','updated']);
+});

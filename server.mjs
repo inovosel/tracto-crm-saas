@@ -62,6 +62,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const token=randomBytes(32).toString('hex');
      await db.run('DELETE FROM sessions WHERE expires<=?',now);
      await db.run('INSERT INTO sessions (token,email,expires) VALUES (?,?,?)',digest(token),user.email,now+86400000);
+     await accounts.recordSession(db,user.id,'login',now);
      return token;
    });
    if(!signedIn)return send(res,401,{error:'Pogrešan e-mail ili lozinka. Vrati se na /login.'});
@@ -71,12 +72,22 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  if(p==='/logout'){
    if(method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end('<form method="post" action="/logout"><button>Potvrdi odjavu</button></form>');}
    if(method==='POST'){
-     if(token)await storage.transaction(db=>db.run('DELETE FROM sessions WHERE token=?',digest(token)));
+     if(token)await storage.transaction(async db=>{
+       const tokenHash=digest(token),now=Date.now();
+       const current=await accounts.forSession(tokenHash,now,db);
+       const removed=await db.run('DELETE FROM sessions WHERE token=?',tokenHash);
+       if(current&&removed)await accounts.recordSession(db,current.id,'logout',now);
+     });
      return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
    }
  }
  if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
+ if(p==='/api/admin/account-activity'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   return send(res,200,{activity:await accounts.listActivity()});
+ }
  if(p==='/api/crm/mail-inquiries'){
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
    return send(res,503,{connected:false});

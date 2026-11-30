@@ -91,6 +91,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
   await accounts.updateSeller(actor, seller.id, { active: false });
+  const accessEvent = { id:'synthetic-login', account_id:actor.id, action:'login', occurred_at:1729999999990 };
+  db.prepare('INSERT INTO account_session_audit VALUES (?,?,?,?)').run(...Object.values(accessEvent));
   const sourceUsers = db.prepare('SELECT * FROM users ORDER BY email').all().map(row => ({ ...row }));
   const sourceAudit = db.prepare('SELECT * FROM seller_account_audit ORDER BY id').all().map(row => ({ ...row }));
 
@@ -120,6 +122,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(snapshot, { id: 1, revision: 23, state });
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(users ORDER BY email) FROM tracto.users')), sourceUsers);
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(a ORDER BY id) FROM tracto.seller_account_audit a')), sourceAudit);
+  assert.deepEqual(JSON.parse(psql('SELECT row_to_json(a) FROM tracto.account_session_audit a')), accessEvent);
   assert.equal(psql('SELECT count(*) FROM tracto.sessions'), '0');
   assert.notEqual(migrate(backupFile).status, 0);
   assert.equal(psql('SELECT count(*) FROM tracto.users'), '2');
@@ -137,6 +140,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     });
   }
   const admin = await login('pilot-admin@example.test', 'synthetic admin password');
+  const accountHistory = await (await api('/api/admin/account-activity', admin)).json();
+  assert.ok(accountHistory.activity.some(entry => entry.action === accessEvent.action && entry.occurredAt === accessEvent.occurred_at));
   await login(seller.email, 'synthetic seller password', 401);
   const initial = await (await api('/api/crm/state', admin)).json();
   assert.equal(initial.revision, 23);
@@ -157,6 +162,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(sellerState.account, { name: seller.name, role: 'seller', salesProfileId: '2' });
   assert.equal(sellerState.canManageAccounts, false);
   assert.equal((await api('/api/admin/sellers', session)).status, 403);
+  assert.equal((await api('/api/admin/account-activity', session)).status, 403);
   const updated = { revision: 23, state: { ...initial.state, tracto_demo_activities: '[]' } };
   const concurrent = await Promise.all([
     api('/api/crm/state', session, 'PUT', updated), api('/api/crm/state', admin, 'PUT', updated),
@@ -172,6 +178,9 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   const history = await (await api('/api/admin/crm-exports', admin)).json();
   assert.deepEqual(history.exports.map(row => [row.actorName,row.revision]), [[seller.name,24], ['Administrator',undefined], ['Administrator',23]]);
   assert.equal(psql('SELECT revision FROM tracto.snapshot'), '24');
+  assert.equal((await api('/logout', renamed, 'POST')).status, 303);
+  const accountActivity = await (await api('/api/admin/account-activity', admin)).json();
+  assert.equal(accountActivity.activity.filter(entry => entry.accountName === seller.name && entry.action === 'logout').length, 1);
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(action ORDER BY id) FROM tracto.seller_account_audit')),
     ['created', 'profile_linked', 'deactivated', 'reactivated', 'updated']);
 });

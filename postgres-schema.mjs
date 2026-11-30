@@ -27,6 +27,14 @@ CREATE TABLE IF NOT EXISTS tracto.seller_account_audit (
   action text NOT NULL,
   occurred_at bigint NOT NULL
 );
+CREATE INDEX IF NOT EXISTS seller_account_audit_recent ON tracto.seller_account_audit(occurred_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS tracto.account_session_audit (
+  id text PRIMARY KEY,
+  account_id text NOT NULL REFERENCES tracto.users(id),
+  action text NOT NULL CHECK (action IN ('login','logout')),
+  occurred_at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_session_audit_recent ON tracto.account_session_audit(occurred_at DESC,id DESC);
 CREATE TABLE IF NOT EXISTS tracto.sessions (
   token text PRIMARY KEY,
   email text NOT NULL REFERENCES tracto.users(email),

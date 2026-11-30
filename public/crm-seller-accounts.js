@@ -1,8 +1,16 @@
 (() => {
   const endpoint = '/api/admin/sellers';
+  const activityEndpoint = '/api/admin/account-activity';
   const panelId = 'seller-accounts-panel';
   const lists = new WeakMap();
   const loads = new WeakMap();
+  const activityLabels = new Map([
+    ['login','Prijava'], ['logout','Odjava'], ['created','Račun dodan'], ['updated','Račun uređen'],
+    ['deactivated','Račun deaktiviran'], ['reactivated','Račun ponovno aktiviran'],
+    ['profile_linked','Prodajni profil povezan'], ['profile_unlinked','Veza s prodajnim profilom uklonjena'],
+    ['profile_changed','Prodajni profil promijenjen'],
+  ]);
+  const activityDate = new Intl.DateTimeFormat('hr-HR', { dateStyle:'medium', timeStyle:'medium', timeZone:'Europe/Zagreb' });
 
   function fields(seller) {
     return `<fieldset style="border:0;padding:0;margin:0;min-inline-size:0">
@@ -37,6 +45,17 @@
         <p data-seller-account-status role="status" class="note"></p>
         <button type="button" data-seller-accounts-reload class="btn soft small">Osvježi popis računa</button>
         <div data-seller-account-list></div>
+      </details>
+      <details data-account-activity>
+        <summary><strong>Povijest korisničkih računa</strong></summary>
+        <p class="note">Posljednjih 50 prijava, odjava i promjena računa. Vrijeme je prikazano prema vremenskoj zoni Europe/Zagreb.</p>
+        <button type="button" data-account-activity-load class="btn soft small">Učitaj povijest računa</button>
+        <p role="status" class="note"></p>
+        <div class="tablewrap"><table hidden>
+          <caption class="sr-only">Povijest korisničkih računa</caption>
+          <thead><tr><th scope="col">Vrijeme</th><th scope="col">Događaj</th><th scope="col">Račun</th><th scope="col">Izvršio</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
       </details>
     </section>`;
   }
@@ -83,12 +102,45 @@
     }
   }
 
+  async function loadActivity(button) {
+    if (button.disabled || window.crmCanManageAccounts !== true) return;
+    const section = button.closest('[data-account-activity]');
+    const feedback = section.querySelector('[role=status]');
+    const table = section.querySelector('table');
+    button.disabled = true;
+    feedback.textContent = 'Učitavanje povijesti računa…';
+    try {
+      const {activity} = await request(activityEndpoint);
+      if (!section.isConnected) return;
+      const rows = activity.map(entry => {
+        const row = document.createElement('tr');
+        for (const value of [activityDate.format(entry.occurredAt),activityLabels.get(entry.action) || entry.action,
+          entry.accountName,entry.actorName]) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
+        return row;
+      });
+      table.tBodies[0].replaceChildren(...rows);
+      table.hidden = !rows.length;
+      feedback.textContent = rows.length ? '' : 'Još nema evidentiranih događaja.';
+      button.textContent = 'Osvježi povijest računa';
+    } catch (error) {
+      if (section.isConnected) feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   document.addEventListener('toggle', event => {
     const section = event.target;
     if (section.id === panelId && section.open && !lists.has(section)) void load(section);
   }, true);
 
   document.addEventListener('click', event => {
+    const activityButton = event.target.closest('[data-account-activity-load]');
+    if (activityButton) return void loadActivity(activityButton);
     const reload = event.target.closest('[data-seller-accounts-reload]');
     if (reload) {
       void load(reload.closest('#' + panelId));

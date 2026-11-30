@@ -134,7 +134,15 @@ export function initializeSqliteAccounts(db, { adminEmail, adminPassword }) {
         seller_id TEXT NOT NULL REFERENCES users(id),
         action TEXT NOT NULL,
         occurred_at INTEGER NOT NULL
-      )
+      );
+      CREATE INDEX IF NOT EXISTS seller_account_audit_recent ON seller_account_audit(occurred_at DESC,id DESC);
+      CREATE TABLE IF NOT EXISTS account_session_audit (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES users(id),
+        action TEXT NOT NULL CHECK (action IN ('login','logout')),
+        occurred_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS account_session_audit_recent ON account_session_audit(occurred_at DESC,id DESC)
     `);
   });
 }
@@ -144,7 +152,7 @@ const serialize = row => ({ ...row, active: Boolean(row.active) });
 export function createAccounts(store) {
   const { emailKey, binaryCollation } = store;
   const findSeller = (db, id) => db.get(`SELECT ${sellerFields} FROM users WHERE id=? AND role=?`, id, sellerRole);
-  const activeLogin = `SELECT email,salt,hash FROM users WHERE ${emailKey('email')}=${emailKey('?')} AND active=1`;
+  const activeLogin = `SELECT id,email,salt,hash FROM users WHERE ${emailKey('email')}=${emailKey('?')} AND active=1`;
   const activeSession = `
     SELECT users.id, users.name, users.role, users.sales_profile_id AS "salesProfileId" FROM sessions
     JOIN users ON users.email=sessions.email
@@ -174,6 +182,27 @@ export function createAccounts(store) {
     forLogin: (email, db = store) => db.get(activeLogin, email),
     forSession: (tokenHash, now, db = store) => db.get(activeSession, tokenHash, now),
     canManageAccounts: session => session.role === adminRole,
+    recordSession(db, accountId, action, occurredAt) {
+      return db.run('INSERT INTO account_session_audit(id,account_id,action,occurred_at) VALUES (?,?,?,?)',
+        randomUUID(), accountId, action, occurredAt);
+    },
+    async listActivity() {
+      const activity = await store.all(`
+        WITH management AS (
+          SELECT CAST(id AS TEXT) AS event_id, actor_id, seller_id AS account_id, action, occurred_at
+          FROM seller_account_audit ORDER BY occurred_at DESC,id DESC LIMIT 50
+        ), access_events AS (
+          SELECT id AS event_id, account_id AS actor_id, account_id, action, occurred_at
+          FROM account_session_audit ORDER BY occurred_at DESC,id DESC LIMIT 50
+        ), recent AS (
+          SELECT * FROM management UNION ALL SELECT * FROM access_events
+        )
+        SELECT actor.name AS "actorName", account.name AS "accountName", recent.action, recent.occurred_at AS "occurredAt"
+        FROM recent JOIN users actor ON actor.id=recent.actor_id JOIN users account ON account.id=recent.account_id
+        ORDER BY recent.occurred_at DESC,recent.event_id DESC LIMIT 50
+      `);
+      return activity.map(entry => ({...entry, occurredAt:Number(entry.occurredAt)}));
+    },
     async listSellers() {
       const sellers = await store.all(`SELECT ${sellerFields} FROM users WHERE role=? ORDER BY name COLLATE ${binaryCollation}, email COLLATE ${binaryCollation}`, sellerRole);
       return sellers.map(serialize);

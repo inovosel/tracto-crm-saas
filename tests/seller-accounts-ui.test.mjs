@@ -15,6 +15,7 @@ test('account controls use the dedicated permission, independent from business a
   const adminPanel = panelFor({ crmIsAdmin: true, crmCanManageAccounts: true });
   assert.match(adminPanel, /Računi prodavatelja/);
   assert.match(adminPanel, /Dodaj prodavatelja/);
+  assert.match(adminPanel, /Povijest korisničkih računa/);
   assert.match(adminPanel, /autocomplete="new-password"/);
   assert.match(adminPanel, /role="status"/);
   assert.match(adminPanel, /<form[^>]+method="post"/);

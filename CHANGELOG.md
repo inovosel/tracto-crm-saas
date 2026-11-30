@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Super administrator može pregledati posljednjih 50 prijava, odjava
+  i promjena korisničkih računa. Događaji pristupa čuvaju se i pri
+  obnovi SQLite i PostgreSQL kopija te pri migraciji između baza.
+
 - Docker provjerava spremnost CRM-a putem `/healthz`, uključujući
   dostupnost baze. Nakon prekida veze provjera vraća HTTP 503, a nakon
   oporavka ponovno HTTP 200.

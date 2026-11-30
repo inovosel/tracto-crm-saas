@@ -211,6 +211,10 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
     expected_state = snapshot(base, cookie)
     expected_exports = exports(base, cookie)
     expected_imports = import_history(base, cookie)
+    access_status, _, access_body = request(base, '/api/admin/account-activity', headers={'Cookie': cookie})
+    assert access_status == 200
+    expected_activity = json.loads(access_body)['activity']
+    assert any(entry['action'] == 'login' for entry in expected_activity)
     assert len(expected_imports) == 1
     assert expected_imports[0]['revision'] == expected_state['revision']
     assert all(expected_imports[0][key] == value for key, value in batch.items())
@@ -240,6 +244,10 @@ def verify_postgres_restore(source, base, cookie, temporary, suffix):
         assert snapshot(restored_base, restored_cookie) == expected_state
         assert exports(restored_base, restored_cookie) == expected_exports
         assert import_history(restored_base, restored_cookie) == expected_imports
+        activity_status, _, activity_body = request(restored_base, '/api/admin/account-activity',
+                                                    headers={'Cookie': restored_cookie})
+        assert activity_status == 200
+        assert all(entry in json.loads(activity_body)['activity'] for entry in expected_activity)
         status, _, body = request(restored_base, '/api/admin/sellers', headers={'Cookie': restored_cookie})
         assert status == 200 and seller in json.loads(body)['sellers']
         assert restore(target, archive, check=False).returncode != 0
