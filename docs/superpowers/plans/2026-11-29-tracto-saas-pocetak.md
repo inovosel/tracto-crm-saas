@@ -52,7 +52,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Prikazati palete u Postavkama s trenutnom primjenom i povratom na
   zadanu paletu instalacije.
 - [x] Dodati opcionalnu Google prijavu uz potvrđeno povezivanje s postojećim računom.
-- [ ] Potvrditi prijavu kroz konfigurirani TRACTO Google OAuth klijent.
+- [x] Potvrditi prijavu kroz konfigurirani TRACTO Google OAuth klijent.
+  Korisnik je 1. prosinca 2026. potvrdio uspješnu prijavu nakon ponovnog
+  povezivanja na lokalnoj verziji `b6c2d93`.
 - [x] Dodati lokalni odabir jezika i engleski prijevod navigacije,
   zaglavlja i globalne pretrage.
 - [x] Prevesti pravila prioriteta, postavke e-računa i poruke provjere veze.
