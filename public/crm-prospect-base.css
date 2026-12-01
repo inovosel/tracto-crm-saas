@@ -48,3 +48,15 @@
 .base-lead-source p{font-size:13px;margin:5px 0}
 .base-country-pin{display:grid;place-items:center;border:2px solid #fff;border-radius:5px;background:#6244a5;color:#fff;font-weight:700;box-shadow:0 1px 4px #2d1e52}
 .base-country-prospects{max-height:220px;overflow:auto;padding:0 12px 0 16px}
+
+@media (max-width: 480px) {
+  .base-filter label {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .base-filter :is(input, select) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}

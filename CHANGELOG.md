@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Na uskim zaslonima oznake prodajnog lijevka, filtri Opće baze,
+  zaglavlja i tablica pregleda uvoza stanu u širinu stranice.
+
 - Pri prelasku na drugu CRM stranicu fokus prelazi na glavni naslov.
   Pravilo vrijedi za izbornike, globalnu pretragu i povijest preglednika.
 

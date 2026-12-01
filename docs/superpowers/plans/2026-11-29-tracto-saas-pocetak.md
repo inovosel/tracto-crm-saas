@@ -60,6 +60,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   i uvoze. Provjeriti obje jezične postavke na glavnim CRM putanjama.
 - [x] Dodati prečac na sadržaj i provjeriti fokus CRM dijaloga tipkovnicom.
 - [x] Ujednačiti fokus kod promjene CRM stranice i povratka kroz povijest.
+- [x] Provjeriti osnovne CRM putanje na 320, 360 i 768 px u oba jezika
+  te popraviti vodoravno prelijevanje sadržaja.
 
 ## Provjere privatnosti prije produkcije
 

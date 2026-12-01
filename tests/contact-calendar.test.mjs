@@ -6,7 +6,7 @@ import { createContext, runInContext } from 'node:vm';
 const design = readFileSync(new URL('../public/crm-design.js', import.meta.url), 'utf8');
 const tabidoo = readFileSync(new URL('../public/tabidoo-crm.js', import.meta.url), 'utf8');
 
-function calendarPage(records, source) {
+function crmPage(records, source, hash = '#crm/calendar') {
   const app = { innerHTML: '' };
   const context = createContext({
     TRACTO_TABIDOO: source,
@@ -17,7 +17,7 @@ function calendarPage(records, source) {
     TractoRegions: { matches: () => true },
     esc: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
     heading: title => '<h1>' + title + '</h1>',
-    location: { hash: '#crm/calendar' },
+    location: { hash },
     document: { addEventListener() {}, querySelectorAll: () => [] },
     $: selector => selector === '#app' ? app : null,
     selectCatalogLanguage() {},
@@ -43,7 +43,7 @@ function localAppointments(page) {
 }
 
 test('a standalone calendar keeps CRM follow-ups in date order', () => {
-  const page = calendarPage([
+  const page = crmPage([
     { id: 1, name: 'Drugi termin', nextDate: '2099-04-23' },
     { id: 2, name: 'Bez termina' },
     { id: 3, name: 'Prvi termin', nextDate: '2099-04-20' },
@@ -58,7 +58,7 @@ test('the calendar with Tabidoo retains imported activities and shows CRM follow
     { id: 1000002, tabidooId: '2', name: 'Samo izvorni termin', nextDate: '2099-04-09' },
     { id: 1000003, tabidooId: '3', name: 'Kontakt je odbijen', nextDate: '', lastLoggedCallDay: '2099-04-13' },
   ];
-  const page = calendarPage(records, {
+  const page = crmPage(records, {
     partners: [
       { id: '1', raw: { 'Naziv poduzeća': records[1].name } },
       { id: '2', raw: { 'Naziv poduzeća': records[2].name } },
@@ -77,4 +77,15 @@ test('the calendar with Tabidoo retains imported activities and shows CRM follow
   assert.match(page, /Termin iz uvoza za prvi zapis/);
   assert.match(page, /Termin iz uvoza za drugi zapis/);
   assert.doesNotMatch(page, /Završeni termin iz uvoza/);
+});
+
+test('the Tabidoo import report keeps its columns and actions inside a dedicated table wrapper', () => {
+  const page = crmPage([], {
+    partners: [], contacts: [], branches: [], activities: [],
+    report: { counts: { partners: 0, contacts: 0, branches: 0, activities: 0 }, duplicatePartnerNames: [] },
+  }, '#crm/import');
+  const wrapper = /<div class="tablewrap import-report-table">(<table>[\s\S]+?<\/table>)<\/div>/.exec(page);
+  assert.ok(wrapper);
+  assert.match(wrapper[1], /<th scope="col">Radnja<\/th>/);
+  assert.equal((wrapper[1].match(/data-import-action="unlinked"/g) || []).length, 3);
 });

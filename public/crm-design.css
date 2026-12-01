@@ -7,3 +7,25 @@
 @media(max-width:1100px){.contact-focus{padding:17px}.contact-summary{padding:13px 12px;gap:8px}.contact-summary strong{font-size:11px}.contact-summary small{font-size:9px}.contact-summary b{font-size:25px}.priority-contact-top{align-items:start;flex-direction:column;gap:5px}.contact-priority-groups.filtered .priority-contact-top{flex-direction:row}.priority-contact-footer{align-items:start;flex-direction:column;gap:8px}}@media(max-width:760px){.contact-focus{margin-top:13px;padding:14px}.contact-focus-heading{align-items:start;flex-direction:column;gap:13px}.contact-focus-heading h2{font-size:21px}.contact-focus-heading small{font-size:10px}.contact-focus-heading>a{font-size:10px;padding:9px 12px}.contact-priority-summary{grid-template-columns:1fr;gap:8px}.contact-summary{padding:12px 13px}.contact-summary strong{font-size:12px}.contact-summary small{font-size:9px}.contact-summary b{font-size:26px}.contact-priority-groups{grid-template-columns:1fr}.contact-priority-groups.filtered .priority-group{display:block}.priority-contact-top{flex-direction:row;align-items:center}.priority-contact-footer{flex-direction:row;align-items:center}.priority-company{font-size:12px}.priority-contact>p{font-size:11px}.contact-focus-note{font-size:8px}.crm-dashboard-middle.contact-support-panels{grid-template-columns:1fr}.calls-priority-caption{align-items:start;flex-wrap:wrap;font-size:10px}}
 /* Compact contact priorities; extra rows scroll inside each priority column. */
 .crm-refresh .contact-focus{padding:16px 18px;margin-top:13px}.crm-refresh .contact-focus-heading{margin-bottom:12px;gap:12px}.crm-refresh .contact-focus-heading p{font-size:8px;margin-bottom:4px}.crm-refresh .contact-focus-heading h2{font-size:19px}.crm-refresh .contact-focus-heading small{margin-top:4px;font-size:10px}.crm-refresh .contact-focus-heading>a{padding:9px 12px}.crm-refresh .contact-priority-summary{margin-bottom:10px;gap:11px}.crm-refresh .contact-summary{padding:10px 14px}.crm-refresh .contact-summary small{margin-top:3px;font-size:9px}.crm-refresh .contact-summary b{font-size:25px}.crm-refresh .priority-group{padding:11px 12px}.crm-refresh .priority-group-desc{margin:4px 0 8px;font-size:8px}.priority-group-list{max-height:250px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbd8e8 transparent;padding-right:4px}.crm-refresh .priority-contact{padding:8px 0}.crm-refresh .priority-company{font-size:11px;line-height:1.4}.crm-refresh .priority-contact>small{margin-top:2px;font-size:8px}.crm-refresh .priority-contact>p{margin-top:5px;line-height:1.45;font-size:9px;-webkit-line-clamp:2}.crm-refresh .priority-contact-footer{margin-top:6px;gap:6px}.crm-refresh .priority-contact-footer>button{padding:5px 7px;font-size:8px}.crm-refresh .priority-contact-footer>span{font-size:8px}.crm-refresh .priority-more{font-size:9px;padding:8px 0 0}.crm-refresh .contact-focus-note{font-size:8px;margin-top:10px}.contact-priority-groups.filtered .priority-group{display:block}.contact-priority-groups.filtered .priority-group-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;max-height:250px}.crm-refresh .funnel-shape>div,.crm-refresh .funnel-labels>div{height:29px}@media(max-width:760px){.crm-refresh .contact-focus{padding:13px}.crm-refresh .contact-focus-heading h2{font-size:18px}.crm-refresh .contact-priority-summary{gap:7px}.crm-refresh .contact-summary{padding:10px 12px}.priority-group-list{max-height:220px}.contact-priority-groups.filtered .priority-group-list{display:block}.crm-refresh .priority-company{font-size:12px}.crm-refresh .priority-contact>p{font-size:10px}.crm-refresh .priority-contact-footer>button{font-size:9px;padding:7px 9px}}
+
+@media (max-width: 480px) {
+  .crm-refresh .crmheading {
+    flex-wrap: wrap;
+  }
+  .crm-refresh .crmheading > div {
+    min-inline-size: 0;
+  }
+  .crm-refresh .crmheading .btn {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  .crm-refresh .crm-funnel .funnel-shape {
+    width: 30%;
+  }
+  .crm-refresh .funnel-labels span {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+}
