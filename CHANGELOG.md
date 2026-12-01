@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- GitHub Actions ima provjere sučelja u Chromiumu za uske zaslone,
+  navigaciju i fokus tipkovnicom te pomicanje širokih tablica.
+
 - Široke CRM tablice mogu se fokusirati tipkom Tab i pomicati
   strelicama. Fokus je vidljiv, a naziv područja prati jezik sučelja.
 

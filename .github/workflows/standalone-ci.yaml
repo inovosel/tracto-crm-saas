@@ -58,3 +58,18 @@ jobs:
           trap 'kill "$smoke_pid" 2>/dev/null || true; rm -rf "$smoke_dir"' EXIT
           curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/healthz >/dev/null
           python3 tests/http-smoke.py http://127.0.0.1:18094 full
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install headless Chromium and system dependencies
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Check responsive layout and keyboard use
+        run: npm run test:browser

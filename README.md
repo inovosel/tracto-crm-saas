@@ -311,3 +311,17 @@ datoteke montirane na iste URL-ove.
 `.env`, SQLite baza i `instance-data/` isključeni su iz Gita i Docker
 build konteksta. Za prijenos postojeće baze koristi konzistentnu kopiju
 aktivnog SQLite volumena. Radna kopija i staging imaju vlastite volumene.
+
+## Provjere u pregledniku
+
+Za pokretanje provjera koristi Node.js 24.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npx --no-install playwright install --only-shell chromium
+npm run test:browser
+```
+
+Na Linuxu dodaj `--with-deps` pri instalaciji preglednika ako nedostaju
+sistemske biblioteke. Test pokreće vlastiti CRM s privremenom SQLite bazom i
+oglednim Tabidoo zapisima. Aktivna instanca i njezine postavke nisu potrebne.

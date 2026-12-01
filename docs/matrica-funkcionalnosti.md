@@ -24,6 +24,11 @@ relevantne.
 | Zasebne instance, baze i migracija | Provjerene odvojene Compose instance, obnova SQLite i PostgreSQL kopija te migracija sintetičkih podataka u PostgreSQL. Test potvrđuje odbijanje SQLite putanje izvan trajnog Docker volumena te prelazak provjere spremnosti na HTTP 503 pri prekidu veze s PostgreSQL-om i povratak na HTTP 200 nakon oporavka. | Ponoviti obnovu i usporedbu ključnih podataka na odobrenoj kopiji aktivnog volumena. |
 | e-računi | Čitanje konfigurirane šifre, lokalna provjera nacrta te pojedinačna i skupna provjera šifri. Ponovno otvaranje nacrta prikazuje zadnje rezultate dok je CRM stranica učitana. Moguća je ponovna provjera spornih i neprovjerenih stavki. Ogledni API potvrdio je aktivne, neaktivne i nepostojeće artikle, prekid provjere i izostanak prijenosa narudžbe. | Na odobrenom testnom računu utvrditi status prenesene narudžbe, ponašanje nakon prekida i preslikavanje cijena i adresa. |
 
+Chromium provjere u CI-ju pokrivaju 24 CRM putanje na širinama 320, 360 i
+768 px u hrvatskom i engleskom, fokus pri navigaciji i zatvaranju
+dijaloga te pomicanje širokih tablica tipkovnicom. Koriste privremenu
+SQLite bazu i ogledne Tabidoo zapise.
+
 Pri pojedinoj provjeri zabilježi ulogu, korištenu kopiju, očekivani ishod,
 stvarni ishod i datum. Za regresije zabilježi način ponavljanja bez zapisa
 kupaca, vjerodajnica i drugih osjetljivih vrijednosti.

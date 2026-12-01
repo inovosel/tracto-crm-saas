@@ -63,6 +63,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Provjeriti osnovne CRM putanje na 320, 360 i 768 px u oba jezika
   te popraviti vodoravno prelijevanje sadržaja.
 - [x] Omogućiti fokus i vodoravno pomicanje širokih tablica tipkovnicom.
+- [x] Uključiti lokalne provjere prikaza i tipkovnice u GitHub Actions.
 
 ## Provjere privatnosti prije produkcije
 

@@ -1,8 +1,14 @@
 {
   "name": "tracto-crm",
   "private": true,
+  "scripts": {
+    "test:browser": "node --test tests/crm-browser.integration.mjs"
+  },
   "dependencies": {
     "pg": "8.23.1",
     "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
   }
 }
