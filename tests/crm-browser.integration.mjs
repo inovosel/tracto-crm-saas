@@ -203,3 +203,91 @@ test('Super administrator manages seller access while both roles can open busine
   assert.equal(new URL(newSession.url()).pathname, '/login', 'The deactivated session must redirect to login');
   await newSession.locator('#crm-login-form').waitFor();
 });
+
+test('A saved quote prints the full offer and converts only accepted items after a retry', async t => {
+  const page = await signedInPage(t, 'hr', 1280);
+  const buyer = 'Ogledni kupac za ponudu';
+  const delivery = { label: 'Skladište', address: 'Ogledna adresa 15, 10000 Zagreb' };
+  const stateUrl = origin + '/api/crm/state';
+  const products = [
+    { code: 'TLAMGC11', quantity: '2', base: '10', discount: '20' },
+    { code: 'TLA1105', quantity: '3', base: '10', discount: '0' },
+  ];
+
+  async function save(button, matchesDocument, status = 200) {
+    const [response] = await Promise.all([
+      page.waitForResponse(response => {
+        const request = response.request();
+        if (response.url() !== stateUrl || request.method() !== 'PUT') return false;
+        const { state } = request.postDataJSON();
+        const document = JSON.parse(state.tracto_sales_documents_v1 || '[]').find(document => document.id === id);
+        return document && matchesDocument(document);
+      }),
+      button.click(),
+    ]);
+    assert.equal(response.status(), status);
+  }
+
+  async function savedDocument(id) {
+    const response = await page.request.get(stateUrl);
+    assert.equal(response.status(), 200);
+    const { state } = await response.json();
+    return JSON.parse(state.tracto_sales_documents_v1).find(document => document.id === id);
+  }
+
+  await open(page, 'crm/quotes');
+  await page.locator('#crm-main [data-action=sales-new-quote]').click();
+  const draft = page.locator('#sales-order-draft');
+  const id = await draft.getAttribute('data-id');
+  await draft.getByLabel('Naziv kupca').fill(buyer);
+  await draft.getByLabel('Naziv lokacije').fill(delivery.label);
+  await draft.getByLabel('Puna adresa dostave').fill(delivery.address);
+  for (const product of products) {
+    await draft.getByLabel('Pretraži artikle').fill(product.code);
+    await draft.locator('#order-product-results').getByText(product.code, { exact: true }).click();
+    const line = draft.locator('.sales-draft-line').filter({ hasText: product.code });
+    await line.getByLabel('Količina').fill(product.quantity);
+    await line.getByLabel('Jed. cijena bez PDV-a (€)').fill(product.base);
+    await line.getByLabel('Rabat (%)').fill(product.discount);
+  }
+  await save(draft.getByRole('button', { name: 'Spremi nacrt ponude' }), document => document.quoteOnly);
+
+  const preview = page.locator('#sales-document-preview');
+  await save(preview.getByRole('button', { name: 'Označi kao poslanu' }), document => Boolean(document.quote.sentAt));
+  const original = await savedDocument(id);
+  assert.equal(original.quoteOnly, true);
+  assert.ok(original.quote.sentAt);
+  assert.deepEqual(original.items.map(item => [item.code, item.quantity, item.netPrice]), [
+    ['TLAMGC11', 2, 8],
+    ['TLA1105', 3, 10],
+  ]);
+
+  const [print] = await Promise.all([
+    page.context().waitForEvent('page'),
+    preview.getByRole('button', { name: 'Ispis / PDF' }).click(),
+  ]);
+  await print.getByRole('heading', { name: 'Informativna ponuda' }).waitFor();
+  assert.match(await print.locator('.quote-print-total').textContent(), /46,00/);
+  await print.getByText(delivery.address, { exact: true }).waitFor();
+  const pdf = await print.pdf({ format: 'A4' });
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  await print.close();
+
+  const items = preview.locator('[data-quote-item]');
+  await items.nth(1).uncheck();
+  await page.route(stateUrl, route => route.fulfill({ status: 503 }), { times: 1 });
+  const converted = document => document.quoteOnly === false;
+  await save(preview.getByRole('button', { name: 'Pretvori u narudžbu kupca' }), converted, 503);
+  await preview.getByRole('alert').filter({ hasText: 'Pretvorba ponude nije potvrđena' }).waitFor();
+  assert.equal(await items.nth(0).isChecked(), true);
+  assert.equal(await items.nth(1).isChecked(), false);
+  assert.equal((await savedDocument(id)).quoteOnly, true);
+
+  await save(preview.getByRole('button', { name: 'Ponovi spremanje pretvorbe' }), converted);
+  await preview.getByText(/Lokalni nacrt/).waitFor();
+  const order = await savedDocument(id);
+  assert.equal(order.quoteOnly, false);
+  assert.deepEqual(order.items, [original.items[0]]);
+  assert.deepEqual(order.deliverySnapshot, delivery);
+  assert.deepEqual(order.quote.content.items, original.items);
+});

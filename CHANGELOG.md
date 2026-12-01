@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- CI provjerava spremanje i ispis cijele ponude te ponovni pokušaj
+  pretvorbe prihvaćenih stavki u nacrt narudžbe. Akcije za preuzimanje
+  koda i postavljanje okruženja izvršavaju se na Nodeu 24.
+
 - Provjera u pregledniku pokriva dodavanje prodavatelja, vidljivost
   poslovnih podataka za obje uloge i opoziv sesija nakon promjene
   lozinke ili deaktivacije računa.
