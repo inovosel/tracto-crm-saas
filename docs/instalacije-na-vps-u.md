@@ -48,6 +48,11 @@ projekta. Za prijenos SQLite podataka slijedi pripremljeni postupak
 
 ## Paleta sučelja
 
+U **Postavke → Paleta boja** korisnik može pregledati i odmah odabrati
+TRACTO, šumsku ili indigo paletu za svoj preglednik. Odabir vrijedi i na
+ekranu za prijavu. Opcija **Zadana paleta instalacije** ponovno primjenjuje
+paletu koju je administrator postavio za instancu.
+
 U privatnoj `.env` datoteci instance opcionalno postavi `CRM_THEME`.
 `tracto` je zadana plava paleta, `forest` koristi tamnozelene naglaske,
 a `indigo` indigo naglaske. Paleta se primjenjuje na prijavu, glavne

@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- U Postavkama je dostupan pregled i odabir palete po pregledniku.
+  Odabir se primjenjuje odmah i nakon odjave, uz povrat na zadanu paletu instalacije.
+
 - CI provjerava spremanje i ispis cijele ponude te ponovni pokušaj
   pretvorbe prihvaćenih stavki u nacrt narudžbe. Akcije za preuzimanje
   koda i postavljanje okruženja izvršavaju se na Nodeu 24.

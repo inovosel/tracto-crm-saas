@@ -21,9 +21,17 @@ const themePalettes = new Map([
   ['indigo', { primary:'#4847a3', 'nav-top':'#2c2d51', 'nav-bottom':'#191a35', accent:'#b3b6ff', focus:'#6666b9', surface:'#f0f1fa' }],
 ]);
 const palette = themePalettes.get(process.env.CRM_THEME?.trim());
-const themeCss = palette
-  ? ':root {\n' + Object.entries(palette).map(([token, color]) => `  --crm-theme-${token}: ${color};`).join('\n') + '\n}\n'
-  : '';
+const tractoPreview = { primary:'#087cf0', 'nav-top':'#102439', 'nav-bottom':'#0e1e2d', accent:'#0088ff', surface:'#f1f5fa' };
+const themeRule = (selector, colors) =>
+  selector + ' {\n' + Object.entries(colors).map(([name, value]) => `  --crm-theme-${name}: ${value};`).join('\n') + '\n}\n';
+const themeCss = [
+  palette ? themeRule(':root:not([data-crm-palette])', palette) : '',
+  themeRule('[data-palette-preview="default"]', palette ?? tractoPreview),
+  themeRule('[data-palette-preview="tracto"]', tractoPreview),
+  ...Array.from(themePalettes, ([name, colors]) =>
+    themeRule(`:root[data-crm-palette="${name}"], [data-palette-preview="${name}"]`, colors)),
+].join('');
+const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js']);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
@@ -43,7 +51,7 @@ function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers})
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
-<link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=full-i18n-1"></script>
+<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=full-i18n-1"></script>
 <style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}</style></head>
 <body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
 const login = authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
@@ -108,7 +116,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
    }
  }
- if(!session&&p!=='/crm-language.js')return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
+ if(!session&&!publicScripts.has(p))return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
  if(p==='/api/admin/account-activity'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});

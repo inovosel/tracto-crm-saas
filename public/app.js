@@ -134,7 +134,7 @@ function renderSettings(){
   ['quoteDays','Ponovno javljanje nakon ponude','Broj radnih dana nakon slanja','Interval nakon ponude',60],
   ['newDays','Prvi kontakt za novi upit','Željeni rok obrade novog potencijalnog kupca','Rok za novi upit',30],
  ];
- return crmUi`<div ${language.region()}>${settingsHeading}</div>`+language.panel()+
+ return crmUi`<div ${language.region()}>${settingsHeading}</div>`+language.panel()+(window.TractoCrmAppearance?.panel() || '')+
   (window.TractoERacuniAdmin?.panel() || '')+(window.TractoExports?.panel() || '')+
   crmUi`<section class="card" ${language.region()}>
     <div class="cardhead"><h2>${language.span('Pravila prioriteta')}</h2>

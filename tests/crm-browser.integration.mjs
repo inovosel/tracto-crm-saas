@@ -37,7 +37,7 @@ before(async () => {
   directory = await mkdtemp(join(tmpdir(), 'tracto-browser-'));
   server = spawn(process.execPath, ['server.mjs'], {
     cwd: new URL('../', import.meta.url),
-    env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password },
+    env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CRM_THEME: 'forest' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   serverClosed = once(server, 'close');
@@ -290,4 +290,42 @@ test('A saved quote prints the full offer and converts only accepted items after
   assert.deepEqual(order.items, [original.items[0]]);
   assert.deepEqual(order.deliverySnapshot, delivery);
   assert.deepEqual(order.quote.content.items, original.items);
+});
+
+test('Palette selection previews each palette and persists through sign-out and sign-in', async t => {
+  const page = await signedInPage(t, 'en', 320);
+  const primary = () => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--crm-theme-primary').trim());
+  assert.equal(await primary(), '#12664f');
+
+  await open(page, 'crm/settings');
+  const palettes = page.getByRole('group', { name: 'Color palette' });
+  const selected = palettes.getByRole('radio', { name: 'Installation default' });
+  const tracto = palettes.getByRole('radio', { name: 'TRACTO' });
+  const indigo = palettes.getByRole('radio', { name: 'Indigo' });
+  assert.equal(await selected.isChecked(), true);
+  assert.equal(await palettes.locator('[data-palette-preview=indigo]').evaluate(el =>
+    getComputedStyle(el).getPropertyValue('--crm-theme-primary').trim()), '#4847a3');
+
+  await selected.press('ArrowRight');
+  assert.equal(await tracto.isChecked(), true);
+  assert.equal(await primary(), '');
+  await indigo.check();
+  assert.equal(await primary(), '#4847a3');
+
+  await page.goto(origin + '/logout');
+  await page.getByRole('button', { name: 'Confirm sign-out' }).click();
+  await page.locator('#crm-login-form').waitFor();
+  assert.equal(await primary(), '#4847a3');
+  await page.locator('input[name=email]').fill(email);
+  await page.locator('input[name=password]').fill(password);
+  await page.locator('#crm-login-form').getByRole('button').click();
+  await page.locator('.crm-refresh').waitFor();
+  await open(page, 'crm/settings');
+  assert.equal(await indigo.isChecked(), true);
+
+  await selected.check();
+  assert.equal(await primary(), '#12664f');
+  await page.reload();
+  await page.locator('.crm-refresh').waitFor();
+  assert.equal(await selected.isChecked(), true);
 });

@@ -795,7 +795,10 @@ test('the configured CRM palette is available before login and supports HEAD', a
   const stylesheet = await crm.request('/crm-theme.css');
   assert.equal(stylesheet.status, 200);
   assert.match(stylesheet.headers.get('content-type'), /^text\/css/);
-  assert.match(await stylesheet.text(), /--crm-theme-primary:\s*#12664f/);
+  const css = await stylesheet.text();
+  assert.match(css, /^:root:not\(\[data-crm-palette\]\) \{\s*--crm-theme-primary:\s*#12664f/);
+  assert.match(css, /:root\[data-crm-palette="indigo"\]/);
+  assert.match(css, /\[data-palette-preview="default"\] \{\s*--crm-theme-primary:\s*#12664f/);
   const login = await crm.request('/login');
   assert.match(await login.text(), /href="\/crm-theme\.css"/);
   const head = await crm.request('/crm-theme.css', { method: 'HEAD' });
@@ -809,7 +812,9 @@ test('an unknown CRM palette uses the default without reflecting the configurati
   const crm = await isolatedCrm(t, undefined, { CRM_THEME: 'unknown;} html { display:none }' });
   const stylesheet = await crm.request('/crm-theme.css');
   assert.equal(stylesheet.status, 200);
-  assert.equal(await stylesheet.text(), '');
+  const css = await stylesheet.text();
+  assert.doesNotMatch(css, /:root:not\(\[data-crm-palette\]\)|unknown|display:none/);
+  assert.match(css, /\[data-palette-preview="default"\] \{\s*--crm-theme-primary:\s*#087cf0/);
 });
 
 
@@ -819,6 +824,10 @@ test('the login and logout screens can load their language controls without expo
   const loginHtml = await login.text();
   assert.match(loginHtml, /id="crm-language"/);
   assert.match(loginHtml, /name="password"[^>]+autocomplete="current-password"/);
+  assert.match(loginHtml, /src="\/crm-appearance\.js\?v=1"/);
+  const appearance = await crm.request('/crm-appearance.js?v=1');
+  assert.equal(appearance.status, 200);
+  assert.match(appearance.headers.get('content-type'), /^text\/javascript/);
   const language = await crm.request('/crm-language.js?v=full-i18n-1');
   assert.equal(language.status, 200);
   assert.match(language.headers.get('content-type'), /^text\/javascript/);
