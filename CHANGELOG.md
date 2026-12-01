@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Ispravljeno je odbijanje obrasca za povezivanje Google računa u
+  pregledniku. Provjera izvora zahtjeva ostaje uključena.
+
 - Dodana je opcionalna Google prijava za postojeće CRM račune. Povezivanje
   traži potvrdu CRM lozinke, a deaktivacija opoziva povezivanje i sesije.
 

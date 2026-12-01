@@ -37,7 +37,9 @@ before(async () => {
   directory = await mkdtemp(join(tmpdir(), 'tracto-browser-'));
   server = spawn(process.execPath, ['server.mjs'], {
     cwd: new URL('../', import.meta.url),
-    env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CRM_THEME: 'forest' },
+    env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CRM_THEME: 'forest',
+      GOOGLE_OAUTH_CLIENT_ID: 'synthetic-browser-client', GOOGLE_OAUTH_CLIENT_SECRET: 'synthetic-browser-secret',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   serverClosed = once(server, 'close');
@@ -328,4 +330,35 @@ test('Palette selection previews each palette and persists through sign-out and 
   await page.reload();
   await page.locator('.crm-refresh').waitFor();
   assert.equal(await selected.isChecked(), true);
+});
+
+test('Google account settings accepts a same-origin password form and redirects to Google', async t => {
+  const page = await signedInPage(t, 'en', 390);
+  await open(page, 'crm/settings');
+  await page.getByRole('link', { name: 'Manage Google sign-in' }).click();
+  const field = page.getByLabel('Current CRM password');
+  const submit = page.getByRole('button', { name: 'Link Google account' });
+
+  async function sendPassword(value) {
+    await field.fill(value);
+    const [response] = await Promise.all([
+      page.waitForResponse(response => response.url() === origin + '/auth/google/settings' && response.request().method() === 'POST'),
+      submit.click(),
+    ]);
+    assert.equal((await response.request().allHeaders()).origin, origin);
+    return response;
+  }
+
+  assert.equal((await sendPassword('incorrect synthetic password')).status(), 401);
+  await page.getByRole('alert').filter({ hasText: 'Incorrect CRM password.' }).waitFor();
+  let redirect;
+  await page.route(origin + '/auth/google/settings', async route => {
+    // Capture the real response before Chromium can follow it to Google.
+    const response = await route.fetch({ maxRedirects: 0 });
+    redirect = { status: response.status(), target: response.headers().location };
+    await route.fulfill({ status: 200, body: '' });
+  });
+  await sendPassword(password);
+  assert.equal(redirect.status, 303);
+  assert.equal(new URL(redirect.target).origin, 'https://accounts.google.com');
 });

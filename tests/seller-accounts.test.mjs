@@ -891,7 +891,11 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   const login = await crm.request('/login');
   assert.match(await login.text(), /Prijavi se Google računom/);
   assert.equal((await crm.request(googleStart, { method: 'POST', requestOrigin: 'https://other.example.test' })).status, 403);
-  assert.equal((await crm.request(googleSettings, { method: 'POST', cookie: seller, form: { password: 'wrong' } })).status, 401);
+  assert.equal((await crm.request(googleSettings, { cookie: seller })).headers.get('referrer-policy'), 'same-origin');
+  assert.equal((await crm.request(googleSettings, { method: 'POST', cookie: seller, requestOrigin: 'null', form: { password: sellerPassword } })).status, 403);
+  const incorrect = await crm.request(googleSettings, { method: 'POST', cookie: seller, form: { password: 'wrong' } });
+  assert.equal(incorrect.status, 401);
+  assert.equal(incorrect.headers.get('referrer-policy'), 'same-origin');
   assert.equal((await finish(await begin(googleStart))).status, 400);
 
   const mismatched = await begin(googleSettings, seller);
@@ -903,6 +907,7 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   let response = await finish(link, { crmCookie: seller });
   assert.equal(response.status, 303);
   assert.equal(response.headers.get('location'), googleSettings);
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
   assert.equal((await finish(link, { crmCookie: seller })).status, 400);
 
   await crm.restart();

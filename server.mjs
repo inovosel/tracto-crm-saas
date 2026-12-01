@@ -104,6 +104,8 @@ function sendAuthHtml(res, status, content) {
 }
 
 function googleSettings(res, linked, status = 200, incorrect = false) {
+  // A native POST from a no-referrer document would send Origin: null.
+  res.setHeader('Referrer-Policy', 'same-origin');
   const action = linked ? 'Odspoji Google račun' : 'Poveži Google račun';
   const description = linked
     ? 'Google račun je povezan. Odspajanje će odjaviti postojeće sesije.'
