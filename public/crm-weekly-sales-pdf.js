@@ -1,5 +1,6 @@
 /* One-page PDF output for the Admin weekly sales archive. */
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
   const glyphs=[
     ['č','ccaron'],['ć','cacute'],['đ','dcroat'],['š','scaron'],['ž','zcaron'],
     ['Č','Ccaron'],['Ć','Cacute'],['Đ','Dcroat'],['Š','Scaron'],['Ž','Zcaron'],['€','Euro'],['–','endash'],['—','emdash']
@@ -22,16 +23,16 @@
     rect(0,675,595,167,'0.07 0.16 0.27');
     rect(42,790,25,4,'0.25 0.81 0.56');
     text(42,763,14,'TRACTO CRM',true,'1 1 1');
-    text(42,720,27,'Tjedni izvještaj o prometu',true,'1 1 1');
+    text(42,720,27,t('Tjedni izvještaj o prometu'),true,'1 1 1');
     text(42,694,12,report.period,false,'0.83 0.90 0.97');
-    text(42,635,12,'PROMET I TARGET FIRME',true);
-    text(42,612,10,'Svi iznosi u eurima bez PDV-a.');
+    text(42,635,12,t('PROMET I TARGET FIRME'),true);
+    text(42,612,10,t('Svi iznosi u eurima bez PDV-a.'));
     const rows=[
-      ['Ukupni promet',show(report.total)],
-      ['Promet od postojećih kupaca',show(report.existing)],
-      ['Promet od novih kupaca',show(report.newSales)],
-      ['Tjedni target firme',show(report.target)],
-      ['Ostvarenje prema targetu',report.achievement===null?'—':percent.format(report.achievement/100)]
+      [t('Ukupni promet'),show(report.total)],
+      [t('Promet od postojećih kupaca'),show(report.existing)],
+      [t('Promet od novih kupaca'),show(report.newSales)],
+      [t('Tjedni target firme'),show(report.target)],
+      [t('Ostvarenje prema targetu'),report.achievement===null?'—':percent.format(report.achievement/100)]
     ];
     rows.forEach(([label,value],index)=>{
       const y=571-index*47;
@@ -39,13 +40,15 @@
       text(56,y,12,label);
       text(380,y,12,value,true);
     });
-    text(42,303,10,'Postojeći kupci = ukupni promet umanjen za promet od novih kupaca.');
+    text(42,303,10,t('Postojeći kupci = ukupni promet umanjen za promet od novih kupaca.'));
     if (report.newCount<report.sellerCount) text(42,283,10,
-      `Promet novih kupaca: evidentirano ${report.newCount} od ${report.sellerCount} unosa prodavatelja.`);
-    if (report.existing===null) text(42,263,10,'Za izračun prometa postojećih kupaca potrebni su potpuni i usklađeni iznosi.');
-    text(42,240,10,'Crtica označava nedostupan podatak.');
+      window.TractoCrmLanguage?.current()==='en'
+        ? `New-customer revenue: ${report.newCount} of ${report.sellerCount} seller entries recorded.`
+        : `Promet novih kupaca: evidentirano ${report.newCount} od ${report.sellerCount} unosa prodavatelja.`);
+    if (report.existing===null) text(42,263,10,t('Za izračun prometa postojećih kupaca potrebni su potpuni i usklađeni iznosi.'));
+    text(42,240,10,t('Crtica označava nedostupan podatak.'));
     rect(42,75,511,1,'0.82 0.87 0.92');
-    text(42,56,9,'TRACTO d.o.o. | Tjedni izvještaj prodaje',false,'0.28 0.38 0.49');
+    text(42,56,9,t('TRACTO d.o.o. | Tjedni izvještaj prodaje'),false,'0.28 0.38 0.49');
 
     const mapping=`/CIDInit /ProcSet findresource begin
 12 dict begin

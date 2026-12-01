@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const localeSource = readFileSync(new URL('../public/crm-language.js', import.meta.url), 'utf8');
+const coreLocale = readFileSync(new URL('../public/crm-language-core.js', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../public/crm-sales-documents.js', import.meta.url), 'utf8');
 const originalAddress = { label: 'Testno skladište', address: 'Izvorna testna adresa' };
 const otherAddress = { label: 'Drugo skladište', address: 'Novija testna adresa' };
@@ -87,7 +88,7 @@ function loadDocument(initial, flush = async () => true, options = {}) {
       ? { querySelectorAll: () => [{ value: '0' }] }
       : null,
   };
-  runInNewContext(localeSource + '\n' + source, context);
+  runInNewContext([localeSource,coreLocale,source].join('\n'), context);
   return {
     get,
     ordersPage: () => context.renderOrders(),
@@ -363,4 +364,12 @@ test('the English order list translates status labels and keeps their filter val
   assert.match(html, /value="draft"[^>]*>Local draft<\/option>/);
   assert.match(html, /data-sales-doc="order"[^>]*>Open<\/button>/);
   assert.match(html, /Testni kupac/);
+});
+
+test('the English quote printout localizes its headings and preserves the customer name', async () => {
+  const ui = loadDocument({ ...draft(), buyer: { name: 'Kupac' } }, undefined, { language:'en' });
+  await ui.click('print-quote');
+  assert.match(ui.print, /<html lang="en">/);
+  assert.match(ui.print, /<h1>Indicative quote<\/h1>/);
+  assert.match(ui.print, /<h2>Customer<\/h2><strong>Kupac<\/strong>/);
 });

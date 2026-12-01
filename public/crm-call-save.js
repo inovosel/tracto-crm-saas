@@ -1,4 +1,5 @@
 function crmBindCallSubmit(form, queueCall, onSaved) {
+  const t = globalThis.TractoCrmLanguage?.text ?? (label=>label);
   const button = form.querySelector('button[type=submit]');
   const fields = form.querySelector('[data-crm-call-fields]');
   const error = form.querySelector('[role=alert]');
@@ -14,7 +15,7 @@ function crmBindCallSubmit(form, queueCall, onSaved) {
       if (!confirmation) {
         confirmation = queueCall(Object.fromEntries(new FormData(form)));
         if (!confirmation) {
-          error.textContent = 'Odaberi ishod i upiši bilješku te datum kad je potreban.';
+          error.textContent = t('Odaberi ishod i upiši bilješku te datum kad je potreban.');
           return;
         }
         // The queued call stays intact so a retry cannot create a second activity.
@@ -22,12 +23,12 @@ function crmBindCallSubmit(form, queueCall, onSaved) {
       }
 
       if (!await crmStore.flush()) {
-        error.textContent = 'Spremanje poziva nije potvrđeno. Ponovi spremanje ili provjeri obavijest prije ponovnog učitavanja.';
-        button.textContent = 'Ponovi spremanje';
+        error.textContent = t('Spremanje poziva nije potvrđeno. Ponovi spremanje ili provjeri obavijest prije ponovnog učitavanja.');
+        button.textContent = t('Ponovi spremanje');
         return;
       }
     } catch {
-      error.textContent = 'Poziv se trenutačno ne može spremiti. Pokušaj ponovno.';
+      error.textContent = t('Poziv se trenutačno ne može spremiti. Pokušaj ponovno.');
       return;
     } finally {
       button.disabled = false;

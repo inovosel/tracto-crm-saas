@@ -811,3 +811,26 @@ test('an unknown CRM palette uses the default without reflecting the configurati
   assert.equal(stylesheet.status, 200);
   assert.equal(await stylesheet.text(), '');
 });
+
+
+test('the login and logout screens can load their language controls without exposing the CRM', async t => {
+  const crm = await isolatedCrm(t);
+  const login = await crm.request('/login');
+  const loginHtml = await login.text();
+  assert.match(loginHtml, /id="crm-language"/);
+  assert.match(loginHtml, /name="password"[^>]+autocomplete="current-password"/);
+  const language = await crm.request('/crm-language.js?v=full-i18n-1');
+  assert.equal(language.status, 200);
+  assert.match(language.headers.get('content-type'), /^text\/javascript/);
+  const logout = await crm.request('/logout');
+  assert.match(await logout.text(), /data-crm-text="Potvrdi odjavu"/);
+  assert.equal((await crm.request('/crm.html')).status, 303);
+  assert.equal((await crm.request('/api/crm/state')).status, 401);
+  const failure = await fetch(login.url, {
+    method: 'POST',
+    headers: { Origin: new URL(login.url).origin },
+    body: new URLSearchParams({ email:adminEmail, password:'synthetic incorrect password', language:'en' }),
+  });
+  assert.equal(failure.status, 401);
+  assert.match((await failure.json()).error, /Incorrect email or password/);
+});

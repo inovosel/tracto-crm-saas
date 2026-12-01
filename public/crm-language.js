@@ -18,6 +18,15 @@
     'Ponude kupcima': 'Customer quotes',
     'Proizvodi': 'Products',
     'Postavke': 'Settings',
+    'Pristup privatnom CRM prostoru.': 'Access your private CRM workspace.',
+    'Lozinka': 'Password',
+    'Prijavi se': 'Sign in',
+    'Potvrdi odjavu': 'Confirm sign-out',
+    'Učitavanje CRM-a…': 'Loading CRM…',
+    'Za pristup CRM-u potrebna je prijava.': 'Sign in to access the CRM.',
+    'Ovaj račun nema pristup CRM-u.': 'This account does not have access to the CRM.',
+    'CRM se trenutačno ne može učitati.': 'The CRM cannot be loaded right now.',
+    'CRM se ne može učitati. Detalji:': 'The CRM could not be loaded. Details:',
     'Pravila i postavke': 'Rules and settings',
     'Integracije i pravila prodajnog kontakta.': 'Integrations and sales follow-up rules.',
     'Novi potencijalni kupac': 'New prospect',
@@ -47,8 +56,8 @@
     'Super administrator': 'Super administrator',
     'Prodavatelj': 'Seller',
     'Jezik sučelja': 'Interface language',
-    'Jezik se pamti u ovom pregledniku. Engleski je dostupan za izbornik, zaglavlje, globalnu pretragu i dio Postavki.':
-      'The language is saved in this browser. English is available for navigation, the header, global search and some settings.',
+    'Odabir jezika pamti se u ovom pregledniku.':
+      'Your language preference is saved in this browser.',
     'Pravila prioriteta': 'Priority rules',
     'Postavke za buduće povezivanje': 'Settings for future automation',
     'Redoviti kontakt s kupcem': 'Regular customer follow-up',
@@ -261,8 +270,71 @@
     if (choices.includes(saved)) language = saved;
   } catch {}
 
+  let localizedTemplates = new WeakMap();
+  const hole = '\u0000';
+  const markup = /<!--[\s\S]*?(?:-->|$)|<\/?[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^"'<>])*>|[^<]+|</gi;
+  const htmlAttribute = /(\s+)([\w:-]+)(\s*=\s*)(?:"([^"]*)"|'([^']*)'|[^\s>]+)/g;
+  const localizableAttributes = new Set(['aria-label','aria-description','title','placeholder','alt']);
+
+  function register(catalog) {
+    for (const [label,translation] of Object.entries(catalog)) {
+      if (!Object.hasOwn(english,label)) english[label] = translation;
+    }
+    localizedTemplates = new WeakMap();
+  }
+
+  const escapeMarkup = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+
+  function translateStatic(value) {
+    const label = value.trim().replace(/\s+/g,' ');
+    return Object.hasOwn(english,label) ? value.replace(value.trim(),escapeMarkup(english[label])) : value;
+  }
+
+  function translateTemplate(strings) {
+    let literalTag = '';
+    let implicitOption = false;
+    return strings.join(hole).replace(markup, token => {
+      const match = /^<(\/?)([a-z][\w:-]*)/i.exec(token);
+      if (literalTag) {
+        if (match?.[1] && match[2].toLowerCase()===literalTag) literalTag = '';
+        return token;
+      }
+      if (!match) {
+        if (token.startsWith('<') || implicitOption) return token;
+        return token.split(hole).map(translateStatic).join(hole);
+      }
+
+      const [,closing,rawTag] = match;
+      const tag = rawTag.toLowerCase();
+      if (tag==='script' || tag==='style' || tag==='textarea') {
+        if (!closing) literalTag = tag;
+        return token;
+      }
+      if (tag==='option') implicitOption = !closing;
+      return token.replace(htmlAttribute,(attribute,space,name,equals,doubleQuoted,singleQuoted)=>{
+        if (tag==='option' && name.toLowerCase()==='value') implicitOption = false;
+        const value = doubleQuoted ?? singleQuoted;
+        if (value===undefined || value.includes(hole) || !localizableAttributes.has(name.toLowerCase())) return attribute;
+        const quote = doubleQuoted===undefined ? "'" : '"';
+        return space+name+equals+quote+translateStatic(value)+quote;
+      });
+    }).split(hole);
+  }
+
+  function html(strings,...values) {
+    let parts = strings;
+    if (language==='en') {
+      if (!localizedTemplates.has(strings)) localizedTemplates.set(strings,translateTemplate(strings));
+      parts = localizedTemplates.get(strings);
+    }
+    return parts.reduce((result,part,index)=>result+(index?values[index-1]:'')+part,'');
+  }
+
   const current = () => language;
   const text = label => language === 'en' && Object.hasOwn(english,label) ? english[label] : label;
+  const format = (label,values) => text(label).replace(/\{(\w+)\}/g,(token,key)=>
+    Object.hasOwn(values,key) ? values[key] : token);
   const textMarker = label => `data-crm-text="${esc(label)}"`;
   const span = label => `<span ${textMarker(label)}>${esc(text(label))}</span>`;
   function setText(element,label) {
@@ -294,7 +366,7 @@
           <option value="en" lang="en" ${language==='en'?'selected':''}>English</option>
         </select>
       </label>
-      <p class="note" id="crm-language-help">${span('Jezik se pamti u ovom pregledniku. Engleski je dostupan za izbornik, zaglavlje, globalnu pretragu i dio Postavki.')}</p>
+      <p class="note" id="crm-language-help">${span('Odabir jezika pamti se u ovom pregledniku.')}</p>
     </section>`;
   }
 
@@ -306,5 +378,11 @@
     apply();
   });
 
-  window.TractoCrmLanguage = { current,text,textMarker,span,setText,attr,region,apply,panel };
+  window.TractoCrmLanguage = { current,text,format,textMarker,span,setText,attr,region,apply,panel,html,register };
+  const authPage = document.querySelector?.('[data-crm-auth-page]');
+  if (authPage) {
+    const select = authPage.querySelector('#crm-language');
+    if (select) select.value = language;
+    apply();
+  }
 })();

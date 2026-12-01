@@ -9,6 +9,7 @@
   const importKeys = new Map([['catalog','tracto_crm_products_v1'],['partners','tracto_demo_leads']]);
   const pendingImports = [];
   const status = document.querySelector('#cloud-status');
+  const bootText = label => window.TractoCrmLanguage?.text(label) ?? label;
   let state = {};
   let revision = 0;
   let pending = false;
@@ -303,19 +304,24 @@
   });
 
   async function start() {
+    status.textContent = bootText('Učitavanje CRM-a…');
     try {
       const result=await fetch(endpoint,{cache:'no-store'});
       if (result.status===401) {
-        status.textContent='Za pristup CRM-u potrebna je prijava.';
-        document.querySelector('#cloud-login').hidden=false;
+        status.textContent=bootText('Za pristup CRM-u potrebna je prijava.');
+        const login = document.querySelector('#cloud-login');
+        login.textContent = bootText('Prijavi se');
+        login.hidden=false;
         return;
       }
       if (result.status===403) {
-        status.textContent='Ovaj račun nema pristup CRM-u.';
-        document.querySelector('#cloud-login').hidden=false;
+        status.textContent=bootText('Ovaj račun nema pristup CRM-u.');
+        const login = document.querySelector('#cloud-login');
+        login.textContent = bootText('Prijavi se');
+        login.hidden=false;
         return;
       }
-      if (!result.ok) throw new Error('CRM se trenutačno ne može učitati.');
+      if (!result.ok) throw new Error(bootText('CRM se trenutačno ne može učitati.'));
       const loaded = await result.json();
       ({state,revision}=loaded);
       window.crmIsAdmin=loaded.isAdmin===true;
@@ -347,7 +353,7 @@
     } catch (error) {
       console.error("TRACTO CRM startup:", error);
       window.crmBooting=false;
-      status.textContent='CRM se ne može učitati. Detalji: '+(error?.message || String(error));
+      status.textContent=bootText('CRM se ne može učitati. Detalji:')+' '+(error?.message || String(error));
     }
   }
   void start();

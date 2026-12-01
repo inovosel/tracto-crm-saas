@@ -49,3 +49,20 @@ test('changing CRM language updates annotated text in place and saves only a loc
   assert.equal(labels[0].textContent, 'Postavke');
   assert.equal(regions[0].lang, 'hr');
 });
+
+test('HTML localization translates source labels while preserving interpolated record data and option values', () => {
+  const { locale } = setup('en');
+  locale.register({ 'Kupac': 'Customer', 'Upit & pregled': 'Enquiry & overview' });
+  assert.equal(locale.html`<section title="Kupac" aria-label="Upit & pregled" data-record="Kupac">
+    <strong>Kupac</strong><span>${'Kupac'}</span><option>Kupac</option><option value="Kupac">Kupac</option>
+  </section>`, `<section title="Customer" aria-label="Enquiry &amp; overview" data-record="Kupac">
+    <strong>Customer</strong><span>Kupac</span><option>Kupac</option><option value="Kupac">Customer</option>
+  </section>`);
+});
+
+test('tagged source outside English leaves authored HTML and escaped record values alone', () => {
+  const { locale } = setup('hr');
+  locale.register({ 'Kupac': 'Customer' });
+  assert.equal(locale.html`<p aria-label="Kupac">Kupac · ${'&lt;Kupac&gt;'}</p>`,
+    '<p aria-label="Kupac">Kupac · &lt;Kupac&gt;</p>');
+});

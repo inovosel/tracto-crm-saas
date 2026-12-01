@@ -1,5 +1,6 @@
 /* Authorized, labelled demonstration records across the normal CRM screens. */
 (()=>{
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
  const key='tracto_company_dashboard_v1',tag='seller3-process-demo-v1',base=99030000;
  const date=(offset=0)=>new Date(TractoPurchasePriority.day(TractoPurchasePriority.today())+offset*86400000).toISOString().slice(0,10);
  const names=['Auto Sjaj','Pjena Centar','Wash Park','Hotel Jadran','Restoran Val','Gastro Servis','Pumpa Servis','Aqua Tehnika','Čistoća Plus','Mikro Clean','Novi Wash','Novi Gastro','Kontakt Auto','Kontakt Hotel','Test Centar','Test Kuhinja','Ponuda Wash','Ponuda Hotel','Prezentacija Plus','Detailing Start'];
@@ -17,7 +18,7 @@
   crmStore.setItem('tracto_sales_documents_v1',JSON.stringify(docs));crmStore.setItem(key,JSON.stringify(settings));save();
  }
  function remove(){const settings=readStore(key,{}),meta=settings.processDemo;if(!meta||meta.state!=='active')return;for(let i=leads.length-1;i>=0;i--)if(leads[i].demoScenario===tag)leads.splice(i,1);for(let i=orders.length-1;i>=0;i--)if(orders[i].demoScenario===tag)orders.splice(i,1);crmStore.setItem('tracto_sales_documents_v1',JSON.stringify(readStore('tracto_sales_documents_v1',[]).filter(d=>d.demoScenario!==tag)));const daily=settings.dailyResults?.[meta.day]?.['3'],weekly=settings.weeks?.[meta.week]?.results?.['3'];for(const [k,v]of Object.entries(meta.metrics)){if(daily&&Number.isFinite(daily[k]))daily[k]=Math.max(0,daily[k]-v);if(weekly?.actual&&Number.isFinite(weekly.actual[k]))weekly.actual[k]=Math.max(0,weekly.actual[k]-v)}if(daily)delete daily.demoScenario;settings.processDemo={state:'removed'};crmStore.setItem(key,JSON.stringify(settings));save();crmRequestRender()}
- const prior=render;render=function(){if(!window.crmBooting)seed();prior();if(active()&&location.hash.startsWith('#crm'))document.querySelector('#app .crmcontent')?.insertAdjacentHTML('afterbegin',`<section class="successbox"><strong>DEMO podaci prodavatelja 3 aktivni</strong><p>20 oglednih firmi kroz prodajni proces, uključujući 10 kupaca s narudžbama. DEMO iznosi uključeni su u CRM grafove i ocjene. Dokumente označene DEMO nemoj slati u ERP.</p>${window.crmIsAdmin?'<button class="btn soft small" type="button" data-remove-process-demo>Ukloni ove DEMO zapise i iznose</button>':''}</section>`)};
+ const prior=render;render=function(){if(!window.crmBooting)seed();prior();if(active()&&location.hash.startsWith('#crm'))document.querySelector('#app .crmcontent')?.insertAdjacentHTML('afterbegin',ui`<section class="successbox"><strong>DEMO podaci prodavatelja 3 aktivni</strong><p>20 oglednih firmi kroz prodajni proces, uključujući 10 kupaca s narudžbama. DEMO iznosi uključeni su u CRM grafove i ocjene. Dokumente označene DEMO nemoj slati u ERP.</p>${window.crmIsAdmin?ui`<button class="btn soft small" type="button" data-remove-process-demo>Ukloni ove DEMO zapise i iznose</button>`:''}</section>`)};
  document.addEventListener('click',e=>{if(e.target.closest('[data-remove-process-demo]')&&window.crmIsAdmin)remove()});
  window.TractoScenario={active,seed};
 })();

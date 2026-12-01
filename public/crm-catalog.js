@@ -1,3 +1,30 @@
+const crmCatalogHtml = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+const crmCatalogText = window.TractoCrmLanguage?.text ?? (label=>label);
+const crmCatalogEnglish = () => window.TractoCrmLanguage?.current() === 'en';
+const crmCatalogPagination = (page,pages) => `${crmCatalogText('Stranica')} ${page} / ${pages}`;
+const crmCatalogTaxonomy = new Map([
+  ['Krpe i Pribor','Cloths & Accessories'],
+  ['Ručno pranje','Hand Washing'],
+  ['Strojno pranje posuđa','Machine Dishwashing'],
+]);
+for (const product of window.TRACTO_PRODUCTS || []) {
+  const english = window.TRACTO_CATALOG_EN?.[product.id];
+  if (!english) continue;
+  const labels = [[product.subcategory,english.subcategory]];
+  if (product.categoryPath?.length === english.categoryPath?.length) {
+    for (const [index,label] of (product.categoryPath || []).entries()) {
+      labels.push([label,english.categoryPath[index]]);
+    }
+  }
+  for (const [label,translated] of labels) {
+    if (label && translated && !crmCatalogTaxonomy.has(label)) crmCatalogTaxonomy.set(label,translated);
+  }
+}
+
+function crmCatalogTaxonomyLabel(label) {
+  return crmCatalogEnglish() ? crmCatalogTaxonomy.get(label) ?? label : label;
+}
+
 const crmCatalogInitial = { category:'all', q:'', brand:'all', subcategory:'all', page:1 };
 const crmCatalogState = { ...crmCatalogInitial };
 const crmCatalogPageSize = 20;
@@ -18,18 +45,21 @@ function crmCatalogResults() {
   );
   const pages = Math.max(1,Math.ceil(matches.length/crmCatalogPageSize));
   const page = Math.min(crmCatalogState.page,pages);
+  const count = crmCatalogEnglish()
+    ? `${matches.length} of ${products.length} ${products.length===1?'product':'products'}`
+    : `${matches.length} proizvoda od ${products.length}`;
   return {
     brands, subcategories, page, pages, matches,
-    status:`${matches.length} proizvoda od ${products.length}${pages>1?` · Stranica ${page} / ${pages}`:''}`,
+    status:count+(pages>1?` · ${crmCatalogPagination(page,pages)}`: ''),
     cards:matches.length
       ? matches.slice((page-1)*crmCatalogPageSize,page*crmCatalogPageSize).map(productCard).join('')
-      : '<p class="empty">Nema proizvoda za odabrane filtre.</p>',
+      : crmCatalogHtml`<p class="empty">Nema proizvoda za odabrane filtre.</p>`,
   };
 }
 
-function crmCatalogOptions(allLabel, choices, selected) {
-  return `<option value="all">${allLabel}</option>${choices.map(choice=>
-    `<option value="${esc(choice)}" ${selected===choice?'selected':''}>${esc(choice)}</option>`
+function crmCatalogOptions(allLabel, choices, selected, displayLabel = choice=>choice) {
+  return crmCatalogHtml`<option value="all">${esc(crmCatalogText(allLabel))}</option>${choices.map(choice=>
+    crmCatalogHtml`<option value="${esc(choice)}" ${selected===choice?'selected':''}>${esc(displayLabel(choice))}</option>`
   ).join('')}`;
 }
 
@@ -38,9 +68,9 @@ function renderCrmCatalog() {
   const results = crmCatalogResults();
   crmCatalogState.page = results.page;
   const categoryButton = (id,name,count) =>
-    `<button type="button" class="filter ${category===id?'active':''}" data-crm-catalog-category="${esc(id)}" aria-pressed="${category===id}">${esc(name)}${count==null?'':` <small>${count}</small>`}</button>`;
+    crmCatalogHtml`<button type="button" class="filter ${category===id?'active':''}" data-crm-catalog-category="${esc(id)}" aria-pressed="${category===id}">${esc(crmCatalogText(name))}${count==null?'':crmCatalogHtml` <small>${count}</small>`}</button>`;
 
-  return `<div class="crm-catalog">
+  return crmCatalogHtml`<div class="crm-catalog" lang="${crmCatalogEnglish()?'en':'hr'}">
     <div class="card crm-catalog-tools">
       <form id="crm-catalog-filters" role="search" aria-label="Katalog proizvoda">
         <div class="crm-catalog-field">
@@ -53,7 +83,7 @@ function renderCrmCatalog() {
         </div>
         <div class="crm-catalog-field">
           <label for="crm-catalog-subcategory">Podkategorija</label>
-          <select id="crm-catalog-subcategory" name="subcategory">${crmCatalogOptions('Sve podkategorije',results.subcategories,subcategory)}</select>
+          <select id="crm-catalog-subcategory" name="subcategory">${crmCatalogOptions('Sve podkategorije',results.subcategories,subcategory,crmCatalogTaxonomyLabel)}</select>
         </div>
       </form>
       <div class="filters" role="group" aria-label="Kategorije proizvoda">
@@ -61,7 +91,7 @@ function renderCrmCatalog() {
         ${catalogCategories().map(entry=>categoryButton(entry.id,entry.name,products.filter(product=>product.cat===entry.id).length)).join('')}
       </div>
     </div>
-    ${window.crmIsAdmin?`<details class="card crm-catalog-management" ${crmCatalogManagementOpen?'open':''}>
+    ${window.crmIsAdmin?crmCatalogHtml`<details class="card crm-catalog-management" ${crmCatalogManagementOpen?'open':''}>
       <summary>Upravljanje katalogom</summary>
       <div id="crm-catalog-management-tools"></div>
     </details>`:''}
@@ -69,11 +99,11 @@ function renderCrmCatalog() {
       <p role="status" aria-atomic="true" data-crm-catalog-status>${results.status}</p>
       <button type="button" class="btn soft small" data-crm-catalog-reset>Poništi filtre</button>
     </div>
-    ${window.TractoSpreadsheets.exportPanel('Izvoz artikala','Datoteka uključuje sve filtrirane artikle i njihove varijante.')}
+    ${window.TractoSpreadsheets.exportPanel('Izvoz artikala','Datoteka uključuje sve filtrirane artikle i njihove varijante.', true)}
     <div class="products">${results.cards}</div>
     <div class="pagination" ${results.pages===1?'hidden':''}>
       <button type="button" class="filter" data-crm-catalog-step="-1" ${results.page===1?'disabled':''}>← Prethodna</button>
-      <span data-crm-catalog-pagination>Stranica ${results.page} / ${results.pages}</span>
+      <span data-crm-catalog-pagination>${crmCatalogPagination(results.page,results.pages)}</span>
       <button type="button" class="filter" data-crm-catalog-step="1" ${results.page===results.pages?'disabled':''}>Sljedeća →</button>
     </div>
   </div>`;
@@ -85,7 +115,7 @@ function updateCrmCatalog(root, refreshOptions) {
   if(refreshOptions) {
     const {brand,subcategory} = root.querySelector('form').elements;
     brand.innerHTML = crmCatalogOptions('Svi brendovi',results.brands,crmCatalogState.brand);
-    subcategory.innerHTML = crmCatalogOptions('Sve podkategorije',results.subcategories,crmCatalogState.subcategory);
+    subcategory.innerHTML = crmCatalogOptions('Sve podkategorije',results.subcategories,crmCatalogState.subcategory,crmCatalogTaxonomyLabel);
     for(const button of root.querySelectorAll('[data-crm-catalog-category]')) {
       const selected = button.dataset.crmCatalogCategory===crmCatalogState.category;
       button.classList.toggle('active',selected);
@@ -95,7 +125,7 @@ function updateCrmCatalog(root, refreshOptions) {
   root.querySelector('[data-crm-catalog-status]').textContent = results.status;
   root.querySelector('.products').innerHTML = results.cards;
   root.querySelector('.pagination').hidden = results.pages===1;
-  root.querySelector('[data-crm-catalog-pagination]').textContent = `Stranica ${results.page} / ${results.pages}`;
+  root.querySelector('[data-crm-catalog-pagination]').textContent = crmCatalogPagination(results.page,results.pages);
   root.querySelector('[data-crm-catalog-step="-1"]').disabled = results.page===1;
   root.querySelector('[data-crm-catalog-step="1"]').disabled = results.page===results.pages;
 }
@@ -168,7 +198,7 @@ document.addEventListener('click',event=>{
   if (!button) return;
   const spreadsheets = window.TractoSpreadsheets;
   const rows = spreadsheets.catalogRows(crmCatalogResults().matches);
-  void spreadsheets.download(button,rows,{filename:'tracto-artikli',sheetName:'Artikli',reportKind:'catalog',widths:[18,48,20,14,24,16,14]});
+  void spreadsheets.download(button,rows,{filename:'tracto-artikli',sheetName:'Artikli',reportKind:'catalog',localized:true,widths:[18,48,20,14,24,16,14]});
 });
 
 document.addEventListener('toggle',event=>{

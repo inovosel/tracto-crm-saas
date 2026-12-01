@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Englesko sučelje prošireno je na prijavu i odjavu, nadzorne ploče,
+  karte i izvještaje, imenik i kartice partnera, kvalifikaciju, prodajne
+  obrasce i ponude za ispis, katalog, kampanje i uvoze.
+
 - Engleski prijevod obuhvaća popise narudžbi i ponuda, pretragu, filtre,
   statuse i kontrole izvoza u Excel i CSV.
 

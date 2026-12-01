@@ -55,7 +55,9 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Prevesti kopije CRM podataka, uvoz stare kopije i povijest izvoza.
 - [x] Prevesti račune prodavatelja i povijest korisničkih računa u Adminu.
 - [x] Prevesti popise narudžbi i ponuda te kontrole njihova izvoza.
-- [ ] Prevesti ostale CRM module i poruke po poslovnim tokovima.
+- [x] Proširiti englesko sučelje na prijavu, prodajne dokumente, nadzorne
+  ploče, karte, imenik, kartice partnera, kvalifikaciju, katalog, kampanje
+  i uvoze. Provjeriti obje jezične postavke na glavnim CRM putanjama.
 
 ## Provjere privatnosti prije produkcije
 

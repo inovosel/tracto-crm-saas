@@ -1,4 +1,6 @@
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const key = 'tracto_company_dashboard_v1';
   const ms = 86400000;
   const {day,today} = TractoPurchasePriority;
@@ -73,16 +75,16 @@
     const flow=progress(record);
     const active=Object.keys(phases).indexOf(flow.phase);
     const due=progressDue(flow);
-    return `<section class="card partner-card-section" aria-labelledby="partner-process-title">
+    return ui`<section class="card partner-card-section" aria-labelledby="partner-process-title">
       <h2 id="partner-process-title">Proces prodaje</h2>
       <ol class="partner-sales-steps">${Object.entries(phases).map(([id,label],index)=>{
         const current=index===active&&!flow.closedAt;
         const complete=index<active||Boolean(flow.closedAt);
-        return `<li><button type="button" class="${current?'current':complete?'complete':''}" data-sales-phase="${id}"
-          data-partner-id="${esc(record.id)}" ${current?'aria-current="step"':''}><span aria-hidden="true">${complete?'✓':index+1}</span>${label}</button></li>`;
+        return ui`<li><button type="button" class="${current?'current':complete?'complete':''}" data-sales-phase="${id}"
+          data-partner-id="${esc(record.id)}" ${current?'aria-current="step"':''}><span aria-hidden="true">${complete?'✓':index+1}</span>${esc(t(label))}</button></li>`;
       }).join('')}</ol>
-      <p class="note">${flow.closedAt?'Proces je zaključen '+esc(flow.closedAt.split('-').reverse().join('.'))+'.':
-        due?'Rok sljedećeg koraka · '+esc(due.split('-').reverse().join('.'))+'.':'Odaberi fazu za upis sljedećeg koraka.'}</p></section>`;
+      <p class="note">${flow.closedAt?t('Proces je zaključen')+' '+esc(flow.closedAt.split('-').reverse().join('.'))+'.':
+        due?t('Rok sljedećeg koraka ·')+' '+esc(due.split('-').reverse().join('.'))+'.':t('Odaberi fazu za upis sljedećeg koraka.')}</p></section>`;
   }
 
   document.addEventListener('click',event=>{
@@ -92,12 +94,12 @@
     const record=leads.find(entry=>String(entry.id)===button.dataset.partnerId);
     if (!record||!Object.hasOwn(phases,phase)) return;
     const flow=progress(record);
-    openOverlay('Proces prodaje',`<form id="crm-sales-phase-form" data-id="${esc(record.id)}" data-phase="${phase}">
-      <p><strong>${phases[phase]}</strong> · ${esc(record.name)}</p>
+    openOverlay(t("Proces prodaje"),ui`<form id="crm-sales-phase-form" data-id="${esc(record.id)}" data-phase="${phase}">
+      <p><strong>${esc(t(phases[phase]))}</strong> · ${esc(record.name)}</p>
       <label class="field">Datum sljedećeg koraka<input type="date" name="next" value="${esc(flow.phase===phase&&!flow.closedAt?flow.nextDate||'':'')}"></label>
       <p class="note">Ako datum ostaviš prazan, koristi se rok iz Admina.</p>
       <div class="buttons"><button type="submit" class="btn blue">Spremi fazu</button>
-        ${phase==='closing'&&!flow.closedAt?'<button type="submit" class="btn soft" name="complete" value="yes">Zaključi proces</button>':''}</div></form>`,true);
+        ${phase==='closing'&&!flow.closedAt?ui`<button type="submit" class="btn soft" name="complete" value="yes">Zaključi proces</button>`:''}</div></form>`,true);
   });
 
   document.addEventListener('submit',event=>{
@@ -113,23 +115,23 @@
     record.salesProgress={phase,changedAt:today(),...(closed?{closedAt:today()}:next?{nextDate:next}:{})};
     save();
     crmRequestRender();
-    toast(closed?'Prodajni proces je zaključen.':'Faza prodaje je spremljena.');
+    toast(closed?t("Prodajni proces je zaključen."):t("Faza prodaje je spremljena."));
   });
 
   function form() {
     const settings=config();
-    return `<section class="card partner-card-section"><h2>Žuti i crveni prioriteti</h2>
+    return ui`<section class="card partner-card-section"><h2>Žuti i crveni prioriteti</h2>
       <p>Pravila se primjenjuju u odjeljku <strong>Zadaci za kontakt</strong> i popisu <strong>Zadaci i pozivi</strong>. Za pozive, ponude, upite i uzorke žuto se računa prije roka, a crveno na rok (0) ili nakon njega. Radni dani su ponedjeljak–petak.</p>
       <form id="crm-priority-rules"><div class="tablewrap"><table><thead><tr><th>Pravilo</th><th>Žuti prag</th><th>Crveni prag</th><th>Primijeni na</th></tr></thead>
-      <tbody>${Object.entries(settings).map(([id,rule])=>`<tr><td><strong>${rule.label}</strong><small class="companysub">${id==='purchase'?'Kalendarski dani nakon očekivane kupnje':'Radni dani u odnosu na rok'}</small></td>
-      ${['yellow','red'].map(tone=>`<td><input aria-label="${rule.label} · ${tone==='yellow'?'žuti':'crveni'} prag" type="number" name="${id}-${tone}" min="0" max="60" value="${rule[tone]}" ${window.crmIsAdmin?'':'disabled'} required></td>`).join('')}
-      <td><select name="${id}-scope" aria-label="${rule.label} · primijeni na" ${window.crmIsAdmin?'':'disabled'}>
-      ${Object.entries(scopes).filter(([scope])=>id==='purchase'?['customer','off'].includes(scope):id==='inquiry'?['lead','off'].includes(scope):true).map(([value,label])=>`<option value="${value}" ${value===rule.scope?'selected':''}>${label}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+      <tbody>${Object.entries(settings).map(([id,rule])=>ui`<tr><td><strong>${esc(t(rule.label))}</strong><small class="companysub">${esc(t(id==='purchase'?'Kalendarski dani nakon očekivane kupnje':'Radni dani u odnosu na rok'))}</small></td>
+      ${['yellow','red'].map(tone=>ui`<td><input aria-label="${esc(t(rule.label))} · ${esc(t(tone==='yellow'?'Žuti prag':'Crveni prag'))}" type="number" name="${id}-${tone}" min="0" max="60" value="${rule[tone]}" ${window.crmIsAdmin?'':'disabled'} required></td>`).join('')}
+      <td><select name="${id}-scope" aria-label="${esc(t(rule.label))} · ${esc(t('Primijeni na'))}" ${window.crmIsAdmin?'':'disabled'}>
+      ${Object.entries(scopes).filter(([scope])=>id==='purchase'?['customer','off'].includes(scope):id==='inquiry'?['lead','off'].includes(scope):true).map(([value,label])=>ui`<option value="${value}" ${value===rule.scope?'selected':''}>${esc(t(label))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
       <label class="field">Rok za nastavak faze bez upisanog datuma (radni dani)<input type="number" min="1" max="60" name="phase-days" value="${settings.phase.days??3}" ${window.crmIsAdmin?'':'disabled'} required></label>
       <label class="field">Crveno nakon više od ovog broja kalendarskih dana bez narudžbe<input type="number" min="1" max="365" name="purchase-cap" value="${settings.purchase.cap??30}" ${window.crmIsAdmin?'':'disabled'} required></label>
       <p class="note">Ako ritam kupnje nije poznat, koristi se gornji prag bez narudžbe. Za sezonske kupce podsjetnik je isključen. Rokovi za ponude podešavaju se u odjeljku Rokovi prodajnog procesa.</p>
       <p role="alert" class="team-error"></p>
-      ${window.crmIsAdmin?'<button type="submit" class="btn blue">Spremi prioritete</button>':'<p class="note">Pragove uređuje administrator.</p>'}</form></section>`;
+      ${window.crmIsAdmin?ui`<button type="submit" class="btn blue">Spremi prioritete</button>`:ui`<p class="note">Pragove uređuje administrator.</p>`}</form></section>`;
   }
 
   document.addEventListener('submit',async event=>{
@@ -144,7 +146,7 @@
       const red=Number(values.get(id+'-red'));
       const scope=values.get(id+'-scope');
       if (![yellow,red].every(value=>Number.isInteger(value)&&value>=0&&value<=60)||!Object.hasOwn(scopes,scope)||
-          (id==='purchase'&&yellow>red)) return toast('Provjeri pragove. Kod ponovne narudžbe žuti prag mora biti prije ili jednak crvenom.');
+          (id==='purchase'&&yellow>red)) return toast(t("Provjeri pragove. Kod ponovne narudžbe žuti prag mora biti prije ili jednak crvenom."));
       settings[id]={yellow,red,scope};
     }
     const cap=Number(values.get('purchase-cap'));
@@ -156,7 +158,7 @@
     const saved = await crmConfirmFormSave(target, () => {
       crmStore.setItem(key,JSON.stringify({...readStore(key,{names:{},weeks:{}}),priorityRules:settings}));
     });
-    if (saved) toast('Žuti i crveni prioriteti su spremljeni.');
+    if (saved) toast(t("Žuti i crveni prioriteti su spremljeni."));
   });
   function forRecords(views) {
     const settings=config();

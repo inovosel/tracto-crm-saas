@@ -1,5 +1,7 @@
 /* Map for the current set of filtered prospect locations. */
 (() => {
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+ const t = window.TractoCrmLanguage?.text ?? (label=>label);
   const types = [
     ['Pranje kamiona i autobusa', 'truck'],
     ['Mobilno pranje vozila', 'mobile'],
@@ -9,7 +11,7 @@
     ['Auto detailing', 'detail'],
     ['Autopraonice', 'wash']
   ];
-  const attribution = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+  const attribution = ui`© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`;
   const files = 'assets/vendor/';
   let assets;
   let activeMap;
@@ -58,7 +60,7 @@
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
     }
-    link.textContent = label;
+    link.textContent = t(label);
     return link;
   }
 
@@ -66,7 +68,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'companylink base-map-lead';
-    button.textContent = label;
+    button.textContent = t(label);
     button.addEventListener('click', () => openLead(row.leadTarget));
     return button;
   }
@@ -78,7 +80,7 @@
     title.textContent = row.company;
     const position = exact ? 'Pozicija iz izvora' : row.types?.includes('Mobilno pranje vozila')
       ? 'Približno · područje usluge' : 'Približno · središte mjesta';
-    details.textContent = [row.label, row.country, ...(row.types || []), position].filter(Boolean).join(' · ');
+    details.textContent = [row.label, row.country, ...(row.types || []).map(t), t(position)].filter(Boolean).join(' · ');
     body.append(title, details, leadButton(row, openLead), locationLink(row, 'Otvori izvor lokacije ↗'));
     if (contactActions && openCall) {
       body.insertAdjacentHTML('beforeend',contactActions(row.leadTarget));
@@ -94,7 +96,7 @@
     const details = container.querySelector('.base-map-missing');
     details.hidden = !rows.length;
     if (!rows.length) return;
-    details.querySelector('summary').textContent = `Lokacije bez koordinata (${rows.length})`;
+    details.querySelector('summary').textContent = `${t('Lokacije bez koordinata')} (${rows.length})`;
     const items = rows.map(row => {
       const item = document.createElement('li');
       item.append(locationLink(row, [row.company, row.label, row.country].filter(Boolean).join(' · ')), leadButton(row, openLead));
@@ -108,7 +110,7 @@
     const title = document.createElement('strong');
     const list = document.createElement('ul');
     list.className = 'base-country-prospects';
-    title.textContent = `${country} · ${rows.length} bez oznake grada`;
+    title.textContent = `${t(country)} · ${rows.length} ${t('bez oznake grada')}`;
     for (const row of rows) {
       const item = document.createElement('li');
       item.append(leadButton(row, openLead, row.company), locationLink(row, 'Izvor ↗'));
@@ -127,7 +129,7 @@
     const status = container.querySelector('.base-map-status');
     const canvas = container.querySelector('.base-map-canvas');
     if (!rows.length) {
-      status.textContent = 'Nema lokacija za odabrane filtre.';
+      status.textContent = t('Nema lokacija za odabrane filtre.');
       canvas.hidden = true;
       return;
     }
@@ -149,9 +151,9 @@
       }
       const groupedCount = rows.length - points.length - missing.length;
       const exactCount = points.filter(row => position(row)[2]).length;
-      status.textContent = `${exactCount} pozicija iz izvora · ${points.length - exactCount} približnih` +
-        (groupedCount ? ` · ${groupedCount} kandidata grupirano po državi` : '') +
-        ` · ${missing.length} bez koordinata`;
+      status.textContent = `${exactCount} ${t('pozicija iz izvora')} · ${points.length - exactCount} ${t('približnih')}` +
+        (groupedCount ? ` · ${groupedCount} ${t('kandidata grupirano po državi')}` : '') +
+        ` · ${missing.length} ${t('bez koordinata')}`;
       missingList(container, missing, openLead);
       if (!points.length && !grouped.size) {
         canvas.hidden = true;
@@ -165,7 +167,7 @@
         maxZoom: 19, attribution, referrerPolicy: 'strict-origin-when-cross-origin'
       });
       tiles.once('tileerror', () => {
-        if (container.isConnected) status.textContent += ' · Podloga karte može biti privremeno nedostupna.';
+        if (container.isConnected) status.textContent += ' · '+t('Podloga karte može biti privremeno nedostupna.');
       });
       tiles.addTo(map);
       const clusters = L.markerClusterGroup({maxClusterRadius: 44, showCoverageOnHover: false});
@@ -182,7 +184,7 @@
       const bounds = clusters.getBounds();
       for (const [country, companies] of grouped) {
         const point = companies[0].countryPoint;
-        const title = `${country} · kandidati bez oznake grada`;
+        const title = `${t(country)} · ${t('kandidati bez oznake grada')}`;
         const icon = L.divIcon({className: 'base-country-pin', iconSize: [25, 25],
           iconAnchor: [-6, 25], html: String(companies.length)});
         const marker = L.marker(point, {icon, title, alt: title, zIndexOffset: 500})
@@ -194,7 +196,7 @@
     } catch {
       if (!container.isConnected) return;
       clear();
-      status.textContent = 'Karta se trenutno ne može učitati. Izvori lokacija dostupni su ispod.';
+      status.textContent = t('Karta se trenutno ne može učitati. Izvori lokacija dostupni su ispod.');
       canvas.hidden = true;
       missingList(container, rows, openLead);
     }

@@ -21,7 +21,9 @@ function mount({ configured, fetch, language = 'hr' }) {
     localStorage: { getItem: () => language, setItem() {} },
     document: {
       addEventListener(type, listener) { listeners.set(type,listener); },
-      querySelector: () => ({ querySelector: selector => nodes[selector] }),
+      querySelector: selector => selector === '[data-eracuni-panel]'
+        ? { querySelector: selector => nodes[selector] }
+        : null,
       querySelectorAll: selector => selector === '[data-crm-text]'
         ? Object.values(nodes).filter(node => Object.hasOwn(node.dataset,'crmText'))
         : [],

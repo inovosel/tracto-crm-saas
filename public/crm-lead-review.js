@@ -1,4 +1,6 @@
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const key='tracto_company_dashboard_v1';
   const {today,day}=TractoPurchasePriority;
   const labels={unavailable:'Obrađen · nedostupan',deferred:'Obrađen · odgođeno',noPotential:'Obrađen · bez potencijala'};
@@ -19,8 +21,8 @@
   function card(record){
     if(crmStage(record)!=='lead')return '';
     const result=status(record,window.crmBuyerDocuments?.(record.id));
-    return `<section class="card partner-card-section"><h2>Správa potencijalnog kupca</h2>
-      ${result?.warning?`<p class="note">${result.elapsed} dana bez evidentiranog napretka. ${result.protected?'Postoji otvorena ponuda ili dogovoreni nastavak.':'Provjeri sljedeći korak ili razlog vraćanja u Opću bazu.'}</p>`:''}
+    return ui`<section class="card partner-card-section"><h2>Správa potencijalnog kupca</h2>
+      ${result?.warning?ui`<p class="note">${result.elapsed} dana bez evidentiranog napretka. ${esc(t(result.protected?'Postoji otvorena ponuda ili dogovoreni nastavak.':'Provjeri sljedeći korak ili razlog vraćanja u Opću bazu.'))}</p>`:''}
       <button type="button" class="btn soft small" data-review-lead="${record.id}">Vrati u Opću bazu · evidentiraj razlog</button></section>`;
   }
   function panel(seller){
@@ -30,17 +32,17 @@
       return result&&(result.warning||result.review)?[{record,result}]:[];
     });
     if(!rows.length)return '';
-    return `<section class="card partner-card-section"><h2>Potencijalni kupci za pregled</h2><ul>${rows.map(({record,result})=>
-      `<li><a href="#crm/partner/${record.id}">${esc(record.name)}</a> · ${result.elapsed} dana bez napretka ·
-      ${result.protected?'Otvorena ponuda / dogovoren nastavak':result.review?'Predloženo vraćanje u Opću bazu':'Upozorenje prodavatelju'}
-      ${result.review?`<button type="button" class="btn soft small" data-review-lead="${record.id}">Evidentiraj odluku</button>`:''}</li>`).join('')}</ul></section>`;
+    return ui`<section class="card partner-card-section"><h2>Potencijalni kupci za pregled</h2><ul>${rows.map(({record,result})=>
+      ui`<li><a href="#crm/partner/${record.id}">${esc(record.name)}</a> · ${result.elapsed} dana bez napretka ·
+      ${esc(t(result.protected?'Otvorena ponuda / dogovoren nastavak':result.review?'Predloženo vraćanje u Opću bazu':'Upozorenje prodavatelju'))}
+      ${result.review?ui`<button type="button" class="btn soft small" data-review-lead="${record.id}">Evidentiraj odluku</button>`:''}</li>`).join('')}</ul></section>`;
   }
   function admin(){
     if(!window.crmIsAdmin)return '';
     const config=settings();
-    return `<section class="card partner-card-section"><h2>Pregled neaktivnih potencijalnih kupaca</h2><form id="lead-review-settings">
+    return ui`<section class="card partner-card-section"><h2>Pregled neaktivnih potencijalnih kupaca</h2><form id="lead-review-settings">
       ${[['warning','Upozorenje nakon dana bez napretka'],['review','Prijedlog vraćanja nakon dana bez napretka'],['attempts','Broj neuspjelih pokušaja'],['attemptDays','Razdoblje pokušaja u danima']].map(([id,label])=>
-        `<label class="field">${label}<input type="number" name="${id}" min="1" max="365" value="${config[id]}" required></label>`).join('')}
+        ui`<label class="field">${esc(t(label))}<input type="number" name="${id}" min="1" max="365" value="${config[id]}" required></label>`).join('')}
       <button class="btn blue small">Spremi rokove pregleda</button></form></section>`;
   }
   document.addEventListener('click',event=>{
@@ -48,9 +50,9 @@
     if(!button)return;
     const record=leads.find(entry=>String(entry.id)===button.dataset.reviewLead&&crmStage(entry)==='lead');
     if(!record)return;
-    openOverlay('Vraćanje u Opću bazu',`<p><strong>${esc(record.name)}</strong></p><form id="lead-review-return" data-id="${record.id}">
+    openOverlay(t("Vraćanje u Opću bazu"),ui`<p><strong>${esc(record.name)}</strong></p><form id="lead-review-return" data-id="${record.id}">
       <fieldset class="crm-import-fields" aria-label="Podaci o obradi">
-      <label class="field">Razlog<select name="reason" required><option value="">Odaberi razlog</option>${Object.entries(labels).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
+      <label class="field">Razlog<select name="reason" required><option value="">Odaberi razlog</option>${Object.entries(labels).map(([id,label])=>ui`<option value="${id}">${esc(t(label))}</option>`).join('')}</select></label>
       <label class="field">Bilješka<textarea name="note" required maxlength="1000"></textarea></label>
       <label class="field">Ponovni kontakt<input type="date" name="next" min="${today()}"></label>
       </fieldset>
@@ -61,7 +63,7 @@
     const form=event.target;
     if(form.id==='lead-review-settings'&&window.crmIsAdmin){
       const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));
-      if(Object.values(values).some(value=>!Number.isInteger(value)||value<1||value>365)||values.warning>values.review)return toast('Provjeri rokove upozorenja i vraćanja.');
+      if(Object.values(values).some(value=>!Number.isInteger(value)||value<1||value>365)||values.warning>values.review)return toast(t("Provjeri rokove upozorenja i vraćanja."));
       crmStore.setItem(key,JSON.stringify({...readStore(key,{}),leadReview:values}));
       crmRequestRender();return;
     }
@@ -75,9 +77,9 @@
       const {reason,note,next}=Object.fromEntries(new FormData(form));
       const date=today();
       if(!record||!Object.hasOwn(labels,reason)||!note.trim())return;
-      if(reason==='deferred'&&(!next||next<=date))return toast('Za odgođeni kontakt unesi budući datum.');
+      if(reason==='deferred'&&(!next||next<=date))return toast(t("Za odgođeni kontakt unesi budući datum."));
       if(next&&(day(next)===null||next<date))return;
-      if((window.crmBuyerDocuments?.(record.id)||[]).some(doc=>doc.quote&&!doc.quote.convertedAt&&!doc.quote.declinedAt))return toast('Prvo evidentiraj ishod otvorene ponude.');
+      if((window.crmBuyerDocuments?.(record.id)||[]).some(doc=>doc.quote&&!doc.quote.convertedAt&&!doc.quote.declinedAt))return toast(t("Prvo evidentiraj ishod otvorene ponude."));
       write = () => {
         record.generalBaseReview={reason,label:labels[reason],note:note.trim(),date,next:next||'',previousSeller:record.sellerId||''};
         record.lifecycle='contact';record.status='Kontakt';record.done=true;
@@ -89,11 +91,11 @@
     if (!await crmConfirmFormSave(form, write)) {
       if (form.isConnected && form.dataset.reviewQueued) {
         form.querySelector('fieldset').disabled=true;
-        form.querySelector('button[type=submit]').textContent='Ponovi spremanje';
+        form.querySelector('button[type=submit]').textContent=t("Ponovi spremanje");
       }
       return;
     }
-    closeOverlay();crmRequestRender();toast('Zapis je vraćen u Opću bazu s oznakom obrade.');
+    closeOverlay();crmRequestRender();toast(t("Zapis je vraćen u Opću bazu s oznakom obrade."));
   });
   window.TractoLeadReview={card,panel,admin,status};
 })();

@@ -1,11 +1,12 @@
 (() => {
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const originalNewLead=newLead;
   newLead=function(){
     originalNewLead();
     const form=document.querySelector('#newlead');
     if(!form)return;
     const submit=form.querySelector('button.btn.full');
-    submit.insertAdjacentHTML('beforebegin',`<fieldset class="new-lead-addresses"><legend>Adrese</legend>
+    submit.insertAdjacentHTML('beforebegin',ui`<fieldset class="new-lead-addresses"><legend>Adrese</legend>
       <label class="field">Adresa poduzeća<input name="businessAddress" maxlength="250" autocomplete="street-address"></label>
       <label class="field">Adresa poslovnice<input name="branchAddress" maxlength="250"></label>
       <label class="field">Adresa dostave<input name="deliveryAddress" maxlength="250"></label>
@@ -25,8 +26,8 @@
     const added=new Set([...form.querySelectorAll('[data-new-lead-product]')].map(row=>Number(row.dataset.newLeadProduct)));
     const terms=query.split(/\s+/);
     const matches=[...catalogIndex.values()].filter(product=>!added.has(product.id)&&terms.every(term=>searchKey([product.name,product.sku,product.brand].join(' ')).includes(term))).slice(0,10);
-    results.innerHTML=matches.map(product=>`<div class="orderline"><span><strong>${esc(product.name)}</strong><br><small>${esc(product.sku)}</small></span>
-      <button type="button" class="btn soft small" data-new-lead-add="${product.id}">Dodaj</button></div>`).join('')||'<p class="note">Nema novih proizvoda za ovu pretragu.</p>';
+    results.innerHTML=matches.map(product=>ui`<div class="orderline"><span><strong>${esc(product.name)}</strong><br><small>${esc(product.sku)}</small></span>
+      <button type="button" class="btn soft small" data-new-lead-add="${product.id}">Dodaj</button></div>`).join('')||ui`<p class="note">Nema novih proizvoda za ovu pretragu.</p>`;
   });
   document.addEventListener('click',event=>{
     const add=event.target.closest('[data-new-lead-add]');
@@ -37,7 +38,7 @@
     const id=Number(add.dataset.newLeadAdd);
     const product=findProduct(id);
     if(!product||form.querySelector(`[data-new-lead-product="${id}"]`))return;
-    form.querySelector('[data-new-lead-products]').insertAdjacentHTML('beforeend',`<section class="card" style="padding:12px;margin:8px 0" data-new-lead-product="${id}">
+    form.querySelector('[data-new-lead-products]').insertAdjacentHTML('beforeend',ui`<section class="card" style="padding:12px;margin:8px 0" data-new-lead-product="${id}">
       <strong>${esc(product.name)}</strong><small class="companysub">${esc(product.sku)}</small>
       <div class="partner-price-fields"><label class="field">Jed. cijena bez PDV-a (€)<input type="number" data-new-base min="0" max="999999" step="0.01" inputmode="decimal"></label>
       <label class="field">Rabat (%)<input type="number" data-new-discount min="0" max="100" step="0.01" inputmode="decimal" value="0"></label></div>

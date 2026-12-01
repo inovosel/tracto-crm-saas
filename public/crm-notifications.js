@@ -5,7 +5,8 @@
   let dismissInfo;
 
   function update(region, message) {
-    if (region.textContent!==message) region.textContent=message;
+    const translated = window.TractoCrmLanguage?.text(message) ?? message;
+    if (region.textContent!==translated) region.textContent=translated;
   }
 
   window.TractoNotifications = {

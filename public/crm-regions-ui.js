@@ -1,10 +1,12 @@
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const originalDetail = detail;
   detail = function (id) {
     originalDetail(id);
     const record = leads.find(entry => entry.id === id);
     if (!record) return;
-    document.querySelector('#overlay .drawer .drawerhead')?.insertAdjacentHTML('afterend',`
+    document.querySelector('#overlay .drawer .drawerhead')?.insertAdjacentHTML('afterend',ui`
       <section class="card" style="padding:16px;margin:16px 0">
         <h3>Županija / regija</h3>
         <p><strong>${esc(TractoRegions.label(record))}</strong><br><small>Grad / mjesto: ${esc(record.region || 'Nije uneseno')}</small></p>
@@ -26,7 +28,7 @@
     if (!record) return;
     const territoryId = form.elements.territoryId.value;
     if (territoryId && !TractoRegions.entries.some(entry => entry.id === territoryId)) {
-      form.querySelector('[role=alert]').textContent = 'Odaberi dostupnu županiju ili regiju.';
+      form.querySelector('[role=alert]').textContent = t("Odaberi dostupnu županiju ili regiju.");
       return;
     }
     if (!await crmConfirmFormSave(form, () => {
@@ -37,6 +39,6 @@
 
     crmRequestRender();
     detail(record.id);
-    toast('Županija / regija spremljena.');
+    toast(t("Županija / regija spremljena."));
   });
 })();

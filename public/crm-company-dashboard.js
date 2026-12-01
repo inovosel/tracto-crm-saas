@@ -1,5 +1,7 @@
 /* Company and seller reviews share the same weekly reports. */
 (() => {
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+ const t = window.TractoCrmLanguage?.text ?? (label=>label);
   const storageKey = 'tracto_company_dashboard_v1';
   const dayMs = 86400000;
   const dateLabel = new Intl.DateTimeFormat('hr-HR', {day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
@@ -53,15 +55,17 @@
   let week = monday(TractoPurchasePriority.today());
   let demo = false;
   const profileLabel = (settings,id) => settings.names[id] || 'Prodavatelj '+id;
-  const sellers = settings => ids.map(id => ({id, name:window.crmSellerNames?.[id] || profileLabel(settings,id)}));
+  const sellers = settings => ids.map(id => ({
+    id, name:window.crmSellerNames?.[id] || settings.names[id] || t('Prodavatelj')+' '+id,
+  }));
   window.crmSellerName = id => sellers(data()).find(seller => seller.id === String(id))?.name || '';
   window.crmSellerOptions = id => sellers(data()).map(seller =>
-    `<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(seller.name)}</option>`).join('');
+    ui`<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(seller.name)}</option>`).join('');
   function ownerField(id) {
-    return `<label class="field">Vlasnik zapisa<select name="sellerId">
+    return ui`<label class="field">Vlasnik zapisa<select name="sellerId">
       <option value="">Nije dodijeljen</option>${crmSellerOptions(id)}</select></label>`;
   }
-  window.crmOwnerForm = record => `<form id="team-assign-record" data-id="${esc(record.id)}" class="team-assignment">
+  window.crmOwnerForm = record => ui`<form id="team-assign-record" data-id="${esc(record.id)}" class="team-assignment">
     ${ownerField(record.sellerId)}
     <button type="submit" class="btn soft small">Spremi vlasnika</button>
     <p role="alert" class="team-error"></p></form>`;
@@ -91,25 +95,25 @@
 
   function stars(salesPercent) {
     const fill = clampPercent(salesPercent);
-    const label = salesPercent == null ? 'Prodajni ciljevi još nisu ocijenjeni' :
-      number.format(fill/20)+' od 5 zvjezdica prema prodajnim ciljevima';
-    return `<span class="team-stars" role="img" aria-label="${label}">
+    const label = salesPercent == null ? t('Prodajni ciljevi još nisu ocijenjeni') :
+      number.format(fill/20)+' '+t('od 5 zvjezdica prema prodajnim ciljevima');
+    return ui`<span class="team-stars" role="img" aria-label="${label}">
       <span aria-hidden="true">★★★★★</span><span aria-hidden="true" style="width:${fill}%">★★★★★</span></span>`;
   }
 
   function progressScale(value,label,tone="") {
     const caption=esc(label);
-    if (value==null) return `<span class="team-scale" role="img" aria-label="${caption}: nema podataka"></span>`;
+    if (value==null) return ui`<span class="team-scale" role="img" aria-label="${caption}: ${t('nema podataka')}"></span>`;
     const fill=clampPercent(value);
-    return `<span class="team-scale${tone?' team-pace-'+tone:''}" role="meter" aria-label="${caption}" aria-valuemin="0" aria-valuemax="100"
+    return ui`<span class="team-scale${tone?' team-pace-'+tone:''}" role="meter" aria-label="${caption}" aria-valuemin="0" aria-valuemax="100"
       aria-valuenow="${fill}" aria-valuetext="${pct(value)}" style="--team-scale-fill:${fill}%"><i aria-hidden="true"></i></span>`;
   }
 
   function metricRows(result, weights, showScale=true) {
-    return `<dl class="team-metrics">${metrics.map(metric => `<div${metric.id==='newSales'?' class="team-new-sales"':''}>
-      <dt>${metric.label}<small>${metric.id==='newSales'&&!(result.targets.newSales>0)?'Cilj nije postavljen':weights[metric.id]+'% ocjene'}</small></dt>
+    return ui`<dl class="team-metrics">${metrics.map(metric => ui`<div${metric.id==='newSales'?' class="team-new-sales"':''}>
+      <dt>${t(metric.label)}<small>${metric.id==='newSales'&&!(result.targets.newSales>0)?t('Cilj nije postavljen'):weights[metric.id]+t('% ocjene')}</small></dt>
       <dd>${formatValue(result.actual[metric.id],metric.currency)} <small>/ ${formatValue(result.targets[metric.id],metric.currency)}</small>
-      ${showScale?progressScale(achievement(result.actual[metric.id],result.targets[metric.id]),'Ostvarenje cilja · '+metric.label):''}</dd>
+      ${showScale?progressScale(achievement(result.actual[metric.id],result.targets[metric.id]),t('Ostvarenje cilja')+' · '+t(metric.label)):''}</dd>
     </div>`).join('')}</dl>`;
   }
 
@@ -121,13 +125,13 @@
       ? score(result,weights,true) : achievement(result.actual.sales,result.targets.sales);
     const tone = grade == null ? 'neutral' : grade >= thresholds.green ? 'green' : grade >= thresholds.amber ? 'amber' : 'red';
     const initials = seller.name.split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase();
-    return `<article class="team-card team-${tone}">
-      <div class="team-card-top">${stars(salesPercent)}<span>${salesPercent == null ? 'Bez rezultata' : pct(salesPercent)+' prodajnih ciljeva'}</span></div>
-      <a class="team-card-name" href="#crm/sales/${seller.id}" aria-label="Otvori dashboard · ${esc(seller.name)}">
+    return ui`<article class="team-card team-${tone}">
+      <div class="team-card-top">${stars(salesPercent)}<span>${salesPercent == null ? t('Bez rezultata') : pct(salesPercent)+' '+t('prodajnih ciljeva')}</span></div>
+      <a class="team-card-name" href="#crm/sales/${seller.id}" aria-label="${t('Otvori dashboard ·')} ${esc(seller.name)}">
         <span class="team-avatar">${esc(initials)}</span><h3>${esc(seller.name)}</h3><span aria-hidden="true">↗</span>
       </a>
-      <div class="team-score"><span>Ukupna ocjena</span><strong>${grade == null ? 'Nedostaju podaci' : pct(grade)}</strong>
-      ${progressScale(grade,'Ukupna ocjena · '+seller.name)}</div>
+      <div class="team-score"><span>Ukupna ocjena</span><strong>${grade == null ? t('Nedostaju podaci') : pct(grade)}</strong>
+      ${progressScale(grade,t('Ukupna ocjena ·')+' '+seller.name)}</div>
       ${metricRows(result,weights)}
       <div class="team-card-actions"><a class="btn blue small" href="#crm/sales/${seller.id}">Prodajni dashboard →</a>
       </div>
@@ -193,8 +197,8 @@
     const value=paceToDate(weeks,today);
     const tone=value===null?'neutral':value>=100?'green':value<=80?'red':'amber';
     const wording={neutral:'Nema podataka',green:'U planu',amber:'Ispod plana',red:'Zaostatak 20% ili više'};
-    return `<div class="team-period-scale team-pace-${tone}">
-      <span><b>Tempo prema planu</b><b>${pct(value)} · ${wording[tone]}</b></span>
+    return ui`<div class="team-period-scale team-pace-${tone}">
+      <span><b>Tempo prema planu</b><b>${pct(value)} · ${t(wording[tone])}</b></span>
       ${progressScale(value,label,tone)}
     </div>`;
   }
@@ -205,22 +209,22 @@
     const today = asDate(TractoPurchasePriority.today());
     const title = newSales?'Promet novih kupaca':'Godišnji skor';
     const headingId = newSales?'team-annual-new-sales':'team-annual-title';
-    return `<section class="card partner-card-section team-annual" aria-labelledby="${headingId}">
-      <div class="team-annual-head"><div><h2 id="${headingId}">${title} · ${plan.year}.</h2><p>${newSales?'Promet bez PDV-a od prvih kupnji, zbrojen iz tjednih rezultata prodavatelja.':'Ostvarenje prema godišnjem planu firme'}</p></div>
-      ${window.crmIsAdmin?'<a class="btn soft small" href="#crm/admin">Uredi godišnji plan u Adminu →</a>':''}</div>
+    return ui`<section class="card partner-card-section team-annual" aria-labelledby="${headingId}">
+      <div class="team-annual-head"><div><h2 id="${headingId}">${t(title)} · ${plan.year}.</h2><p>${newSales?t('Promet bez PDV-a od prvih kupnji, zbrojen iz tjednih rezultata prodavatelja.'):t('Ostvarenje prema godišnjem planu firme')}</p></div>
+      ${window.crmIsAdmin?ui`<a class="btn soft small" href="#crm/admin">Uredi godišnji plan u Adminu →</a>`:''}</div>
       <div class="team-annual-total"><strong>${pct(result)}</strong>
       <span>${formatValue(plan.actual,true)} ostvareno / ${formatValue(plan.target,true)} planirano</span>
-      ${periodScale(plan.weekly.values(),today,newSales?'Tempo godišnjeg plana novih kupaca':'Tempo godišnjeg plana')}</div>
+      ${periodScale(plan.weekly.values(),today,newSales?t('Tempo godišnjeg plana novih kupaca'):t('Tempo godišnjeg plana'))}</div>
       <div class="team-quarter-grid">${plan.quarters.map((quarter,index) => {
         const result=achievement(quarter.actual,quarter.target);
-        return `<article class="team-quarter"><h3>K${index+1} <small>${['Sij – Ožu','Tra – Lip','Srp – Ruj','Lis – Pro'][index]}</small></h3>
+        return ui`<article class="team-quarter"><h3>${t('K')}${index+1} <small>${t(['Sij – Ožu','Tra – Lip','Srp – Ruj','Lis – Pro'][index])}</small></h3>
           <strong>${pct(result)}</strong><span>Ostvareno <b>${formatValue(quarter.actual,true)}</b></span>
           <span>Plan <b>${formatValue(quarter.target,true)}</b></span>
-          ${periodScale(quarter.weeks,today,'Tempo kvartalnog plana K'+(index+1)+(newSales?' · novi kupci':''))}</article>`;
+          ${periodScale(quarter.weeks,today,t('Tempo kvartalnog plana K')+(index+1)+(newSales?' · '+t('novi kupci'):''))}</article>`;
       }).join('')}</div>
-      ${newSales?`<div class="team-week-new-sales"><strong>Novi kupci · odabrani tjedan</strong>
+      ${newSales?ui`<div class="team-week-new-sales"><strong>Novi kupci · odabrani tjedan</strong>
         <span>${formatValue(newSalesWeek.actual,true)} / ${formatValue(newSalesWeek.target,true)} · ${pct(achievement(newSalesWeek.actual,newSalesWeek.target))}</span>
-        ${progressScale(achievement(newSalesWeek.actual,newSalesWeek.target),'Tjedni cilj firme · novi kupci')}</div>`:'<p class="note">Tempo uspoređuje uneseni promet s planom do danas. Zelena je od 100%, žuta iznad 80% i ispod 100%, crvena na 80% ili manje. Tjedan pripada kvartalu u kojem je njegov četvrtak.</p>'}
+        ${progressScale(achievement(newSalesWeek.actual,newSalesWeek.target),t('Tjedni cilj firme · novi kupci'))}</div>`:ui`<p class="note">Tempo uspoređuje uneseni promet s planom do danas. Zelena je od 100%, žuta iznad 80% i ispod 100%, crvena na 80% ili manje. Tjedan pripada kvartalu u kojem je njegov četvrtak.</p>`}
     </section>`;
   }
 
@@ -241,15 +245,15 @@
         }
         path+=(previous?' L':' M')+x(index)+' '+y(value);
         previous=true;
-        return `<circle cx="${x(index)}" cy="${y(value)}" r="4"><title>${row.day} · ${label} · ${formatValue(value,true)}</title></circle>`;
+        return ui`<circle cx="${x(index)}" cy="${y(value)}" r="4"><title>${row.day} · ${t(label)} · ${formatValue(value,true)}</title></circle>`;
       }).join('');
-      return `<g class="team-trend-${key}"><path d="${path}"/>${dots}</g>`;
+      return ui`<g class="team-trend-${key}"><path d="${path}"/>${dots}</g>`;
     };
-    return `<svg class="team-trend-chart-${variant}" viewBox="0 0 ${width} 172" role="img"
+    return ui`<svg class="team-trend-chart-${variant}" viewBox="0 0 ${width} 172" role="img"
       aria-label="Dnevni promet i cilj od ponedjeljka do nedjelje. Točni iznosi su u tablici ispod.">
-      ${[0,0.5,1].map(level=>`<g class="team-trend-axis"><line x1="${left}" x2="${right}" y1="${y(peak*level)}" y2="${y(peak*level)}"/>
+      ${[0,0.5,1].map(level=>ui`<g class="team-trend-axis"><line x1="${left}" x2="${right}" y1="${y(peak*level)}" y2="${y(peak*level)}"/>
         <text x="${left-4}" y="${y(peak*level)+4}" text-anchor="end">${compact.format(peak*level)} €</text></g>`).join('')}
-      ${rows.map((row,index)=>`<text class="team-trend-day" x="${x(index)}" y="164" text-anchor="middle">${row.day}</text>`).join('')}
+      ${rows.map((row,index)=>ui`<text class="team-trend-day" x="${x(index)}" y="164" text-anchor="middle">${row.day}</text>`).join('')}
       ${series('target',row=>row.target,'Dnevni cilj')}
       ${series('sales',row=>row.sales.value,'Ukupni promet')}
       ${series('new',row=>row.newSales.value,'Promet novih kupaca')}
@@ -257,7 +261,7 @@
   }
 
   const trendCell = (label, value) =>
-    `<span class="team-trend-cell-label" aria-hidden="true">${label}</span>${value}`;
+    ui`<span class="team-trend-cell-label" aria-hidden="true">${t(label)}</span>${value}`;
 
   function weeklySalesTrend(settings,weeklyTarget) {
     const weekdays=['Pon','Uto','Sri','Čet','Pet','Sub','Ned'];
@@ -268,20 +272,20 @@
     const rows=weekdays.map((day,index)=>{
       const date=isoDate(asDate(week)+index*dayMs);
       const entries=ids.map(id=>settings.dailyResults?.[date]?.[id]);
-      return {day,date,sales:sumEntries(entries,'sales'),newSales:sumEntries(entries,'newSales'),
+      return {day:t(day),date,sales:sumEntries(entries,'sales'),newSales:sumEntries(entries,'newSales'),
         target:dailyTarget(metrics[0],weeklyTarget,date)};
     });
     const comparison=row=>{
       if (row.sales.value===null || row.target===null) return '—';
       const delta=cents(row.sales.value)-cents(row.target);
-      const label=delta>0?'Iznad':delta<0?'Ispod':'Na cilju';
+      const label=t(delta>0?'Iznad':delta<0?'Ispod':'Na cilju');
       const tone=delta>0?'above':delta<0?'below':'even';
       const amount=delta===0?'':` · ${formatValue(Math.abs(delta)/100,true)}`;
-      return `<strong class="team-trend-${tone}">${label}${amount}</strong>`;
+      return ui`<strong class="team-trend-${tone}">${label}${amount}</strong>`;
     };
     const actualCell=entry=>entry.value===null?'—':`${formatValue(entry.value,true)}
-      ${entry.count<ids.length?`<small>${entry.count}/${ids.length} unosa</small>`:''}`;
-    return `<section class="team-trend" aria-labelledby="team-trend-title">
+      ${entry.count<ids.length?ui`<small>${entry.count}/${ids.length} unosa</small>`:''}`;
+    return ui`<section class="team-trend" aria-labelledby="team-trend-title">
       <h3 id="team-trend-title">Promet po danima</h3>
       <div class="team-trend-legend">
         <span class="team-trend-sales"><i></i>Ukupni promet</span>
@@ -294,7 +298,7 @@
       </div>
       <table class="team-trend-table" role="table" aria-label="Dnevni iznosi prometa">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Dan</th><th scope="col" role="columnheader">Ukupno</th><th scope="col" role="columnheader">Novi kupci</th><th scope="col" role="columnheader">Cilj</th><th scope="col" role="columnheader">Prema cilju</th></tr></thead>
-        <tbody role="rowgroup">${rows.map(row=>`<tr role="row"><th scope="row" role="rowheader"><time datetime="${row.date}">${row.day} ${dateLabel.format(asDate(row.date)).slice(0,6)}</time></th>
+        <tbody role="rowgroup">${rows.map(row=>ui`<tr role="row"><th scope="row" role="rowheader"><time datetime="${row.date}">${row.day} ${dateLabel.format(asDate(row.date)).slice(0,6)}</time></th>
           <td role="cell">${trendCell('Ukupno',actualCell(row.sales))}</td>
           <td role="cell">${trendCell('Novi kupci',actualCell(row.newSales))}</td>
           <td role="cell">${trendCell('Cilj',formatValue(row.target,true))}</td>
@@ -305,7 +309,7 @@
   }
 
   const overviewAmount = value =>
-    `<strong${Math.abs(value)>=1000000?' class="team-total-long"':''}>${formatValue(value,true)}</strong>`;
+    ui`<strong${Math.abs(value)>=1000000?' class="team-total-long"':''}>${formatValue(value,true)}</strong>`;
 
   function companyPage() {
     const settings = data();
@@ -322,17 +326,17 @@
       : company.target!=null ? 'Tjedni cilj izračunat je iz godišnjeg plana.' : 'Postavi godišnji plan ili tjedni cilj u Adminu.';
     const percent = achievement(company.actual,company.target);
     const remaining = percent == null ? null : Math.max(company.target-company.actual,0);
-    return `<div class="team-page team-company-dashboard">
+    return ui`<div class="team-page team-company-dashboard">
       <div class="team-toolbar"><div><p>UPRAVLJANJE PRODAJOM</p><h1>TRACTO dashboard</h1>
         <span>Tjedni pregled firme i prodajnog tima</span></div>
         <div class="team-toolbar-actions">
           <label>Tjedan<input type="date" id="team-week" value="${week}" aria-label="Odaberi tjedan"></label>
-          ${window.crmIsAdmin?'<a class="btn soft" href="#crm/admin">Admin →</a>':''}
-          <button type="button" class="btn soft" data-team-demo aria-pressed="${demo}">${demo?'Prikaži moje unose':'Prikaži ogledni primjer'}</button>
+          ${window.crmIsAdmin?ui`<a class="btn soft" href="#crm/admin">Admin →</a>`:''}
+          <button type="button" class="btn soft" data-team-demo aria-pressed="${demo}">${demo?t('Prikaži moje unose'):t('Prikaži ogledni primjer')}</button>
         </div>
       </div>
       <section class="team-overview" aria-label="Promet i target firme">
-        <div class="team-overview-title"><div><span>${demo?'OGLEDNI PODACI':'TJEDNI REZULTAT FIRME'}</span><h2>${weekLabel()}</h2></div>
+        <div class="team-overview-title"><div><span>${demo?t('OGLEDNI PODACI'):t('TJEDNI REZULTAT FIRME')}</span><h2>${weekLabel()}</h2></div>
           </div>
         <div class="team-totals">
           <div><span>Promet firme</span>${overviewAmount(company.actual)}</div>
@@ -340,8 +344,8 @@
           <div><span>Ostvarenje</span><strong>${pct(percent)}</strong></div>
           <div><span>Do targeta</span>${overviewAmount(remaining)}</div>
         </div>
-        ${progressScale(percent,'Ostvarenje tjednog cilja firme')}
-        <p>${targetSource} ${demo?'':'Ostvareni promet bez PDV-a zasad se unosi ručno.'}</p>
+        ${progressScale(percent,t('Ostvarenje tjednog cilja firme'))}
+        <p>${t(targetSource)} ${demo?'':t('Ostvareni promet bez PDV-a zasad se unosi ručno.')}</p>
         ${demo?'':weeklySalesTrend(settings,company.target)}
       </section>
       <section aria-label="Prodajni tim">
@@ -405,44 +409,44 @@
     const weekend=[0,6].includes(new Date(asDate(today)).getUTCDay());
     const belowToday = row => row.target>0 && !(row.actual>=row.target);
     const priorities = (missed.length?missed:behind).filter(belowToday);
-    const headline=weekend?'Danas nema dnevnog cilja.':
-      priorities.length?'Danas u fokusu — '+priorities.map(row=>row.metric.label.toLocaleLowerCase('hr')).join(' i ')+'.':
-      rows.some(row=>row.target>0)&&!rows.some(belowToday)?'Današnji ciljevi su ostvareni.':'Prati današnje ciljeve.';
-    const reason=missed.length?(yesterday?'Jučer':'Zadnji radni dan')+' ispod cilja · '+missed.map(({metric,past,priorTarget})=>
-      metric.label+' '+formatValue(past,metric.currency)+' / '+formatValue(priorTarget,metric.currency)).join(' · '):
-      behind.length?'Tjedni rezultati zaostaju za planom.':
-      rows.some(row=>row.previousRatio!==null)?'Pregled prema evidentiranim dnevnim rezultatima.':'Nema dnevnih rezultata za zadnji radni dan.';
-    return `<section class="card partner-card-section team-seller-focus" aria-labelledby="team-focus-title">
-      <div class="team-focus-top"><div><p>PRODAJNI FOKUS · ${dateLabel.format(asDate(today))}</p><h1 id="team-focus-title">${greeting}, ${esc(seller.name)}!</h1></div>
-      ${window.crmIsAdmin?`<button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>`:''}</div>
+    const headline=weekend?t('Danas nema dnevnog cilja.'):
+      priorities.length?t('Danas u fokusu —')+' '+priorities.map(row=>t(row.metric.label).toLowerCase()).join(' '+t('i')+' ')+'.':
+      rows.some(row=>row.target>0)&&!rows.some(belowToday)?t('Današnji ciljevi su ostvareni.'):t('Prati današnje ciljeve.');
+    const reason=missed.length?t(yesterday?'Jučer':'Zadnji radni dan')+' '+t('ispod cilja')+' · '+missed.map(({metric,past,priorTarget})=>
+      t(metric.label)+' '+formatValue(past,metric.currency)+' / '+formatValue(priorTarget,metric.currency)).join(' · '):
+      behind.length?t('Tjedni rezultati zaostaju za planom.'):
+      rows.some(row=>row.previousRatio!==null)?t('Pregled prema evidentiranim dnevnim rezultatima.'):t('Nema dnevnih rezultata za zadnji radni dan.');
+    return ui`<section class="card partner-card-section team-seller-focus" aria-labelledby="team-focus-title">
+      <div class="team-focus-top"><div><p>PRODAJNI FOKUS · ${dateLabel.format(asDate(today))}</p><h1 id="team-focus-title">${t(greeting)}, ${esc(seller.name)}!</h1></div>
+      ${window.crmIsAdmin?ui`<button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>`:''}</div>
       <strong class="team-focus-action">${esc(headline)}</strong><p class="team-focus-reason">${esc(reason)}</p>
       <div class="team-focus-metrics">${rows.map(({metric,target,actual,previousRatio})=>{
         const ratio=achievement(actual,target);
         const remaining=ratio===null?null:Math.max(0,Math.round((target-actual)*100)/100);
-        return `<article><h2>${metric.label}</h2><strong>${formatValue(actual,metric.currency)} / ${formatValue(target,metric.currency)}</strong>
-          ${progressScale(ratio,'Danas · '+metric.label)}
-          <small>${remaining===null?(target===null?'Bez dnevnog cilja':'Nema današnjeg unosa'):
-            remaining>0?'Još '+formatValue(remaining,metric.currency):'Cilj ostvaren'}</small>
-          ${previousRatio!==null&&previousRatio<100?`<small class="team-focus-miss">Zadnji radni dan · ${pct(previousRatio)}</small>`:''}</article>`;
+        return ui`<article><h2>${t(metric.label)}</h2><strong>${formatValue(actual,metric.currency)} / ${formatValue(target,metric.currency)}</strong>
+          ${progressScale(ratio,t('Danas')+' · '+t(metric.label))}
+          <small>${remaining===null?(target===null?t('Bez dnevnog cilja'):t('Nema današnjeg unosa')):
+            remaining>0?t('Još')+' '+formatValue(remaining,metric.currency):t('Cilj ostvaren')}</small>
+          ${previousRatio!==null&&previousRatio<100?ui`<small class="team-focus-miss">Zadnji radni dan · ${pct(previousRatio)}</small>`:''}</article>`;
       }).join('')}</div></section>`;
   }
 
   function sellerPanel(seller) {
     const report = data().weeks[week] || {};
     const result = reportFor(demo ? sample : report,seller.id);
-    return `<section class="card crm-panel team-seller-panel"><div class="cardhead"><h2>Tjedni ciljevi</h2>
+    return ui`<section class="card crm-panel team-seller-panel"><div class="cardhead"><h2>Tjedni ciljevi</h2>
       </div>
       <p>${weekLabel()} · ${demo?'ogledni podaci':'ručni unos'}</p>${metricRows(result,sellerWeights(report,result))}</section>`;
   }
 
   function annualSchedule(plan,weeklyReports,label) {
     if (plan.target===null) return '';
-    return `<details><summary>${label}</summary>
-      <div class="team-quarter-grid">${plan.quarters.map((quarter,index)=>`<section class="team-quarter">
-        <h3>K${index+1} · ${money(quarter.target)}</h3>
+    return ui`<details><summary>${label}</summary>
+      <div class="team-quarter-grid">${plan.quarters.map((quarter,index)=>ui`<section class="team-quarter">
+        <h3>${t('K')}${index+1} · ${money(quarter.target)}</h3>
         <ul>${quarter.weeks.map(item=>{
           const override=weeklyReports[item.start]?.company?.target;
-          return `<li>T${String(item.number).padStart(2,'0')} · ${dateLabel.format(asDate(item.start))} <strong>${money(override??item.target)}</strong>${override!=null?' (ručno)':''}</li>`;
+          return ui`<li>T${String(item.number).padStart(2,'0')} · ${dateLabel.format(asDate(item.start))} <strong>${money(override??item.target)}</strong>${override!=null?' '+t('(ručno)'):''}</li>`;
         }).join('')}</ul></section>`).join('')}</div></details>`;
   }
 
@@ -466,26 +470,26 @@
     const reports=Object.keys(settings.weeks).filter(start=>monday(start)===start).sort().reverse()
       .map(start=>weeklyReport(settings,start,plans))
       .filter(report=>report.total!==null||report.newSales!==null||report.target!==null);
-    return `<section class="card partner-card-section team-weekly-pdfs">
+    return ui`<section class="card partner-card-section team-weekly-pdfs">
       <h2>Tjedni PDF izvještaji</h2>
       <p class="note">Izvještaji se automatski pripremaju iz spremljenih tjednih unosa. Za izračun prometa postojećih kupaca unesi ukupan promet firme i promet novih kupaca za svakog prodavatelja, uključujući nulu gdje je primjenjivo.</p>
-      ${reports.length?`<div class="team-trend-scroll"><table>
+      ${reports.length?ui`<div class="team-trend-scroll"><table>
         <thead><tr><th scope="col">Tjedan</th><th scope="col">Ukupni promet</th><th scope="col">Postojeći kupci</th>
           <th scope="col">Novi kupci</th><th scope="col">Target</th><th scope="col">Izvještaj</th></tr></thead>
-        <tbody>${reports.map(report=>`<tr>
+        <tbody>${reports.map(report=>ui`<tr>
           <th scope="row">${report.period}</th>
           <td>${formatValue(report.total,true)}</td><td>${formatValue(report.existing,true)}</td>
           <td>${formatValue(report.newSales,true)}${report.newSales!==null&&report.newCount<report.sellerCount?
-            ` <small>(${report.newCount}/${report.sellerCount} unosa)</small>`:''}</td>
+            ui` <small>(${report.newCount}/${report.sellerCount} unosa)</small>`:''}</td>
           <td>${formatValue(report.target,true)}</td>
           <td><button type="button" class="btn soft small" data-team-pdf="${report.start}"
-            aria-label="Preuzmi PDF za ${report.period}">Preuzmi PDF</button></td></tr>`).join('')}</tbody>
-      </table></div>`:'<p>Izvještaj će se pojaviti nakon prvog tjednog unosa prometa ili targeta.</p>'}
+            aria-label="${t('Preuzmi PDF za')} ${report.period}">Preuzmi PDF</button></td></tr>`).join('')}</tbody>
+      </table></div>`:ui`<p>Izvještaj će se pojaviti nakon prvog tjednog unosa prometa ili targeta.</p>`}
     </section>`;
   }
 
   function adminPage() {
-    if (!window.crmIsAdmin) return '<section class="card partner-card-section"><h1>Admin</h1><p>Ovaj dio dostupan je administratoru.</p><a href="#crm">Natrag na dashboard</a></section>';
+    if (!window.crmIsAdmin) return ui`<section class="card partner-card-section"><h1>Admin</h1><p>Ovaj dio dostupan je administratoru.</p><a href="#crm">Natrag na dashboard</a></section>`;
     const settings = data();
     const report = settings.weeks[week] || {};
     const plan = annualPlan(settings,yearOfWeek(week));
@@ -493,7 +497,7 @@
     const newPlan = annualPlan(settings,plan.year,true);
     const thresholds = report.thresholds || defaultThresholds;
     const weights = scoreWeights(report);
-    return `<div class="team-page crm-admin">
+    return ui`<div class="team-page crm-admin">
       <header class="team-toolbar"><div><p>PRIVATNE POSTAVKE</p><h1>Admin</h1><span>Upravljanje prodajom i kvalifikacijom kupaca</span></div>
         <div class="team-toolbar-actions"><label>Tjedan<input type="date" id="team-week" value="${week}" aria-label="Odaberi tjedan"></label>
         <a class="btn soft" href="#crm">TRACTO dashboard →</a></div></header>
@@ -508,15 +512,15 @@
         <p><strong>${formatValue(plan.target,true)}</strong> · ${plan.weekly.size} tjedana. Plan se dijeli jednako na četiri kvartala, zatim na tjedne svakog kvartala.</p>
         <p>Godišnji plan za promet novih kupaca · <strong>${formatValue(newPlan.target,true)}</strong></p>
         <button class="btn blue small" type="button" data-team-edit="annual">Uredi godišnji plan</button>
-        ${annualSchedule(plan,settings.weeks,'Prikaži kvartalni i tjedni plan')}
-        ${annualSchedule(newPlan,{},'Prikaži kvartalni i tjedni plan za nove kupce')}
+        ${annualSchedule(plan,settings.weeks,t('Prikaži kvartalni i tjedni plan'))}
+        ${annualSchedule(newPlan,{},t('Prikaži kvartalni i tjedni plan za nove kupce'))}
       </section>
       <div class="crm-admin-grid">
         <section class="card partner-card-section"><h2>Target firme</h2><p>${weekLabel()} · promet i target bez PDV-a</p>
           <p><strong>${formatValue(report.company?.target??plannedWeek,true)}</strong> target · ${formatValue(report.company?.actual,true)} ostvareno</p>
           <button class="btn blue small" type="button" data-team-edit="company">Uredi target firme</button></section>
         <section class="card partner-card-section"><h2>Pravila ocjenjivanja</h2>
-          <p>${metrics.map(metric=>metric.label+' '+weights[metric.id]+'%').join(' · ')}</p>
+          <p>${metrics.map(metric=>t(metric.label)+' '+weights[metric.id]+'%').join(' · ')}</p>
           <p>Zelena od ${thresholds.green}% · Žuta od ${thresholds.amber}%</p>
           <button class="btn blue small" type="button" data-team-edit="settings">Uredi težine, pragove i imena</button></section>
       </div>
@@ -524,7 +528,7 @@
         <p>Unesi ciljeve i ostvarenje za svakog prodavatelja. Za nove kupce unesi promet bez PDV-a iz njihovih prvih kupnji. Taj je iznos dio ukupnog prometa.</p>
         <div class="team-grid">${sellers(settings).map(seller=>{
           const result=reportFor(report,seller.id);
-          return `<article class="crm-admin-seller"><h3 data-admin-seller-name="${seller.id}">${esc(seller.name)}</h3>${metricRows(result,sellerWeights(report,result),false)}
+          return ui`<article class="crm-admin-seller"><h3 data-admin-seller-name="${seller.id}">${esc(seller.name)}</h3>${metricRows(result,sellerWeights(report,result),false)}
           <button class="btn soft small" type="button" data-team-edit="seller" data-seller="${seller.id}">Uredi target i ostvarenje</button>
           <button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>
           </article>`;
@@ -559,19 +563,19 @@
     }).sort((a,b) => Number(b.critical)-Number(a.critical) || a.priority-b.priority ||
       (a.due || '9999').localeCompare(b.due || '9999') || a.contact.name.localeCompare(b.contact.name,'hr'));
     const limit = Math.max(8, queue.filter(entry => entry.critical).length);
-    const row = ({contact,due,priority,...task}) => `<li>
+    const row = ({contact,due,priority,...task}) => ui`<li>
       <div><a href="#crm/partner/${esc(contact.id)}"><strong>${esc(contact.name)}</strong></a>
-      <small>${esc(task.label || contact.reason || 'Kontaktirati kupca')}</small></div>
-      <span class="seller-day-priority" data-rank="${priority}">${esc(task.kind ? (priority===0?'Kasni':'Danas') : contact.priority || 'Bez prioriteta')}</span>
-      <span class="seller-day-date">${due ? dateLabel.format(asDate(due)) : 'Bez roka'}</span>
-      <div class="seller-day-actions">${task.kind ? process.control(task) : `<button type="button" class="btn soft small" data-seller-day-call="${esc(contact.id)}">Zabilježi poziv</button>`}
+      <small>${esc(task.label || contact.reason || t('Kontaktirati kupca'))}</small></div>
+      <span class="seller-day-priority" data-rank="${priority}">${esc(task.kind ? (priority===0?t('Kasni'):t('Danas')) : t(contact.priority || 'Bez prioriteta'))}</span>
+      <span class="seller-day-date">${due ? dateLabel.format(asDate(due)) : t('Bez roka')}</span>
+      <div class="seller-day-actions">${task.kind ? process.control(task) : ui`<button type="button" class="btn soft small" data-seller-day-call="${esc(contact.id)}">Zabilježi poziv</button>`}
       ${crmGmailLink(contact.email)}</div>
     </li>`;
-    return `<section class="card partner-card-section seller-day" aria-labelledby="seller-day-title">
+    return ui`<section class="card partner-card-section seller-day" aria-labelledby="seller-day-title">
       <header><div><h2 id="seller-day-title">Moj dan</h2><p>${dateLabel.format(asDate(today))} · ${esc(seller.name)}</p></div>
       <div class="seller-day-counts"><span><strong>${queue.length}</strong> dospjelih radnji</span><span><strong>${completed.length}</strong> zapisa s evidentiranim pozivom danas</span></div></header>
-      ${queue.length ? `<ul>${queue.slice(0,limit).map(row).join('')}</ul>` : '<p>Nema dospjelih radnji za ovog prodavatelja.</p>'}
-      ${queue.length > limit ? `<details><summary>Još radnji (${queue.length-limit})</summary><ul>${queue.slice(limit).map(row).join('')}</ul></details>` : ''}
+      ${queue.length ? ui`<ul>${queue.slice(0,limit).map(row).join('')}</ul>` : ui`<p>Nema dospjelih radnji za ovog prodavatelja.</p>`}
+      ${queue.length > limit ? ui`<details><summary>Još radnji (${queue.length-limit})</summary><ul>${queue.slice(limit).map(row).join('')}</ul></details>` : ''}
     </section>`;
   }
 
@@ -593,19 +597,19 @@
     closeOverlay();
     const seller = selectedSeller();
     const content = route === '#crm/admin' ? adminPage() : route === '#crm' ? companyPage() :
-      `<div class="team-crumb"><a href="#crm">← TRACTO dashboard</a>${seller ? '<a href="#crm/sales">Svi prodajni zapisi →</a>' : ''}</div>
+      ui`<div class="team-crumb"><a href="#crm">← TRACTO dashboard</a>${seller ? ui`<a href="#crm/sales">Svi prodajni zapisi →</a>` : ''}</div>
       ${seller ? sellerFocus(seller) :
-        `<section class="card partner-card-section seller-day"><h2>Moj dan</h2><p>Odaberi prodavatelja za dnevni plan.</p>
-          <div class="seller-day-picker">${sellers(data()).map(entry => `<a class="btn soft small" href="#crm/sales/${entry.id}">${esc(entry.name)}</a>`).join('')}</div></section>`}
+        ui`<section class="card partner-card-section seller-day"><h2>Moj dan</h2><p>Odaberi prodavatelja za dnevni plan.</p>
+          <div class="seller-day-picker">${sellers(data()).map(entry => ui`<a class="btn soft small" href="#crm/sales/${entry.id}">${esc(entry.name)}</a>`).join('')}</div></section>`}
       ${dashboard(seller, seller ? sellerPanel(seller) : '',sellers(data()),seller ? (window.TractoSellerShortcuts?.panel(seller)||'')+sellerDay(seller)+(window.TractoLeadReview?.panel(seller)||'')+(window.TractoCampaigns?.panel(seller)||'')+(window.TractoSellerDemo?.panel(seller)||'') : '')}`;
     $('#app').innerHTML = crmShell(content);
     if (route === '#crm/admin') void window.TractoSellerAccounts?.load();
-    document.title = 'TRACTO CRM — '+(route==='#crm/admin'?'Admin':route==='#crm'?'TRACTO dashboard':seller?.name||'Dashboard prodaje');
+    document.title = 'TRACTO CRM — '+(route==='#crm/admin'?'Admin':route==='#crm'?'TRACTO dashboard':seller?.name||t('Dashboard prodaje'));
     window.scrollTo(0,0);
   };
 
   function numericField(name,label,value,step=1,min=0,required=false,max=1000000000) {
-    return `<label class="field">${label}<input type="number" name="${name}" min="${min}" max="${max}" step="${step}"
+    return ui`<label class="field">${label}<input type="number" name="${name}" min="${min}" max="${max}" step="${step}"
       value="${esc(value ?? '')}" ${required?'required':''}></label>`;
   }
 
@@ -620,47 +624,47 @@
       const today=TractoPurchasePriority.today();
       const logged=settings.dailyResults?.[dailyDate]?.[id] || {};
       const targets=reportFor(settings.weeks[monday(dailyDate)]||{},id).targets;
-      title='Dnevni rezultat';
+      title=t('Dnevni rezultat');
       dailySellerName = seller.name;
-      fields=`<label class="field">Datum<input type="date" name="daily-date" value="${esc(dailyDate)}" max="${today}" required></label>
+      fields=ui`<label class="field">Datum<input type="date" name="daily-date" value="${esc(dailyDate)}" max="${today}" required></label>
         <p class="note">Dnevni ciljevi dijele se iz tjednih na ponedjeljak do petka. Prazno znači da nema unosa. Upiši 0 kad je ostvarenje stvarno nula.</p>`+
-        metrics.map(metric=>numericField('actual-'+metric.id,metric.label+(metric.currency?' bez PDV-a':'')+
-          ' · cilj '+formatValue(dailyTarget(metric,targets[metric.id],dailyDate),metric.currency),
+        metrics.map(metric=>numericField('actual-'+metric.id,t(metric.label)+(metric.currency?' '+t('bez PDV-a'):'')+
+          ' · '+t('cilj')+' '+formatValue(dailyTarget(metric,targets[metric.id],dailyDate),metric.currency),
           logged[metric.id],metric.currency ? .01 : 1)).join('');
     } else if (action === 'annual') {
       const year=yearOfWeek(week);
-      title='Godišnji plan firme · '+year+'.';
-      fields='<p class="note">Prazno polje uklanja godišnji plan. Ručno uneseni tjedni ciljevi imaju prednost.</p>'+
-        numericField('annual-target','Godišnji target bez PDV-a (€)',settings.annualTargets?.[year],.01,.01)
-        + numericField('annual-new-sales','Godišnji target za promet novih kupaca (€)',settings.annualNewSalesTargets?.[year],.01,.01);
+      title=t('Godišnji plan firme')+' · '+year+'.';
+      fields=ui`<p class="note">Prazno polje uklanja godišnji plan. Ručno uneseni tjedni ciljevi imaju prednost.</p>`+
+        numericField('annual-target',t('Godišnji target bez PDV-a (€)'),settings.annualTargets?.[year],.01,.01)
+        + numericField('annual-new-sales',t('Godišnji target za promet novih kupaca (€)'),settings.annualNewSalesTargets?.[year],.01,.01);
     } else if (action === 'company') {
-      title = 'Promet i target firme';
+      title = t('Promet i target firme');
       const planned=annualPlan(settings,yearOfWeek(week)).weekly.get(week)?.target;
-      fields = `<p class="note">Ostavi tjedni target prazan za automatski cilj iz godišnjeg plana (${formatValue(planned,true)}).</p>`+
-        numericField('actual','Promet firme bez PDV-a (€)',report.company?.actual,.01)
-        + numericField('target','Target firme bez PDV-a (€)',report.company?.target,.01,.01);
+      fields = ui`<p class="note">Ostavi tjedni target prazan za automatski cilj iz godišnjeg plana (${formatValue(planned,true)}).</p>`+
+        numericField('actual',t('Promet firme bez PDV-a (€)'),report.company?.actual,.01)
+        + numericField('target',t('Target firme bez PDV-a (€)'),report.company?.target,.01,.01);
     } else if (action === 'settings') {
-      title = 'Postavke ocjene';
+      title = t('Postavke ocjene');
       const weights = scoreWeights(report);
       const thresholds = report.thresholds || defaultThresholds;
-      fields = '<p class="note">Imena vrijede za sve tjedne. Težine vrijede za odabrani tjedan i moraju ukupno iznositi 100%. Nula izuzima parametar iz ocjene. Promet novih kupaca ulazi u ocjenu i zvjezdice kad ima zaseban cilj i pozitivnu težinu.</p>'
-        + sellers(settings).map(seller => `<label class="field">${esc(window.crmSellerNames?.[seller.id] || 'Ime prodavatelja '+seller.id)}
+      fields = ui`<p class="note">Imena vrijede za sve tjedne. Težine vrijede za odabrani tjedan i moraju ukupno iznositi 100%. Nula izuzima parametar iz ocjene. Promet novih kupaca ulazi u ocjenu i zvjezdice kad ima zaseban cilj i pozitivnu težinu.</p>`
+        + sellers(settings).map(seller => ui`<label class="field">${esc(window.crmSellerNames?.[seller.id] || t('Ime prodavatelja')+' '+seller.id)}
           <input name="name-${seller.id}" value="${esc(profileLabel(settings,seller.id))}" maxlength="60" required></label>`).join('')
-        + metrics.map(metric => numericField('weight-'+metric.id,metric.label+' · težina (%)',weights[metric.id],1,0,true,100)).join('')
-        + numericField('threshold-green','Zelena od (%)',thresholds.green,1,1,true,100)
-        + numericField('threshold-amber','Žuta od (%)',thresholds.amber,1,0,true,99);
+        + metrics.map(metric => numericField('weight-'+metric.id,t(metric.label)+' · '+t('težina (%)'),weights[metric.id],1,0,true,100)).join('')
+        + numericField('threshold-green',t('Zelena od (%)'),thresholds.green,1,1,true,100)
+        + numericField('threshold-amber',t('Žuta od (%)'),thresholds.amber,1,0,true,99);
     } else {
       const seller = sellers(settings).find(entry => entry.id === id);
       if (!seller) return;
-      title = 'Rezultat prodavatelja';
+      title = t('Rezultat prodavatelja');
       const result = reportFor(report,id);
-      fields = `<p class="note">${esc(seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
-        + metrics.map(metric => `<fieldset class="team-form-pair"><legend>${metric.label}${metric.currency?' (€)':''}</legend>
-          ${numericField('actual-'+metric.id,'Ostvareno',result.actual[metric.id],metric.currency ? .01 : 1)}
-          ${numericField('target-'+metric.id,'Target',result.targets[metric.id],metric.currency ? .01 : 1,metric.currency ? .01 : 1,metric.id!=='newSales')}</fieldset>`).join('');
+      fields = ui`<p class="note">${esc(seller.name)} · promet bez PDV-a. Prazno ostvarenje označava da podatak još nije unesen.</p>`
+        + metrics.map(metric => ui`<fieldset class="team-form-pair"><legend>${t(metric.label)}${metric.currency?' (€)':''}</legend>
+          ${numericField('actual-'+metric.id,t('Ostvareno'),result.actual[metric.id],metric.currency ? .01 : 1)}
+          ${numericField('target-'+metric.id,t('Target'),result.targets[metric.id],metric.currency ? .01 : 1,metric.currency ? .01 : 1,metric.id!=='newSales')}</fieldset>`).join('');
     }
-    openOverlay(title,`<form id="team-dashboard-edit" data-edit="${action}" data-seller="${esc(id||'')}" data-week="${week}">
-      ${action==='daily'?'':`<p class="note">Tjedan ${weekLabel()}</p>`}
+    openOverlay(title,ui`<form id="team-dashboard-edit" data-edit="${action}" data-seller="${esc(id||'')}" data-week="${week}">
+      ${action==='daily'?'':ui`<p class="note">Tjedan ${weekLabel()}</p>`}
       <fieldset class="team-dashboard-fields" data-team-dashboard-fields aria-label="Podaci o rezultatima">${fields}</fieldset>
       <p class="team-error" role="alert"></p>
       <button type="submit" class="btn blue full">Spremi</button></form>`);
@@ -724,7 +728,7 @@
         if (!ids.includes(id) || asDate(date)===null || date>TractoPurchasePriority.today()) return;
         const actual=Object.fromEntries(metrics.map(metric=>[metric.id,readNumber('actual-'+metric.id)]));
         if (actual.sales!==null && actual.newSales!==null && actual.newSales>actual.sales) {
-          error.textContent='Promet novih kupaca mora biti uključen u ukupni promet.';
+          error.textContent=t('Promet novih kupaca mora biti uključen u ukupni promet.');
           return;
         }
         settings.dailyResults ||= {};
@@ -746,12 +750,12 @@
         const weights = Object.fromEntries(metrics.map(metric => [metric.id,readNumber('weight-'+metric.id)]));
         const names = Object.fromEntries(ids.map(id => [id,fields.get('name-'+id).trim()]));
         if (Object.values(weights).reduce((sum,value) => sum+value,0)!==100 || Object.values(names).some(name=>!name)) {
-          error.textContent = 'Unesi sva imena i postavi težine tako da zbroj bude 100%.';
+          error.textContent = t('Unesi sva imena i postavi težine tako da zbroj bude 100%.');
           return;
         }
         const green=readNumber('threshold-green'), amber=readNumber('threshold-amber');
         if (!Number.isInteger(green) || !Number.isInteger(amber) || amber<0 || green>100 || amber>=green) {
-          error.textContent='Prag žute mora biti niži od praga zelene.';
+          error.textContent=t('Prag žute mora biti niži od praga zelene.');
           return;
         }
         settings.names = names;
@@ -761,7 +765,7 @@
         const actual=Object.fromEntries(metrics.map(metric => [metric.id,readNumber('actual-'+metric.id)]));
         const targets=Object.fromEntries(metrics.map(metric => [metric.id,readNumber('target-'+metric.id)]));
         if (actual.newSales!==null && (actual.sales===null || actual.newSales>actual.sales)) {
-          error.textContent='Promet novih kupaca mora biti uključen u ukupni promet prodavatelja.';
+          error.textContent=t('Promet novih kupaca mora biti uključen u ukupni promet prodavatelja.');
           return;
         }
         report.results ||= {};
@@ -773,11 +777,11 @@
       try {
         crmStore.setItem(storageKey, JSON.stringify(settings));
         if (!await crmStore.flush()) {
-          error.textContent = 'Spremanje rezultata nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.';
+          error.textContent = t('Spremanje rezultata nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.');
           return;
         }
       } catch {
-        error.textContent = 'Rezultati se nisu mogli spremiti. Pokušaj ponovno.';
+        error.textContent = t('Rezultati se nisu mogli spremiti. Pokušaj ponovno.');
         return;
       } finally {
         controls.disabled = false;
@@ -786,7 +790,7 @@
       if (!form.isConnected) return;
       demo = false;
       crmRequestRender();
-      toast(({annual:'Godišnji plan je spremljen.',daily:'Dnevni rezultat je spremljen.'})[form.dataset.edit]||'Tjedni podaci su spremljeni.');
+      toast(t(({annual:'Godišnji plan je spremljen.',daily:'Dnevni rezultat je spremljen.'})[form.dataset.edit]||'Tjedni podaci su spremljeni.'));
     }
     if (form.id === 'team-assign-record') {
       event.preventDefault();
@@ -806,11 +810,11 @@
         crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
         leads = updated;
         if (!await crmStore.flush()) {
-          error.textContent = 'Spremanje vlasnika nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.';
+          error.textContent = t('Spremanje vlasnika nije potvrđeno. Provjeri obavijest o spremanju prije ponovnog učitavanja.');
           return;
         }
       } catch {
-        error.textContent = 'Dodjela se trenutačno ne može spremiti.';
+        error.textContent = t('Dodjela se trenutačno ne može spremiti.');
         return;
       } finally {
         submit.disabled = false;
@@ -821,7 +825,7 @@
       crmRequestRender();
       if (inDrawer) detail(record.id);
       else $('#team-assign-record select')?.focus();
-      toast('Vlasnik zapisa je spremljen.');
+      toast(t('Vlasnik zapisa je spremljen.'));
     }
   });
 

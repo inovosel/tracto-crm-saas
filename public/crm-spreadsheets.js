@@ -56,7 +56,7 @@
   function partnerPanel(records, scope, sourceTaxId) {
     partnerExport={records,scope,sourceTaxId};
     return `<div data-crm-partner-export="${scope}">${exportPanel('Izvoz partnera',
-      'Datoteka uključuje sve retke koji odgovaraju aktivnim filtrima, uključujući ostale stranice popisa.')}</div>`;
+      'Datoteka uključuje sve retke koji odgovaraju aktivnim filtrima, uključujući ostale stranice popisa.', true)}</div>`;
   }
 
   function downloadPartners(button) {
@@ -64,7 +64,7 @@
     if (partnerExport?.scope!==scope) return;
     const {records,sourceTaxId}=partnerExport;
     return download(button,partnerRows(records,sourceTaxId),{
-      ...partnerFiles[scope],reportKind:'partners',widths:[36,18,26,32,20,20,12,16,28,25,18],
+      ...partnerFiles[scope],reportKind:'partners',localized:true,widths:[36,18,26,32,20,20,12,16,28,25,18],
     });
   }
 
@@ -146,7 +146,7 @@
   }
 
   function exportPanel(title, help, localized=false) {
-    const text = label => localized ? window.TractoCrmLanguage.text(label) : label;
+    const text = label => localized ? (window.TractoCrmLanguage?.text(label) ?? label) : label;
     return `<details class="crm-sheet-export">
       <summary>${esc(text(title))}</summary>
       <p>${esc(text(help))}</p>

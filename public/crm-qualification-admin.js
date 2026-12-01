@@ -1,5 +1,7 @@
 /* Program questionnaires and catalog rules share the existing CRM qualification store. */
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const key='tracto_crm_qualification_v1';
   const maxQuestions=25;
   const maxAnswers=25;
@@ -49,7 +51,7 @@
     });
     const list=config.programs?.[program] ?? (legacy.length?legacy:null) ??
       starters[program].map(([label,options],index)=>({
-        id:'starter-'+index,label,required:true,options:options.map(option=>{
+        id:'starter-'+index,label,builtIn:true,required:true,options:options.map(option=>{
           if (typeof option==='string') return answerData(option);
           const [label,group]=option;
           return {label,group:groupsFor(program).includes(group)?group:'',codes:[]};
@@ -57,7 +59,7 @@
       }));
     return list.map(question=>({...question,options:question.options.map(answerData)}));
   };
-  const option=(value,label,selected)=>`<option value="${esc(value)}"${selected===value?' selected':''}>${esc(label)}</option>`;
+  const option=(value,label,selected,translateLabel=true)=>ui`<option value="${esc(value)}"${selected===value?' selected':''}>${esc(translateLabel?t(label):label)}</option>`;
 
   function activityOptions(selected='',profile=[]) {
     const own=new Set(profile.filter(activityCatalog.has));
@@ -65,11 +67,11 @@
     return option('','Sve djelatnosti u skupini',selected)+
       [...(own.size?[['Djelatnosti s kartice kupca',[...own]]]:[]),...catalog]
         .filter(([,values])=>values.length)
-        .map(([label,values])=>`<optgroup label="${esc(label)}">${values.map(value=>option(value,value,selected)).join('')}</optgroup>`).join('');
+        .map(([label,values])=>ui`<optgroup label="${esc(t(label))}">${values.map(value=>option(value,value,selected)).join('')}</optgroup>`).join('');
   }
 
   function scopeFields() {
-    return `${crmGroupFields(true,'','',false)}
+    return ui`${crmGroupFields(true,'','',false)}
       <label class="field">Djelatnost<select name="activity" disabled>${option('','Sve djelatnosti u skupini')}</select></label>
       <p class="note">Za opći upitnik odaberi samo program. Za poseban upitnik odaberi skupinu i, po potrebi, djelatnost.</p>`;
   }
@@ -80,13 +82,13 @@
 
   function updateActivities(elements,selected='',profile=[]) {
     const group=elements.customerGroup;
-    group.options[0].textContent='Sve skupine · opći upitnik programa';
+    group.options[0].textContent=t("Sve skupine · opći upitnik programa");
     elements.activity.disabled=!group.value;
     elements.activity.innerHTML=group.value?activityOptions(selected,profile):option('','Sve djelatnosti u skupini');
   }
 
   function answerFields(answer,groups) {
-    return `<div class="crm-qualification-rule" data-qualification-answer>
+    return ui`<div class="crm-qualification-rule" data-qualification-answer>
       <label class="field">Odgovor<input name="answerLabel" maxlength="120" required value="${esc(answer.label)}"></label>
       <label class="field">Skupina artikala<select name="answerGroup">${option('','Bez skupine')}
         ${groups.map(group=>option(group,group,answer.group)).join('')}</select></label>
@@ -96,8 +98,8 @@
   }
 
   function questionFields(question,groups) {
-    return `<details class="crm-admin-question" data-question-id="${esc(question.id)}"${question.label?'':' open'}>
-      <summary>${esc(question.label||'Novo pitanje')}</summary>
+    return ui`<details class="crm-admin-question" data-question-id="${esc(question.id)}"${question.label?'':' open'}>
+      <summary>${esc(question.label||t('Novo pitanje'))}</summary>
       <label class="field">Pitanje<input name="questionLabel" maxlength="120" required value="${esc(question.label)}"></label>
       <label class="crm-admin-required"><input type="checkbox" name="questionRequired" ${question.required?'checked':''}> Obvezan odgovor</label>
       <div data-qualification-answer-list>${question.options.map(answer=>answerFields(answer,groups)).join('')}</div>
@@ -108,7 +110,7 @@
     </details>`;
   }
 
-  window.renderCrmQualificationAdmin=()=>`<section class="card partner-card-section" id="qualification-settings">
+  window.renderCrmQualificationAdmin=()=>ui`<section class="card partner-card-section" id="qualification-settings">
     <h2>Upitnici po programu, skupini i djelatnosti</h2>
     <p class="note">Odaberi za koga vrijedi upitnik pa dodaj do 25 pitanja. Odgovore možeš povezati sa skupinama proizvoda i šiframa artikala.</p>
     <form id="qualification-admin-scope">
@@ -123,7 +125,7 @@
     const questions=questionList(segment,customerGroup,activity);
     const groups=groupsFor(segment);
     const title=[programs[segment].label,customerGroup||'Opći upitnik programa',activity].filter(Boolean).join(' · ');
-    return `<section class="crm-qualification-program"><h3>${esc(title)} <small data-qualification-count>${questions.length} / ${maxQuestions}</small></h3>
+    return ui`<section class="crm-qualification-program"><h3>${esc(title)} <small data-qualification-count>${questions.length} / ${maxQuestions}</small></h3>
       <form data-qualification-admin="${segment}" data-customer-group="${esc(customerGroup)}" data-activity="${esc(activity)}">
         <div data-qualification-questions>${questions.map(question=>questionFields(question,groups)).join('')}</div>
         <div class="buttons">
@@ -239,7 +241,7 @@
     for (const section of form.querySelectorAll('[data-question-id]')) {
       section.querySelector('summary').textContent=section.querySelector('[name=questionLabel]').value.trim();
     }
-    toast('Upitnik je spremljen.');
+    toast(t("Upitnik je spremljen."));
   });
 
   let selectedBuyer='';
@@ -253,10 +255,10 @@
   }
 
   renderQualification=function () {
-    return heading('Kvalifikacija kupca','Odaberi program, skupinu i djelatnost kupca pa otvori odgovarajući upitnik.','newlead','Novi potencijalni kupac')+
-      `<div class="settingsgrid crm-qualification-layout"><section class="card">
+    return heading(t("Kvalifikacija kupca"),t("Odaberi program, skupinu i djelatnost kupca pa otvori odgovarajući upitnik."),'newlead',t("Novi potencijalni kupac"))+
+      ui`<div class="settingsgrid crm-qualification-layout"><section class="card">
         <h2>Upitnik za kupca</h2>
-        ${window.crmIsAdmin?'<p><a href="#crm/admin">Uredi upitnike u Adminu →</a></p>':''}
+        ${window.crmIsAdmin?ui`<p><a href="#crm/admin">Uredi upitnike u Adminu →</a></p>`:''}
         <form id="qualification">
           <label class="field">Kupac ili potencijalni kupac<select name="lead" required>
             ${option('','Odaberi kupca')}${activeRecords().map(record=>option(String(record.id),record.name,selectedBuyer)).join('')}
@@ -270,7 +272,7 @@
   };
 
   function emptyRecommendation() {
-    return '<h2>Prijedlog artikala</h2><p class="note">Ispuni upitnik za odabranu skupinu i djelatnost. CRM prikazuje artikle koji odgovaraju postavljenim pravilima.</p>';
+    return ui`<h2>Prijedlog artikala</h2><p class="note">Ispuni upitnik za odabranu skupinu i djelatnost. CRM prikazuje artikle koji odgovaraju postavljenim pravilima.</p>`;
   }
 
   function showQuestions(form,record) {
@@ -280,25 +282,25 @@
     const submit=form.querySelector('[data-qualification-submit]');
     submit.disabled=true;
     if (!validScope(scope)) {
-      container.innerHTML='<p class="note">Odaberi prodajni program za prikaz pitanja.</p>';
+      container.innerHTML=ui`<p class="note">Odaberi prodajni program za prikaz pitanja.</p>`;
       return;
     }
     const saved=record?.qualificationsByScope?.[scopeKey(scope)] ??
       (!customerGroup?(record?.qualificationsByProgram?.[program] ??
         (record?.qualification?.segment===program&&!record.qualification.activity?record.qualification:null)):null);
     const questions=questionList(program,customerGroup,activity);
-    const title=[programs[program].label,customerGroup||'Opći upitnik programa',activity].filter(Boolean).join(' · ');
+    const title=[t(programs[program].label),t(customerGroup||'Opći upitnik programa'),t(activity)].filter(Boolean).join(' · ');
     if (!questions.length) {
-      container.innerHTML=`<h3>${esc(title)}</h3><p class="note">Za ovaj odabir još nema pitanja. Pitanja se dodaju u Adminu.</p>`;
+      container.innerHTML=ui`<h3>${esc(title)}</h3><p class="note">Za ovaj odabir još nema pitanja. Pitanja se dodaju u Adminu.</p>`;
       return;
     }
     submit.disabled=!record;
     const answers=new Map(saved?.answers?.map(answer=>[answer.id,answer.answer]));
     if (saved?.need && !answers.has('legacy-need')) answers.set('legacy-need',saved.need);
-    container.innerHTML=`<h3>${esc(title)} · ${questions.length} pitanja</h3>
-      ${questions.map((question,index)=>`<label class="field">${index+1}. ${esc(question.label)}
+    container.innerHTML=ui`<h3>${esc(title)} · ${questions.length} pitanja</h3>
+      ${questions.map((question,index)=>ui`<label class="field">${index+1}. ${esc(question.builtIn||question.id==='legacy-need'?t(question.label):question.label)}
         <select name="question-${esc(question.id)}" ${question.required?'required':''}>
-          ${option('','Odaberi odgovor')}${question.options.map(answer=>option(answer.label,answer.label,answers.get(question.id))).join('')}
+          ${option('','Odaberi odgovor')}${question.options.map(answer=>option(answer.label,answer.label,answers.get(question.id),question.builtIn===true)).join('')}
         </select></label>`).join('')}
       <label class="field">Planirana količina po artiklu<input name="qty" type="number" min="1" max="999" value="${esc(saved?.qty??1)}" required></label>
       <label class="field">Bilješke o sredstvima, primjeni i razlozima odabira
@@ -361,15 +363,15 @@
   function showResults(record,qualification,rules) {
     const results=rankProducts(qualification.segment,rules);
     const panel=$('#recommendation');
-    panel.innerHTML=`<h2>Prijedlog artikala</h2><p class="note">Odgovori su spremljeni za ${esc(record.name)}.</p>
-      ${results.length?`<p class="note">${results.length} artikala odgovara pravilima. Prikazano do 20, prema broju podudaranja.</p>
-        <div data-qualification-choices>${results.slice(0,20).map(({product,reasons})=>`<label class="crm-qualification-choice">
+    panel.innerHTML=ui`<h2>Prijedlog artikala</h2><p class="note">Odgovori su spremljeni za ${esc(record.name)}.</p>
+      ${results.length?ui`<p class="note">${results.length} artikala odgovara pravilima. Prikazano do 20, prema broju podudaranja.</p>
+        <div data-qualification-choices>${results.slice(0,20).map(({product,reasons})=>ui`<label class="crm-qualification-choice">
           <input type="checkbox" value="${esc(product.id)}" aria-label="Odaberi ${esc(product.name)}${product.sku?' · '+esc(product.sku):''}">
           <span><strong>${esc(product.name)}</strong><small>${esc([product.sku,product.subcategory].filter(Boolean).join(' · '))}</small>
           <small>${reasons.length} · ${reasons.map(rule=>esc(rule.label+' '+rule.answer)).join(' / ')}</small></span>
         </label>`).join('')}</div>
         <button type="button" class="btn blue" data-qualification-quote data-buyer="${esc(record.id)}" data-quantity="${qualification.qty}">Izradi nacrt ponude</button>`
-        :'<p class="note">Nema artikala koji odgovaraju postavljenim pravilima za ove odgovore. U Adminu provjeri poveznice odgovora sa skupinama ili šiframa artikala.</p>'}`;
+        :ui`<p class="note">Nema artikala koji odgovaraju postavljenim pravilima za ove odgovore. U Adminu provjeri poveznice odgovora sa skupinama ili šiframa artikala.</p>`}`;
   }
 
   document.addEventListener('submit',async event=>{
@@ -391,7 +393,7 @@
       const chosen=question.options.find(option=>option.label===data['question-'+question.id]);
       if (!chosen) {
         if (question.required) {
-          form.querySelector('[role=alert]').textContent='Odgovori na obvezno pitanje „'+question.label+'”.';
+          form.querySelector('[role=alert]').textContent=t("Odgovori na obvezno pitanje „")+question.label+'”.';
           return;
         }
         continue;
@@ -420,7 +422,7 @@
     const button=event.target.closest('[data-qualification-quote]');
     if (!button) return;
     const ids=[...$('#recommendation').querySelectorAll('[data-qualification-choices] input:checked')].map(input=>Number(input.value));
-    if (!ids.length) return toast('Označi barem jedan artikl za ponudu.');
+    if (!ids.length) return toast(t("Označi barem jedan artikl za ponudu."));
     crmDocumentFromProducts(button.dataset.buyer,ids,'quote',Number(button.dataset.quantity));
   });
 

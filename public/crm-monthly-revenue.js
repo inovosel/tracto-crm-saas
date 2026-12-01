@@ -1,4 +1,6 @@
 (() => {
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+ const t = window.TractoCrmLanguage?.text ?? (label=>label);
   const months=['Sij','Velj','Ožu','Tra','Svi','Lip','Srp','Kol','Ruj','Lis','Stu','Pro'];
   const currency=new Intl.NumberFormat('hr-HR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
   const ticks=new Intl.NumberFormat('hr-HR',{notation:'compact',maximumFractionDigits:1});
@@ -45,33 +47,33 @@
     function column(x,amount,color) {
       if (amount===null) return '';
       const size=amount===0?2:amount/max*height;
-      return `<rect x="${x}" y="${base-size}" width="15" height="${size}" rx="2" fill="${color}"/>`;
+      return ui`<rect x="${x}" y="${base-size}" width="15" height="${size}" rx="2" fill="${color}"/>`;
     }
 
-    return `<section class="card crm-panel monthly-revenue" data-seller-id="${esc(seller?.id||'')}"><div class="cardhead"><h2>Prodaja po mjesecima</h2>
-      <label>Godina <select id="crm-revenue-year" aria-label="Godina mjesečnog grafa">${years.map(value=>`<option ${value===year?'selected':''}>${value}</option>`).join('')}</select></label></div>
+    return ui`<section class="card crm-panel monthly-revenue" data-seller-id="${esc(seller?.id||'')}"><div class="cardhead"><h2>Prodaja po mjesecima</h2>
+      <label>Godina <select id="crm-revenue-year" aria-label="Godina mjesečnog grafa">${years.map(value=>ui`<option ${value===year?'selected':''}>${value}</option>`).join('')}</select></label></div>
       <div class="crm-chart-legend"><span><i style="background:#1483ff"></i>Ukupni prihod</span><span><i style="background:#14a66a"></i>Promet novih kupaca</span><span><i style="background:#9564d8"></i>Broj ponuda · desna os</span></div>
       <div style="overflow-x:auto" tabindex="0" role="region" aria-label="Graf mjesečne prodaje">
       <svg viewBox="0 0 680 245" style="width:100%;min-width:560px;display:block" role="img" aria-label="Mjesečni prihod i promet novih kupaca u eurima te broj ponuda">
         ${Array.from({length:5},(_,index)=>{
           const y=base-height*index/4;
-          return `<line x1="${left}" x2="626" y1="${y}" y2="${y}" stroke="#e5edf5"/><text x="54" y="${y+4}" text-anchor="end" font-size="11" fill="#486078">${ticks.format(max*index/4)} €</text>
+          return ui`<line x1="${left}" x2="626" y1="${y}" y2="${y}" stroke="#e5edf5"/><text x="54" y="${y+4}" text-anchor="end" font-size="11" fill="#486078">${ticks.format(max*index/4)} €</text>
             <text x="634" y="${y+4}" font-size="11" fill="#8051b9">${offersStep*index}</text>`;
         }).join('')}
         ${rows.map((row,index)=>{
           const x=left+step*index;
-          return `<g><title>${months[index]} · Prihod ${displayMoney(row.sales)} · Novi kupci ${displayMoney(row.newSales)} · Ponude ${row.offers??'—'}</title>
+          return ui`<g><title>${t(months[index])} · Prihod ${displayMoney(row.sales)} · Novi kupci ${displayMoney(row.newSales)} · Ponude ${row.offers??'—'}</title>
             ${column(x+6,row.sales,'#1483ff')}${column(x+24,row.newSales,'#14a66a')}
-            <text x="${x+step/2}" y="222" text-anchor="middle" font-size="11" fill="#486078">${months[index]}</text></g>`;
+            <text x="${x+step/2}" y="222" text-anchor="middle" font-size="11" fill="#486078">${t(months[index])}</text></g>`;
         }).join('')}
-        ${offersPath?`<path d="${offersPath}" fill="none" stroke="#9564d8" stroke-width="2"/>`:''}
-        ${points.map((point,index)=>point?`<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="#9564d8"><title>${months[index]} · ${rows[index].offers} ponuda</title></circle>`:'').join('')}
+        ${offersPath?ui`<path d="${offersPath}" fill="none" stroke="#9564d8" stroke-width="2"/>`:''}
+        ${points.map((point,index)=>point?ui`<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="#9564d8"><title>${t(months[index])} · ${rows[index].offers} ponuda</title></circle>`:'').join('')}
       </svg></div>
       <p class="note">Iznosi bez PDV-a iz evidentiranih dnevnih rezultata. Promet novih kupaca dio je ukupnog prihoda. Crtica označava pokazatelj bez unosa.</p>
-      ${!rows.some(row=>metrics.some(metric=>row[metric]!==null))?'<p class="note">Još nema dnevnih rezultata za odabranu godinu.</p>':''}
+      ${!rows.some(row=>metrics.some(metric=>row[metric]!==null))?ui`<p class="note">Još nema dnevnih rezultata za odabranu godinu.</p>`:''}
       <details${tableOpen?' open':''}><summary>Prikaži mjesečne iznose</summary><div class="tablewrap"><table>
-        <caption class="sr-only">Mjesečni iznosi za ${year}. godinu</caption><thead><tr><th scope="col">Mjesec</th><th scope="col">Prihod</th><th scope="col">Novi kupci</th><th scope="col">Ponude</th></tr></thead>
-        <tbody>${rows.map((row,index)=>`<tr><th scope="row">${months[index]}</th><td>${displayMoney(row.sales)}</td><td>${displayMoney(row.newSales)}</td><td>${row.offers??'—'}</td></tr>`).join('')}</tbody></table></div></details>
+        <caption class="sr-only">Mjesečni iznosi za ${year}${window.TractoCrmLanguage?.current()==='en'?'':'. godinu'}</caption><thead><tr><th scope="col">Mjesec</th><th scope="col">Prihod</th><th scope="col">Novi kupci</th><th scope="col">Ponude</th></tr></thead>
+        <tbody>${rows.map((row,index)=>ui`<tr><th scope="row">${t(months[index])}</th><td>${displayMoney(row.sales)}</td><td>${displayMoney(row.newSales)}</td><td>${row.offers??'—'}</td></tr>`).join('')}</tbody></table></div></details>
     </section>`;
   }
   document.addEventListener('change',event=>{

@@ -1,4 +1,6 @@
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const {groups,options} = window.TractoCustomerGroups;
 
   document.addEventListener('change', event => {
@@ -23,7 +25,7 @@
     const summary = record.customerGroup
       ? esc(groups[record.program]?.label || record.program) + ' · ' + esc(record.customerGroup)
       : 'Nova skupina još nije odabrana. Postojeći segment: ' + esc(record.segment || '—');
-    document.querySelector('#overlay .drawer')?.insertAdjacentHTML('beforeend',`
+    document.querySelector('#overlay .drawer')?.insertAdjacentHTML('beforeend',ui`
       <section class="card" style="margin-top:20px;padding:18px">
         <h3>Program i skupina kupca</h3>
         <p class="note">${summary}</p>
@@ -51,7 +53,7 @@
       const {program,customerGroup} = Object.fromEntries(new FormData(form));
       const group = Object.hasOwn(groups, program) ? groups[program] : null;
       if (!group || !Object.values(group.sections).flat().includes(customerGroup)) {
-        form.querySelector('[role=alert]').textContent = 'Odaberi skupinu koja pripada prodajnom programu.';
+        form.querySelector('[role=alert]').textContent = t("Odaberi skupinu koja pripada prodajnom programu.");
         return;
       }
       write = () => {
@@ -68,12 +70,12 @@
     if (!await crmConfirmFormSave(form, write)) {
       if (form.isConnected && form.dataset.groupQueued) {
         form.querySelector('fieldset').disabled = true;
-        form.querySelector('button[type=submit]').textContent = 'Ponovi spremanje';
+        form.querySelector('button[type=submit]').textContent = t("Ponovi spremanje");
       }
       return;
     }
     crmRequestRender();
     detail(record.id);
-    toast('Program i skupina kupca spremljeni.');
+    toast(t("Program i skupina kupca spremljeni."));
   });
 })();

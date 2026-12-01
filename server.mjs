@@ -41,7 +41,20 @@ function databaseReady() {
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
-const login=`<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title><link rel="stylesheet" href="/crm-theme.css"><style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}</style><main><h1>TRACTO CRM</h1><p>Pristup privatnom CRM prostoru.</p><form method="post" action="/login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button>Prijavi se</button></form><small>The Cleanest Choice</small></main></html>`;
+const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
+<link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=full-i18n-1"></script>
+<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}</style></head>
+<body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
+const login = authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
+<form method="post" action="/login" id="crm-login-form">
+  <label><span data-crm-text="E-mail">E-mail</span><input name="email" type="email" required autocomplete="username"></label>
+  <label><span data-crm-text="Lozinka">Lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
+  <button data-crm-text="Prijavi se">Prijavi se</button>
+</form>
+<label for="crm-language" data-crm-text="Jezik sučelja">Jezik sučelja</label>
+<select id="crm-language" name="language" form="crm-login-form"><option value="hr" lang="hr">Hrvatski</option><option value="en" lang="en">English</option></select>`);
+const logout = authPage(`<form method="post" action="/logout"><button data-crm-text="Potvrdi odjavu">Potvrdi odjavu</button></form>`);
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
  const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
  if(p==='/healthz'){
@@ -77,12 +90,14 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      await accounts.recordSession(db,user.id,'login',now);
      return token;
    });
-   if(!signedIn)return send(res,401,{error:'Pogrešan e-mail ili lozinka. Vrati se na /login.'});
+   if(!signedIn)return send(res,401,{error:form.get('language')==='en'
+     ? 'Incorrect email or password. Return to /login.'
+     : 'Pogrešan e-mail ili lozinka. Vrati se na /login.'});
    attempts.delete(ip);
    return redirect(res,'/crm.html#crm',{'Set-Cookie':cookie(signedIn,86400)});
  }
  if(p==='/logout'){
-   if(method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end('<form method="post" action="/logout"><button>Potvrdi odjavu</button></form>');}
+   if(method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(logout);}
    if(method==='POST'){
      if(token)await storage.transaction(async db=>{
        const tokenHash=digest(token),now=Date.now();
@@ -93,7 +108,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
    }
  }
- if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
+ if(!session&&p!=='/crm-language.js')return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
  if(p==='/api/admin/account-activity'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});
