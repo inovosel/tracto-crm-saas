@@ -870,7 +870,7 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
 
   async function begin(path, cookie) {
     const response = await crm.request(path, { method: 'POST', cookie,
-      ...(cookie ? { form: { password: sellerPassword } } : {}) });
+      ...(cookie ? { form: { action: 'link', password: sellerPassword } } : {}) });
     assert.equal(response.status, 303);
     const target = new URL(response.headers.get('location'));
     assert.equal(target.origin, 'https://accounts.google.com');
@@ -894,11 +894,13 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   assert.match(await login.text(), /Prijavi se Google računom/);
   assert.equal((await crm.request(googleStart, { method: 'POST', requestOrigin: 'https://other.example.test' })).status, 403);
   assert.equal((await crm.request(googleSettings, { cookie: seller })).headers.get('referrer-policy'), 'same-origin');
-  assert.equal((await crm.request(googleSettings, { method: 'POST', cookie: seller, requestOrigin: 'null', form: { password: sellerPassword } })).status, 403);
-  const incorrect = await crm.request(googleSettings, { method: 'POST', cookie: seller, form: { password: 'wrong' } });
+  assert.equal((await crm.request(googleSettings, { method: 'POST', cookie: seller, requestOrigin: 'null', form: { action: 'link', password: sellerPassword } })).status, 403);
+  const incorrect = await crm.request(googleSettings, { method: 'POST', cookie: seller, form: { action: 'link', password: 'wrong' } });
   assert.equal(incorrect.status, 401);
   assert.equal(incorrect.headers.get('referrer-policy'), 'same-origin');
-  assert.equal((await finish(await begin(googleStart))).status, 400);
+  const unlinked = await finish(await begin(googleStart));
+  assert.equal(unlinked.status, 400);
+  assert.match(await unlinked.text(), /Prijavi se CRM lozinkom i provjeri Google vezu u Postavkama/);
 
   const mismatched = await begin(googleSettings, seller);
   assert.equal((await finish(mismatched, { crmCookie: seller, state: 'wrong' })).status, 400);
@@ -924,7 +926,14 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   assert.equal(info.canManageAccounts, false);
   assert.equal((await crm.request('/api/admin/sellers', { cookie: googleSession })).status, 403);
 
-  response = await crm.request(googleSettings, { method: 'POST', cookie: googleSession, form: { password: sellerPassword } });
+  const staleLink = await crm.request(googleSettings, {
+    method: 'POST', cookie: seller, form: { action: 'link', password: sellerPassword },
+  });
+  assert.equal(staleLink.status, 303);
+  assert.equal(staleLink.headers.get('location'), googleSettings);
+  assert.equal((await accountState(googleSession)).googleSsoLinked, true);
+
+  response = await crm.request(googleSettings, { method: 'POST', cookie: googleSession, form: { action: 'unlink', password: sellerPassword } });
   assert.equal(response.status, 303);
   assert.equal((await crm.request('/api/crm/state', { cookie: googleSession })).status, 401);
   assert.equal((await finish(await begin(googleStart))).status, 400);

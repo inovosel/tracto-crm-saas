@@ -78,7 +78,7 @@ function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers})
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
-<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-sso-1"></script>
+<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-link-action-1"></script>
 <style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 14px/20px 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}</style></head>
 <body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
 const googleSignIn = google ? `<form method="post" action="/auth/google/start">
@@ -107,16 +107,21 @@ function googleSettings(res, linked, status = 200, incorrect = false) {
   // A native POST from a no-referrer document would send Origin: null.
   res.setHeader('Referrer-Policy', 'same-origin');
   const action = linked ? 'Odspoji Google račun' : 'Poveži Google račun';
-  const description = linked
-    ? 'Google račun je povezan. Odspajanje će odjaviti postojeće sesije.'
-    : 'Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.';
-  sendAuthHtml(res,status,`<h2 data-crm-text="Google prijava">Google prijava</h2>
-<p data-crm-text="${description}">${description}</p>
-${incorrect ? '<p role="alert" data-crm-text="CRM lozinka nije ispravna.">CRM lozinka nije ispravna.</p>' : ''}
-<form method="post" action="${googleSettingsPath}">
+  const form = `<form method="post" action="${googleSettingsPath}">
+  <input type="hidden" name="action" value="${linked ? 'unlink' : 'link'}">
+  ${incorrect ? '<p role="alert" data-crm-text="CRM lozinka nije ispravna.">CRM lozinka nije ispravna.</p>' : ''}
   <label><span data-crm-text="Trenutačna CRM lozinka">Trenutačna CRM lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
   <button data-crm-text="${action}">${action}</button>
-</form>${settingsLink}`);
+</form>`;
+  const content = linked
+    ? `<p data-crm-text="Google račun je povezan.">Google račun je povezan.</p>
+<details${incorrect ? ' open' : ''}>
+  <summary data-crm-text="Odspajanje Google računa">Odspajanje Google računa</summary>
+  <p data-crm-text="Odspajanje će odjaviti postojeće sesije.">Odspajanje će odjaviti postojeće sesije.</p>
+  ${form}
+</details>`
+    : `<p data-crm-text="Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.">Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.</p>${form}`;
+  sendAuthHtml(res,status,`<h2 data-crm-text="Google prijava">Google prijava</h2>${content}${settingsLink}`);
 }
 
 async function handleGoogle(req, res, url, session, sessionHash) {
@@ -146,18 +151,24 @@ async function handleGoogle(req, res, url, session, sessionHash) {
       return googleSettings(res, Boolean(account.google_subject));
     }
     if (req.method !== 'POST') return send(res, 405, {});
-    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
     const form = new URLSearchParams(await body(req, 8192));
+    const action = form.get('action');
+    if (action !== 'link' && action !== 'unlink') return redirect(res, googleSettingsPath);
+    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
     const outcome = await storage.transaction(async db => {
       const activeSession = await accounts.forSession(sessionHash, Date.now(), db);
       if (!activeSession || activeSession.id !== session.id) return { ended:true };
       const account = await accounts.googleAccount(session.id, db);
-      if (!passwordMatches(form.get('password') || '', account)) return { incorrect:true, linked:Boolean(account?.google_subject) };
-      if (!account.google_subject) return { start:true };
+      if (!account) return { ended:true };
+      const linked = Boolean(account.google_subject);
+      if (linked !== (action === 'unlink')) return { stale:true };
+      if (!passwordMatches(form.get('password') || '', account)) return { incorrect:true, linked };
+      if (action === 'link') return { start:true };
       await accounts.changeGoogleLink(db, account, null);
       return { unlinked:true };
     });
     if (outcome.ended) return redirect(res, '/login');
+    if (outcome.stale) return redirect(res, googleSettingsPath);
     if (outcome.incorrect) return googleSettings(res, outcome.linked, 401, true);
     attempts.delete(ip);
     if (outcome.unlinked) return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
@@ -193,7 +204,9 @@ async function handleGoogle(req, res, url, session, sessionHash) {
     const account = await accounts.forGoogleLogin(identity.subject, identity.email, db);
     return account ? startSession(db, account) : null;
   });
-  if (!signedIn) return fail();
+  if (!signedIn) return sendAuthHtml(res,400,
+    `<h2 data-crm-text="Google prijava nije dovršena">Google prijava nije dovršena</h2>
+<p data-crm-text="Prijavi se CRM lozinkom i provjeri Google vezu u Postavkama.">Prijavi se CRM lozinkom i provjeri Google vezu u Postavkama.</p>${loginLink}`);
   attempts.delete(ip);
   return redirect(res, '/crm.html#crm', {'Set-Cookie':[google.clearCookie, cookie(signedIn,86400)]});
 }

@@ -333,7 +333,7 @@ test('Palette selection previews each palette and persists through sign-out and 
   assert.equal(await selected.isChecked(), true);
 });
 
-test('Google account settings accepts a same-origin password form and redirects to Google', async t => {
+test('Google account settings links an account that can sign in after logout', async t => {
   const page = await signedInPage(t, 'en', 390);
   await open(page, 'crm/settings');
   const panel = page.getByRole('region', { name: 'Google sign-in' });
@@ -341,38 +341,49 @@ test('Google account settings accepts a same-origin password form and redirects 
   await panel.getByRole('link', { name: 'Link Google account' }).click();
   const field = page.getByLabel('Current CRM password');
   const submit = page.getByRole('button', { name: 'Link Google account' });
+  const settings = origin + '/auth/google/settings';
 
-  async function sendPassword(value) {
-    await field.fill(value);
-    const [response] = await Promise.all([
-      page.waitForResponse(response => response.url() === origin + '/auth/google/settings' && response.request().method() === 'POST'),
-      submit.click(),
-    ]);
-    assert.equal((await response.request().allHeaders()).origin, origin);
-    return response;
+  await field.fill('incorrect synthetic password');
+  const [incorrect] = await Promise.all([
+    page.waitForResponse(response => response.url() === settings && response.request().method() === 'POST'),
+    submit.click(),
+  ]);
+  assert.equal((await incorrect.request().allHeaders()).origin, origin);
+  assert.equal(incorrect.status(), 401);
+  await page.getByRole('alert').filter({ hasText: 'Incorrect CRM password.' }).waitFor();
+
+  async function completeGoogleFlow(path, action) {
+    let authorization;
+    await page.route(path, async route => {
+      // Capture the real response before Chromium can follow it to Google.
+      const response = await route.fetch({ maxRedirects: 0 });
+      assert.equal(response.status(), 303);
+      authorization = new URL(response.headers().location);
+      await route.fulfill({ response, status: 200, body: '' });
+    }, { times: 1 });
+    await action();
+    assert.equal(authorization.origin, 'https://accounts.google.com');
+    const code = Buffer.from(JSON.stringify({
+      sub: 'synthetic-browser-user', email, email_verified: true, nonce: authorization.searchParams.get('nonce'),
+    })).toString('base64url');
+    const callback = new URL(authorization.searchParams.get('redirect_uri'));
+    callback.search = new URLSearchParams({ code, state: authorization.searchParams.get('state') });
+    await page.goto(callback.href);
   }
 
-  assert.equal((await sendPassword('incorrect synthetic password')).status(), 401);
-  await page.getByRole('alert').filter({ hasText: 'Incorrect CRM password.' }).waitFor();
-  let redirect;
-  await page.route(origin + '/auth/google/settings', async route => {
-    // Capture the real response before Chromium can follow it to Google.
-    const response = await route.fetch({ maxRedirects: 0 });
-    redirect = { status: response.status(), target: response.headers().location };
-    await route.fulfill({ response, status: 200, body: '' });
-  });
-  await sendPassword(password);
-  assert.equal(redirect.status, 303);
-  const authorization = new URL(redirect.target);
-  assert.equal(authorization.origin, 'https://accounts.google.com');
-  const code = Buffer.from(JSON.stringify({
-    sub: 'synthetic-browser-user', email, email_verified: true, nonce: authorization.searchParams.get('nonce'),
-  })).toString('base64url');
-  const callback = new URL(authorization.searchParams.get('redirect_uri'));
-  callback.search = new URLSearchParams({ code, state: authorization.searchParams.get('state') });
-  await page.goto(callback.href);
-  await page.getByRole('button', { name: 'Unlink Google account' }).waitFor();
+  await field.fill(password);
+  await completeGoogleFlow(settings, () => submit.click());
+  await page.getByText('Your Google account is linked.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Unlink Google account' }).isVisible(), false);
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await panel.getByText('Your Google account is linked.', { exact: true }).waitFor();
+
+  await page.goto(origin + '/logout');
+  await page.getByRole('button', { name: 'Confirm sign-out' }).click();
+  await page.locator('#crm-login-form').waitFor();
+  await completeGoogleFlow(origin + '/auth/google/start', () =>
+    page.getByRole('button', { name: 'Sign in with Google' }).click());
+  await page.locator('.crm-refresh').waitFor();
+  await open(page, 'crm/settings');
   await panel.getByRole('link', { name: 'Manage Google sign-in' }).waitFor();
 });

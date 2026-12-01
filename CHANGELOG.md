@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Odspajanje Google računa ima zasebnu potvrdu. Ponovljeno slanje
+  obrasca za povezivanje čuva postojeću vezu i sesije.
+
 - Postavke prikazuju status Google veze za trenutačni račun i nude
   povezivanje ili upravljanje postojećom vezom.
 
