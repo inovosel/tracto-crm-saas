@@ -1,5 +1,6 @@
 /* Local document drafts are separate from completed purchases and booked turnover. */
 (() => {
+  const language = window.TractoCrmLanguage;
   const key = 'tracto_sales_documents_v1';
   const api = '/api/e-racuni/';
   const list = () => readStore(key, []);
@@ -108,7 +109,7 @@
       integration = response.ok && (await response.json()).enabled === true;
     }).catch(() => {integration = false;}).finally(() => {
       checking=undefined;
-      if ($('#sales-erp-status')) $('#sales-erp-status').textContent = integrationStatus();
+      if ($('#sales-erp-status')) $('#sales-erp-status').textContent = language.text(integrationStatus());
       if (currentDocument && !currentDocument.quote && $('#sales-document-preview')) showDocument(currentDocument.id);
     }).then(()=>integration);
     return checking;
@@ -517,21 +518,26 @@
   function salesDocumentResults(kind) {
     const quotes = kind==='quotes';
     const {matches,totalDocuments} = salesDocumentMatches(kind);
+    const documentType = quotes?'quote':'order';
+    const count = language.current()==='en'
+      ? `${matches.length} of ${totalDocuments} ${documentType}${totalDocuments===1?'':'s'}`
+      : `${matches.length} od ${totalDocuments} ${quotes?'ponuda':'narudžbi'}`;
     return {
-      count:`${matches.length} od ${totalDocuments} ${quotes?'ponuda':'narudžbi'}`,
+      count,
       rows:matches.map(({order,document,data,number})=>
         `<tr role="row"><th scope="row" role="rowheader"><strong>${number}</strong>${document.remote?`<small>e-računi · ${esc(document.remote.number||document.remote.id)}</small>`:''}</th>
         <td role="cell" class="sales-document-buyer">${salesMobileLabel('Kupac')}${esc(data.buyer.name)}</td>
         <td role="cell">${salesMobileLabel('Datum')}${esc(amountDate(document.date))}</td>
         <td role="cell" class="sales-document-amount">${salesMobileLabel('Ukupno bez PDV-a')}<span>${money(total(data))}</span></td>
-        <td role="cell" class="sales-document-stage">${salesMobileLabel('Status')}<span>${status(document)}</span></td>
+        <td role="cell" class="sales-document-stage">${salesMobileLabel('Status')}<span>${language.text(status(document))}</span></td>
         <td role="cell" class="sales-document-actions"><div>
-          ${actionButton(quotes?'quote':'order',order.id,'Otvori')}
-          ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'):actionButton(order.quote?'quote':'create-quote',order.id,order.quote?'Ponuda':'Izradi ponudu')}
+          ${actionButton(quotes?'quote':'order',order.id,language.text('Otvori'))}
+          ${quotes?actionButton(document.convertedAt?'order':'quote',order.id,language.text(document.convertedAt?'Narudžba kupca':'Pripremi narudžbu'))
+            :actionButton(order.quote?'quote':'create-quote',order.id,language.text(order.quote?'Ponuda':'Izradi ponudu'))}
         </div></td></tr>`
-      ).join('') || `<tr role="row"><td role="cell" colspan="6" class="empty sales-document-empty">${totalDocuments
+      ).join('') || `<tr role="row"><td role="cell" colspan="6" class="empty sales-document-empty">${language.text(totalDocuments
         ? (quotes?'Nema ponuda za odabrane filtre.':'Nema narudžbi za odabrane filtre.')
-        : (quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.')}</td></tr>`,
+        : (quotes?'Još nema ponuda. Odaberi Nova ponuda za prvi nacrt.':'Još nema nacrta narudžbi kupaca.'))}</td></tr>`,
     };
   }
 
@@ -545,6 +551,7 @@
     }
     return window.TractoSpreadsheets.download(button,rows,{
       reportKind:kind,
+      localized:true,
       filename:quotes?'tracto-ponude':'tracto-narudzbe',
       sheetName:quotes?'Ponude':'Narudžbe',
       widths:[22,40,14,25,36,24],
@@ -552,7 +559,7 @@
   }
 
   function salesMobileLabel(label) {
-    return `<span class="sales-document-mobile-label" aria-hidden="true">${label}</span>`;
+    return `<span class="sales-document-mobile-label" aria-hidden="true">${language.text(label)}</span>`;
   }
 
   function documentsPage(quotes) {
@@ -562,46 +569,46 @@
     const title = quotes?'Ponude kupcima':'Narudžbe kupaca';
     const searchLabel = quotes?'Pretraži ponude':'Pretraži narudžbe';
     const choices = quotes?['draft','sent','declined','converted']:['draft','attempted','remote'];
-    return heading(title,
-      quotes?'Izradi ponudu, ispiši je ili pretvori u narudžbu kupca.':'Izradi narudžbu kupca i iz nje pripremi ponudu.',
-      quotes?'sales-new-quote':'neworder',quotes?'Nova ponuda':'Nova narudžba kupca')+
-      `<nav class="buttons" aria-label="Prodajni dokumenti">
-        <a class="btn ${quotes?'soft':'blue'} small" href="#crm/orders" ${quotes?'':'aria-current="page"'}>Narudžbe kupaca</a>
-        <a class="btn ${quotes?'blue':'soft'} small" href="#crm/quotes" ${quotes?'aria-current="page"':''}>Ponude kupcima</a>
-        <a class="btn soft small" href="#crm/requests">Upiti iz webshopa</a>
+    return `<div ${language.region()}>`+heading(language.text(title),
+      language.text(quotes?'Izradi ponudu, ispiši je ili pretvori u narudžbu kupca.':'Izradi narudžbu kupca i iz nje pripremi ponudu.'),
+      quotes?'sales-new-quote':'neworder',language.text(quotes?'Nova ponuda':'Nova narudžba kupca'))+
+      `<nav class="buttons" aria-label="${language.text('Prodajni dokumenti')}">
+        <a class="btn ${quotes?'soft':'blue'} small" href="#crm/orders" ${quotes?'':'aria-current="page"'}>${language.text('Narudžbe kupaca')}</a>
+        <a class="btn ${quotes?'blue':'soft'} small" href="#crm/quotes" ${quotes?'aria-current="page"':''}>${language.text('Ponude kupcima')}</a>
+        <a class="btn soft small" href="#crm/requests">${language.text('Upiti iz webshopa')}</a>
       </nav>
-      <p id="sales-erp-status" class="sales-erp-status" role="status">${integrationStatus()}</p>
+      <p id="sales-erp-status" class="sales-erp-status" role="status">${language.text(integrationStatus())}</p>
       <section class="card sales-document-list" data-sales-document-list="${kind}">
-        <form id="sales-document-filters" role="search" aria-label="${searchLabel}">
+        <form id="sales-document-filters" role="search" aria-label="${language.text(searchLabel)}">
           <div class="sales-document-field">
-            <label for="sales-document-query">${searchLabel}</label>
-            <input id="sales-document-query" name="query" type="search" value="${esc(filters.query)}" placeholder="Kupac ili broj">
+            <label for="sales-document-query">${language.text(searchLabel)}</label>
+            <input id="sales-document-query" name="query" type="search" value="${esc(filters.query)}" placeholder="${language.text('Kupac ili broj')}">
           </div>
           <div class="sales-document-field">
-            <label for="sales-document-stage">Status</label>
+            <label for="sales-document-stage">${language.text('Status')}</label>
             <select id="sales-document-stage" name="stage">
-              <option value="all">Svi statusi</option>
-              ${choices.map(value=>`<option value="${value}" ${filters.status===value?'selected':''}>${statusLabels[value]}</option>`).join('')}
+              <option value="all">${language.text('Svi statusi')}</option>
+              ${choices.map(value=>`<option value="${value}" ${filters.status===value?'selected':''}>${language.text(statusLabels[value])}</option>`).join('')}
             </select>
           </div>
         </form>
         <div class="sales-document-summary">
           <p class="sales-document-count" role="status" aria-atomic="true">${results.count}</p>
-          <button type="button" form="sales-document-filters" class="btn soft small" data-sales-filter-reset>Poništi filtre</button>
+          <button type="button" form="sales-document-filters" class="btn soft small" data-sales-filter-reset>${language.text('Poništi filtre')}</button>
         </div>
         ${window.TractoSpreadsheets.exportPanel(quotes?'Izvoz ponuda':'Izvoz narudžbi',
-          'Datoteka uključuje dokumente s ovog popisa prema trenutačnoj pretrazi i statusu.')}
+          'Datoteka uključuje dokumente s ovog popisa prema trenutačnoj pretrazi i statusu.', true)}
         <div class="sales-document-table">
-          <table role="table" aria-label="${title}">
+          <table role="table" aria-label="${language.text(title)}">
             <thead role="rowgroup"><tr role="row">
-              <th scope="col" role="columnheader">Dokument</th><th scope="col" role="columnheader">Kupac</th>
-              <th scope="col" role="columnheader">Datum</th><th scope="col" role="columnheader">Ukupno bez PDV-a</th>
-              <th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Radnje</th>
+              <th scope="col" role="columnheader">${language.text('Dokument')}</th><th scope="col" role="columnheader">${language.text('Kupac')}</th>
+              <th scope="col" role="columnheader">${language.text('Datum')}</th><th scope="col" role="columnheader">${language.text('Ukupno bez PDV-a')}</th>
+              <th scope="col" role="columnheader">${language.text('Status')}</th><th scope="col" role="columnheader">${language.text('Radnje')}</th>
             </tr></thead>
             <tbody role="rowgroup">${results.rows}</tbody>
           </table>
         </div>
-      </section>`;
+      </section></div>`;
   }
 
   function applySalesDocumentFilters(form) {
@@ -658,7 +665,7 @@
   renderOrders = function () {
     if (!orders.length) return documentsPage(false);
     const previous = legacyOrders();
-    return documentsPage(false)+`<details class="sales-legacy"><summary>Prethodne ogledne i webshop narudžbe (${orders.length})</summary>
+    return documentsPage(false)+`<details class="sales-legacy"><summary lang="${language.current()}">${language.text('Prethodne ogledne i webshop narudžbe')} (${orders.length})</summary>
       ${previous.slice(previous.indexOf('<section'))}</details>`;
   };
 
@@ -668,9 +675,10 @@
     if (location.hash === '#crm/quotes') {
       closeOverlay();
       $('#app').innerHTML = crmShell(documentsPage(true));
-      document.title = 'TRACTO CRM — Ponude kupcima';
+      document.title = 'TRACTO CRM — '+language.text('Ponude kupcima');
       window.scrollTo(0,0);
     } else priorRender();
+    if (location.hash === '#crm/orders') document.title = 'TRACTO CRM — '+language.text('Narudžbe kupaca');
     if (['#crm/orders','#crm/quotes'].includes(location.hash)) checkIntegration();
   };
 

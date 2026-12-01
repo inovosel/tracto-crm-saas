@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
+const localeSource = readFileSync(new URL('../public/crm-language.js', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../public/crm-sales-documents.js', import.meta.url), 'utf8');
 const originalAddress = { label: 'Testno skladište', address: 'Izvorna testna adresa' };
 const otherAddress = { label: 'Drugo skladište', address: 'Novija testna adresa' };
@@ -41,11 +42,13 @@ function loadDocument(initial, flush = async () => true, options = {}) {
   const listeners = new Map();
   const get = () => JSON.parse(records)[0];
   const context = {
+    localStorage: { getItem: () => options.language ?? 'hr' },
     document: { addEventListener(name, listener) {
       if (!listeners.has(name)) listeners.set(name, []);
       listeners.get(name).push(listener);
     } },
     window: {
+      TractoSpreadsheets: { exportPanel: () => '' },
       TractoDelivery: { snapshot: () => null, summary: record => record.deliverySnapshot?.address ?? '' },
       open: () => ({ location: { replace() {} } }),
     },
@@ -61,6 +64,9 @@ function loadDocument(initial, flush = async () => true, options = {}) {
     crmStore: { flush, setItem: (_, value) => { records = value; writes++; } },
     render() {},
     renderOrders() {},
+    heading: title => '<h1>' + title + '</h1>',
+    crmNormalizeSearch: value => String(value ?? '').toLowerCase(),
+    orders: [],
     renderOrderDraft() {},
     updateOrderResults() {},
     newOrder() {},
@@ -81,9 +87,10 @@ function loadDocument(initial, flush = async () => true, options = {}) {
       ? { querySelectorAll: () => [{ value: '0' }] }
       : null,
   };
-  runInNewContext(source, context);
+  runInNewContext(localeSource + '\n' + source, context);
   return {
     get,
+    ordersPage: () => context.renderOrders(),
     searchKinds: () => Array.from(context.window.TractoSalesSearch.entries(), item => item.kind),
     messages, requests,
     get closes() { return closes; },
@@ -345,4 +352,15 @@ test('retrying unresolved draft codes preserves prior confirmed lines and invali
   await editor.click('order');
   assert.doesNotMatch(editor.preview,/Artikl je pronađen u e-računima/);
   assert.match(editor.preview,/Artikl pod ovom šifrom nije pronađen/);
+});
+
+test('the English order list translates status labels and keeps their filter values', () => {
+  const ui = loadDocument({ ...draft(), quoteOnly: false }, undefined, { language: 'en' });
+  const html = ui.ordersPage();
+  assert.match(html, /lang="en"/);
+  assert.match(html, /Customer orders/);
+  assert.match(html, /1 of 1 order/);
+  assert.match(html, /value="draft"[^>]*>Local draft<\/option>/);
+  assert.match(html, /data-sales-doc="order"[^>]*>Open<\/button>/);
+  assert.match(html, /Testni kupac/);
 });

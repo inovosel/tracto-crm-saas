@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Engleski prijevod obuhvaća popise narudžbi i ponuda, pretragu, filtre,
+  statuse i kontrole izvoza u Excel i CSV.
+
 - Engleski prijevod Admina obuhvaća račune prodavatelja i povijest
   korisničkih računa, uključujući filtre i poruke provjere unosa.
 

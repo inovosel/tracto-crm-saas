@@ -145,13 +145,14 @@
     };
   }
 
-  function exportPanel(title, help) {
+  function exportPanel(title, help, localized=false) {
+    const text = label => localized ? window.TractoCrmLanguage.text(label) : label;
     return `<details class="crm-sheet-export">
-      <summary>${esc(title)}</summary>
-      <p>${esc(help)}</p>
+      <summary>${esc(text(title))}</summary>
+      <p>${esc(text(help))}</p>
       <div class="crm-sheet-export-actions">
-        <button type="button" class="btn soft small" data-crm-sheet-export="xlsx">Preuzmi Excel</button>
-        <button type="button" class="btn soft small" data-crm-sheet-export="csv">Preuzmi CSV</button>
+        <button type="button" class="btn soft small" data-crm-sheet-export="xlsx">${esc(text('Preuzmi Excel'))}</button>
+        <button type="button" class="btn soft small" data-crm-sheet-export="csv">${esc(text('Preuzmi CSV'))}</button>
       </div>
       <p role="status" aria-atomic="true" data-crm-sheet-export-status></p>
     </details>`;
@@ -161,16 +162,18 @@
     if (exporting) return;
     const panel = button.closest('.crm-sheet-export');
     const feedback = panel.querySelector('[data-crm-sheet-export-status]');
+    const language = options.localized ? window.TractoCrmLanguage : null;
+    const text = label => language?.text(label) ?? label;
     const count = rows.length - 1;
     if (!count) {
-      feedback.textContent = 'Nema redaka za izvoz. Promijeni filtre i pokušaj ponovno.';
+      feedback.textContent = text('Nema redaka za izvoz. Promijeni filtre i pokušaj ponovno.');
       return;
     }
 
     exporting = true;
     const actions = panel.querySelectorAll('[data-crm-sheet-export]');
     for (const action of actions) action.setAttribute('aria-disabled','true');
-    feedback.textContent = 'Priprema datoteke…';
+    feedback.textContent = text('Priprema datoteke…');
     try {
       const format = button.dataset.crmSheetExport;
       const content = format==='xlsx' ? workbook(await load(),rows,options) : csv(rows);
@@ -181,11 +184,11 @@
       const link = Object.assign(document.createElement('a'),{href:url,download:`${options.filename}.${format}`});
       link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
-      const ready = count===1 ? 'Datoteka s jednim retkom je pripremljena.'
-        : `Datoteka s ${count} redaka je pripremljena.`;
-      feedback.textContent = recorded ? ready : ready+' Evidencija izvoza na poslužitelju nije potvrđena.';
+      const ready = count===1 ? text('Datoteka s jednim retkom je pripremljena.')
+        : language?.current()==='en' ? `The file with ${count} rows is ready.` : `Datoteka s ${count} redaka je pripremljena.`;
+      feedback.textContent = recorded ? ready : ready+' '+text('Evidencija izvoza na poslužitelju nije potvrđena.');
     } catch {
-      feedback.textContent = 'Izvoz nije uspio. Pokušaj ponovno.';
+      feedback.textContent = text('Izvoz nije uspio. Pokušaj ponovno.');
     } finally {
       exporting = false;
       for (const action of actions) action.removeAttribute('aria-disabled');
