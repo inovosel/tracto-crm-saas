@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Široke CRM tablice mogu se fokusirati tipkom Tab i pomicati
+  strelicama. Fokus je vidljiv, a naziv područja prati jezik sučelja.
+
 - Na uskim zaslonima oznake prodajnog lijevka, filtri Opće baze,
   zaglavlja i tablica pregleda uvoza stanu u širinu stranice.
 

@@ -62,6 +62,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Ujednačiti fokus kod promjene CRM stranice i povratka kroz povijest.
 - [x] Provjeriti osnovne CRM putanje na 320, 360 i 768 px u oba jezika
   te popraviti vodoravno prelijevanje sadržaja.
+- [x] Omogućiti fokus i vodoravno pomicanje širokih tablica tipkovnicom.
 
 ## Provjere privatnosti prije produkcije
 

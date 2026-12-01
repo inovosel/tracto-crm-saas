@@ -173,3 +173,8 @@
 .crm-overlay-dialog::backdrop {
   background: transparent;
 }
+
+[data-crm-keyboard-scroll]:focus-visible {
+  outline: 2px solid var(--crm-theme-focus,#3379bd);
+  outline-offset: -2px;
+}

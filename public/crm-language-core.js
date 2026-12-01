@@ -1,4 +1,5 @@
 window.TractoCrmLanguage.register({
+  "Vodoravno pomicanje tablice": "Horizontally scrollable table",
   "· Ostavi označene samo artikle koje je kupac prihvatio.": "· Keep only the products the customer accepted selected.",
   "· Otvori sve zadatke →": "· Open all tasks →",
   "% podataka ·": "% of data ·",
