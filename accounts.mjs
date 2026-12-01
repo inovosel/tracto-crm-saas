@@ -18,6 +18,7 @@ export class AccountRequestError extends Error {
 const activityPageSize = 50;
 const activityActions = new Set([
   'login','logout','created','updated','deactivated','reactivated','profile_linked','profile_unlinked','profile_changed',
+  'google_linked','google_unlinked',
 ]);
 const activityDayLength = 86_400_000;
 const activityDayFormat = new Intl.DateTimeFormat('en-US', {
@@ -166,6 +167,10 @@ export function initializeSqliteAccounts(db, { adminEmail, adminPassword }) {
     if (hasAccountIds && !columns.some(column => column.name === 'sales_profile_id')) {
       db.exec(`ALTER TABLE users ADD COLUMN ${profileColumn}`);
     }
+    if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'google_subject')) {
+      db.exec('ALTER TABLE users ADD COLUMN google_subject TEXT');
+    }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_subject ON users(google_subject)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_sales_profile_id ON users(sales_profile_id)');
     db.exec('DELETE FROM sessions WHERE NOT EXISTS (SELECT 1 FROM users WHERE users.email=sessions.email)');
 
@@ -227,6 +232,21 @@ export function createAccounts(store) {
 
   return {
     forLogin: (email, db = store) => db.get(activeLogin, email),
+    googleAccount: (id, db = store) => db.get(
+      'SELECT id,email,salt,hash,google_subject FROM users WHERE id=? AND active=1', id,
+    ),
+    forGoogleLogin: (subject, email, db) => db.get(
+      `SELECT id,email FROM users WHERE google_subject=? AND ${emailKey('email')}=${emailKey('?')} AND active=1`, subject, email,
+    ),
+    async changeGoogleLink(db, account, subject) {
+      if (account.google_subject === subject) return true;
+      if (subject !== null && (account.google_subject !== null ||
+          await db.get('SELECT id FROM users WHERE google_subject=?', subject))) return false;
+      await db.run('UPDATE users SET google_subject=? WHERE id=?', subject, account.id);
+      if (subject === null) await revokeSessions(db, account.email, account.email);
+      await audit(db, account.id, account.id, subject === null ? 'google_unlinked' : 'google_linked', Date.now());
+      return true;
+    },
     forSession: (tokenHash, now, db = store) => db.get(activeSession, tokenHash, now),
     canManageAccounts: session => session.role === adminRole,
     recordSession(db, accountId, action, occurredAt) {
@@ -321,6 +341,10 @@ export function createAccounts(store) {
           await db.run('UPDATE users SET salt=?,hash=? WHERE id=?', salt, hash, id);
         }
         const now = Date.now();
+        if (credentialsChanged || (activeChanged && !active)) {
+          const unlink = await db.run('UPDATE users SET google_subject=NULL WHERE id=? AND google_subject IS NOT NULL', id);
+          if (unlink) await audit(db, actor.id, id, 'google_unlinked', now);
+        }
         if (activeChanged) await audit(db, actor.id, id, active ? 'reactivated' : 'deactivated', now);
         if (credentialsChanged || name !== existing.name) await audit(db, actor.id, id, 'updated', now);
         if (profileChanged) {

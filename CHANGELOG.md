@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Dodana je opcionalna Google prijava za postojeće CRM račune. Povezivanje
+  traži potvrdu CRM lozinke, a deaktivacija opoziva povezivanje i sesije.
+
 - U Postavkama je dostupan pregled i odabir palete po pregledniku.
   Odabir se primjenjuje odmah i nakon odjave, uz povrat na zadanu paletu instalacije.
 

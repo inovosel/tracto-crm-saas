@@ -7,6 +7,7 @@ import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
 import { createERacuniCheck, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
+import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -31,8 +32,9 @@ const themeCss = [
   ...Array.from(themePalettes, ([name, colors]) =>
     themeRule(`:root[data-crm-palette="${name}"], [data-palette-preview="${name}"]`, colors)),
 ].join('');
-const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js']);
+const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png']);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
+const google = createGoogleSso(process.env, origin);
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
@@ -42,6 +44,31 @@ const cookie=(v,age)=>`tracto_session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-
 const allowed=new Set('tracto_crm_products_v1 tracto_demo_leads tracto_demo_orders tracto_demo_activities tracto_demo_rules tracto_company_dashboard_v1 tracto_sales_documents_v1 tracto_general_base_checks_v1 tracto_requests tracto_tabidoo_version tracto_crm_qualification_v1 tracto_crm_campaigns_v1 tracto_crm_market_history_v1'.split(' '));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const root=path.resolve('public'); const attempts=new Map();
+function allowLoginAttempt(ip) {
+  const now = Date.now();
+  for (const [key,attempt] of attempts) if (attempt.until < now) attempts.delete(key);
+  const attempt = attempts.get(ip) ?? { n: 0, until: now + 600000 };
+  if (attempt.n >= 10) return false;
+  attempt.n++;
+  attempts.set(ip, attempt);
+  return true;
+}
+
+function passwordMatches(password, user) {
+  const candidate = scryptSync(password, user?.salt || 'invalid', 64);
+  const stored = user && Buffer.from(user.hash, 'hex');
+  return Boolean(stored && stored.length === candidate.length && timingSafeEqual(candidate, stored));
+}
+
+async function startSession(db, user) {
+  const token = randomBytes(32).toString('hex');
+  const now = Date.now();
+  await db.run('DELETE FROM sessions WHERE expires<=?', now);
+  await db.run('INSERT INTO sessions (token,email,expires) VALUES (?,?,?)', digest(token), user.email, now + 86400000);
+  await accounts.recordSession(db, user.id, 'login', now);
+  return token;
+}
+
 let readinessCheck;
 function databaseReady() {
   return readinessCheck ??= storage.isReady().catch(() => false).finally(() => { readinessCheck = undefined; });
@@ -51,18 +78,123 @@ function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers})
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
-<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=full-i18n-1"></script>
-<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}</style></head>
+<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-sso-1"></script>
+<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 14px/20px 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}</style></head>
 <body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
+const googleSignIn = google ? `<form method="post" action="/auth/google/start">
+  <button type="submit" class="auth-secondary"><img src="/assets/logos/google-sign-in.png" width="20" height="20" alt=""><span data-crm-text="Prijavi se Google računom">Prijavi se Google računom</span></button>
+</form>` : '';
 const login = authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
 <form method="post" action="/login" id="crm-login-form">
   <label><span data-crm-text="E-mail">E-mail</span><input name="email" type="email" required autocomplete="username"></label>
   <label><span data-crm-text="Lozinka">Lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
   <button data-crm-text="Prijavi se">Prijavi se</button>
 </form>
+${googleSignIn}
 <label for="crm-language" data-crm-text="Jezik sučelja">Jezik sučelja</label>
 <select id="crm-language" name="language" form="crm-login-form"><option value="hr" lang="hr">Hrvatski</option><option value="en" lang="en">English</option></select>`);
 const logout = authPage(`<form method="post" action="/logout"><button data-crm-text="Potvrdi odjavu">Potvrdi odjavu</button></form>`);
+const googleSettingsPath = '/auth/google/settings';
+const settingsLink = '<a class="auth-back" href="/crm.html#crm/settings" data-crm-text="Natrag na postavke">Natrag na postavke</a>';
+const loginLink = '<a class="auth-back" href="/login" data-crm-text="Natrag na prijavu">Natrag na prijavu</a>';
+
+function sendAuthHtml(res, status, content) {
+  res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
+  res.end(authPage(content));
+}
+
+function googleSettings(res, linked, status = 200, incorrect = false) {
+  const action = linked ? 'Odspoji Google račun' : 'Poveži Google račun';
+  const description = linked
+    ? 'Google račun je povezan. Odspajanje će odjaviti postojeće sesije.'
+    : 'Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.';
+  sendAuthHtml(res,status,`<h2 data-crm-text="Google prijava">Google prijava</h2>
+<p data-crm-text="${description}">${description}</p>
+${incorrect ? '<p role="alert" data-crm-text="CRM lozinka nije ispravna.">CRM lozinka nije ispravna.</p>' : ''}
+<form method="post" action="${googleSettingsPath}">
+  <label><span data-crm-text="Trenutačna CRM lozinka">Trenutačna CRM lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
+  <button data-crm-text="${action}">${action}</button>
+</form>${settingsLink}`);
+}
+
+async function handleGoogle(req, res, url, session, sessionHash) {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (!google) return send(res, 404, {});
+  const ip = req.socket.remoteAddress;
+  const fail = (link = loginLink) => sendAuthHtml(res,400,
+    `<h2 data-crm-text="Google prijava nije dovršena">Google prijava nije dovršena</h2>
+<p data-crm-text="Provjeri je li Google račun povezan s aktivnim CRM računom.">Provjeri je li Google račun povezan s aktivnim CRM računom.</p>${link}`);
+  const redirectToGoogle = async flow => {
+    const start = await google.start(flow);
+    if (!start) return send(res, 429, {error:'Pokušaj ponovno za nekoliko minuta.'});
+    return redirect(res, start.location, {'Set-Cookie':start.cookie});
+  };
+
+  if (url.pathname === '/auth/google/start' && req.method === 'POST') {
+    if (session) return redirect(res, '/crm.html#crm');
+    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
+    return redirectToGoogle();
+  }
+
+  if (url.pathname === googleSettingsPath) {
+    if (!session) return redirect(res, '/login');
+    if (req.method === 'GET') {
+      const account = await accounts.googleAccount(session.id);
+      if (!account) return redirect(res, '/login');
+      return googleSettings(res, Boolean(account.google_subject));
+    }
+    if (req.method !== 'POST') return send(res, 405, {});
+    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
+    const form = new URLSearchParams(await body(req, 8192));
+    const outcome = await storage.transaction(async db => {
+      const activeSession = await accounts.forSession(sessionHash, Date.now(), db);
+      if (!activeSession || activeSession.id !== session.id) return { ended:true };
+      const account = await accounts.googleAccount(session.id, db);
+      if (!passwordMatches(form.get('password') || '', account)) return { incorrect:true, linked:Boolean(account?.google_subject) };
+      if (!account.google_subject) return { start:true };
+      await accounts.changeGoogleLink(db, account, null);
+      return { unlinked:true };
+    });
+    if (outcome.ended) return redirect(res, '/login');
+    if (outcome.incorrect) return googleSettings(res, outcome.linked, 401, true);
+    attempts.delete(ip);
+    if (outcome.unlinked) return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
+    return redirectToGoogle({sessionHash, accountId:session.id});
+  }
+
+  if (url.pathname !== googleCallbackPath || req.method !== 'GET') return send(res, 404, {});
+  const flow = google.consume(req.headers.cookie, url.searchParams.get('state'));
+  if (!flow) return fail();
+  res.setHeader('Set-Cookie', google.clearCookie);
+  if (flow.accountId ? session?.id !== flow.accountId || sessionHash !== flow.sessionHash : Boolean(session)) {
+    return fail();
+  }
+  let identity;
+  try {
+    identity = await google.verify(url.search, flow);
+  } catch {
+    return fail(flow.accountId ? settingsLink : loginLink);
+  }
+  if (!identity) return fail(flow.accountId ? settingsLink : loginLink);
+  if (flow.accountId) {
+    const linked = await storage.transaction(async db => {
+      const activeSession = await accounts.forSession(sessionHash, Date.now(), db);
+      if (!activeSession || activeSession.id !== flow.accountId) return false;
+      const account = await accounts.googleAccount(flow.accountId, db);
+      return account?.email.toLowerCase() === identity.email &&
+        accounts.changeGoogleLink(db, account, identity.subject);
+    });
+    if (!linked) return fail(settingsLink);
+    return redirect(res, googleSettingsPath);
+  }
+  const signedIn = await storage.transaction(async db => {
+    const account = await accounts.forGoogleLogin(identity.subject, identity.email, db);
+    return account ? startSession(db, account) : null;
+  });
+  if (!signedIn) return fail();
+  attempts.delete(ip);
+  return redirect(res, '/crm.html#crm', {'Set-Cookie':[google.clearCookie, cookie(signedIn,86400)]});
+}
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
  const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
  if(p==='/healthz'){
@@ -76,27 +208,18 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  }
  if(writeMethods.has(method)){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
  const session=await getSession(token);
+ if (p.startsWith('/auth/google/')) {
+   return await handleGoogle(req, res, u, session, token ? digest(token) : null);
+ }
  if(p==='/login'&&method==='GET'){if(session)return redirect(res,'/crm.html#crm');res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(login);}
  if(p==='/login'&&method==='POST'){
    const ip=req.socket.remoteAddress;
-   const now=Date.now();
-   for(const [key,attempt] of attempts) if(attempt.until<now) attempts.delete(key);
-   const attempt=attempts.get(ip)||{n:0,until:now+600000};
-   if(attempt.n>=10)return send(res,429,{error:'Pokušaj ponovno za 10 minuta.'});
-   attempt.n++;
-   attempts.set(ip,attempt);
+   if(!allowLoginAttempt(ip))return send(res,429,{error:'Pokušaj ponovno za 10 minuta.'});
    const form=new URLSearchParams(await body(req,8192));
    const email=(form.get('email')||'').trim().toLowerCase();
    const signedIn=await storage.transaction(async db=>{
      const user=await accounts.forLogin(email,db);
-     const hash=scryptSync(form.get('password')||'',user?.salt||'invalid',64);
-     const stored=user && Buffer.from(user.hash,'hex');
-     if(!stored || stored.length!==hash.length || !timingSafeEqual(hash,stored)) return null;
-     const token=randomBytes(32).toString('hex');
-     await db.run('DELETE FROM sessions WHERE expires<=?',now);
-     await db.run('INSERT INTO sessions (token,email,expires) VALUES (?,?,?)',digest(token),user.email,now+86400000);
-     await accounts.recordSession(db,user.id,'login',now);
-     return token;
+     return passwordMatches(form.get('password')||'',user) ? startSession(db,user) : null;
    });
    if(!signedIn)return send(res,401,{error:form.get('language')==='en'
      ? 'Incorrect email or password. Return to /login.'
@@ -228,7 +351,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
      const canManageAccounts=accounts.canManageAccounts(session);
      return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,buildInfo,
-       canManageAccounts,...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
+       canManageAccounts,...(google?{googleSsoConfigured:true}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }

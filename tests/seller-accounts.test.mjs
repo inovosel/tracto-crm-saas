@@ -56,7 +56,7 @@ async function isolatedCrm(t, seed = seedLegacyDatabase, env = {}) {
   async function start() {
     const child = spawn(process.execPath, ['server.mjs'], {
       cwd: new URL('../', import.meta.url),
-      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '', ERACUNI_API_TOKEN: '', ...env },
+      env: { ...process.env, DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: '', ADMIN_PASSWORD: '', ERACUNI_API_TOKEN: '', GOOGLE_OAUTH_CLIENT_ID: '', GOOGLE_OAUTH_CLIENT_SECRET: '', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let errorOutput = '';
@@ -88,12 +88,13 @@ async function isolatedCrm(t, seed = seedLegacyDatabase, env = {}) {
 
   let stop = await start();
   t.after(stop);
-  function request(path, { method = 'GET', cookie, payload, requestOrigin = origin } = {}) {
+  function request(path, { method = 'GET', cookie, payload, form, requestOrigin = origin } = {}) {
+    const content = form ? new URLSearchParams(form) : payload === undefined ? undefined : JSON.stringify(payload);
     return fetch(origin + path, {
       method,
       redirect: 'manual',
       headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}), ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: payload === undefined ? undefined : JSON.stringify(payload),
+      body: content,
     });
   }
   async function login(email, password, expected = 303) {
@@ -823,6 +824,8 @@ test('the login and logout screens can load their language controls without expo
   const login = await crm.request('/login');
   const loginHtml = await login.text();
   assert.match(loginHtml, /id="crm-language"/);
+  assert.doesNotMatch(loginHtml, /\/auth\/google\/start/);
+  assert.equal((await crm.request('/auth/google/start', { method: 'POST' })).status, 404);
   assert.match(loginHtml, /name="password"[^>]+autocomplete="current-password"/);
   assert.match(loginHtml, /src="\/crm-appearance\.js\?v=1"/);
   const appearance = await crm.request('/crm-appearance.js?v=1');
@@ -842,4 +845,87 @@ test('the login and logout screens can load their language controls without expo
   });
   assert.equal(failure.status, 401);
   assert.match((await failure.json()).error, /Incorrect email or password/);
+});
+
+test('Google sign-in requires explicit account linking and preserves CRM role and session rules', async t => {
+  const crm = await isolatedCrm(t, undefined, {
+    GOOGLE_OAUTH_CLIENT_ID: 'synthetic-google-client',
+    GOOGLE_OAUTH_CLIENT_SECRET: 'synthetic-google-secret',
+    NODE_OPTIONS: '--import=' + new URL('./fixtures/google-oidc.mjs', import.meta.url).href,
+  });
+  const googleSettings = '/auth/google/settings';
+  const googleStart = '/auth/google/start';
+  const googleCallback = '/auth/google/callback';
+  const sessionCookie = response => response.headers.getSetCookie().find(value => value.startsWith('tracto_session='))?.split(';')[0];
+  const sellerEmail = 'google-seller@example.test';
+  const admin = await crm.login(adminEmail, adminPassword);
+  const added = await crm.request('/api/admin/sellers', {
+    method: 'POST', cookie: admin, payload: { name: 'Google Seller', email: sellerEmail, password: sellerPassword },
+  });
+  assert.equal(added.status, 201);
+  const { seller: account } = await added.json();
+  const seller = await crm.login(sellerEmail, sellerPassword);
+
+  async function begin(path, cookie) {
+    const response = await crm.request(path, { method: 'POST', cookie,
+      ...(cookie ? { form: { password: sellerPassword } } : {}) });
+    assert.equal(response.status, 303);
+    const target = new URL(response.headers.get('location'));
+    assert.equal(target.origin, 'https://accounts.google.com');
+    assert.equal(target.searchParams.get('scope'), 'openid email');
+    assert.equal(target.searchParams.get('code_challenge_method'), 'S256');
+    assert.equal(new URL(target.searchParams.get('redirect_uri')).pathname, googleCallback);
+    const flowCookie = response.headers.getSetCookie()[0];
+    assert.match(flowCookie, /HttpOnly; SameSite=Lax; Max-Age=300/);
+    return { target, cookie: flowCookie.split(';')[0] };
+  }
+
+  function finish(flow, { crmCookie, state, ...claims } = {}) {
+    const code = Buffer.from(JSON.stringify({
+      sub: 'synthetic-subject-1', email: sellerEmail, email_verified: true, nonce: flow.target.searchParams.get('nonce'), ...claims,
+    })).toString('base64url');
+    const params = new URLSearchParams({ state: state ?? flow.target.searchParams.get('state'), code });
+    return crm.request(googleCallback + '?' + params, { cookie: [flow.cookie, crmCookie].filter(Boolean).join('; ') });
+  }
+
+  const login = await crm.request('/login');
+  assert.match(await login.text(), /Prijavi se Google računom/);
+  assert.equal((await crm.request(googleStart, { method: 'POST', requestOrigin: 'https://other.example.test' })).status, 403);
+  assert.equal((await crm.request(googleSettings, { method: 'POST', cookie: seller, form: { password: 'wrong' } })).status, 401);
+  assert.equal((await finish(await begin(googleStart))).status, 400);
+
+  const mismatched = await begin(googleSettings, seller);
+  assert.equal((await finish(mismatched, { crmCookie: seller, state: 'wrong' })).status, 400);
+  assert.equal((await finish(mismatched, { crmCookie: seller, nonce: 'wrong' })).status, 400);
+  assert.equal((await finish(await begin(googleSettings, seller), { crmCookie: seller, email: adminEmail })).status, 400);
+  assert.equal((await finish(await begin(googleSettings, seller), { crmCookie: seller, email_verified: false })).status, 400);
+  const link = await begin(googleSettings, seller);
+  let response = await finish(link, { crmCookie: seller });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), googleSettings);
+  assert.equal((await finish(link, { crmCookie: seller })).status, 400);
+
+  await crm.restart();
+  response = await finish(await begin(googleStart));
+  assert.equal(response.status, 303);
+  const googleSession = sessionCookie(response);
+  assert.ok(googleSession);
+  const info = await (await crm.request('/api/crm/state', { cookie: googleSession })).json();
+  assert.equal(info.account.role, 'seller');
+  assert.equal(info.canManageAccounts, false);
+  assert.equal((await crm.request('/api/admin/sellers', { cookie: googleSession })).status, 403);
+
+  response = await crm.request(googleSettings, { method: 'POST', cookie: googleSession, form: { password: sellerPassword } });
+  assert.equal(response.status, 303);
+  assert.equal((await crm.request('/api/crm/state', { cookie: googleSession })).status, 401);
+  assert.equal((await finish(await begin(googleStart))).status, 400);
+
+  const newPasswordSession = await crm.login(sellerEmail, sellerPassword);
+  assert.equal((await finish(await begin(googleSettings, newPasswordSession), { crmCookie: newPasswordSession })).status, 303);
+  assert.equal((await crm.request('/api/admin/sellers/' + account.id, {
+    method: 'PATCH', cookie: admin, payload: { active: false },
+  })).status, 200);
+  assert.equal((await finish(await begin(googleStart))).status, 400);
+  const history = await (await crm.request('/api/admin/account-activity?action=google_unlinked', { cookie: admin })).json();
+  assert.equal(history.activity.length, 2);
 });

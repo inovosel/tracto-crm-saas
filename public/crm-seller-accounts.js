@@ -11,6 +11,7 @@
     ['deactivated','Račun deaktiviran'], ['reactivated','Račun ponovno aktiviran'],
     ['profile_linked','Prodajni profil povezan'], ['profile_unlinked','Veza s prodajnim profilom uklonjena'],
     ['profile_changed','Prodajni profil promijenjen'],
+    ['google_linked','Google račun povezan'], ['google_unlinked','Google račun odspojen'],
   ]);
   const activityDate = new Intl.DateTimeFormat('hr-HR', { dateStyle:'medium', timeStyle:'medium', timeZone:'Europe/Zagreb' });
 

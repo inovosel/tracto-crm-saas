@@ -135,6 +135,10 @@ function renderSettings(){
   ['newDays','Prvi kontakt za novi upit','Željeni rok obrade novog potencijalnog kupca','Rok za novi upit',30],
  ];
  return crmUi`<div ${language.region()}>${settingsHeading}</div>`+language.panel()+(window.TractoCrmAppearance?.panel() || '')+
+  (window.crmGoogleSsoConfigured ? crmUi`<section class="card partner-card-section" ${language.region()}>
+    <h2>${language.span('Google prijava')}</h2>
+    <a class="btn soft" href="/auth/google/settings">${language.span('Upravljaj Google vezom')}</a>
+  </section>` : '')+
   (window.TractoERacuniAdmin?.panel() || '')+(window.TractoExports?.panel() || '')+
   crmUi`<section class="card" ${language.region()}>
     <div class="cardhead"><h2>${language.span('Pravila prioriteta')}</h2>

@@ -28,7 +28,8 @@ function loadBackup(file) {
   const db = new DatabaseSync(resolve(file), { readOnly: true });
   try {
     db.exec('PRAGMA trusted_schema=OFF; BEGIN');
-    if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'sales_profile_id')) {
+    const userColumns = db.prepare('PRAGMA table_info(users)').all();
+    if (!userColumns.some(column => column.name === 'sales_profile_id')) {
       throw new Error('Otvori staru kopiju u trenutačnoj SQLite verziji CRM-a pa izradi novu kopiju.');
     }
     if (db.prepare('SELECT 1 FROM sessions LIMIT 1').get()) {
@@ -46,7 +47,8 @@ function loadBackup(file) {
         Object.values(state).some(value => typeof value !== 'string')) {
       throw new Error('SQLite kopija nema valjano poslovno stanje.');
     }
-    const users = db.prepare('SELECT id,email,name,salt,hash,role,active,sales_profile_id FROM users').all();
+    const googleSubject = userColumns.some(column => column.name === 'google_subject') ? 'google_subject' : 'NULL AS google_subject';
+    const users = db.prepare('SELECT id,email,name,salt,hash,role,active,sales_profile_id,' + googleSubject + ' FROM users').all();
     if (!users.some(user => user.role === 'super_admin' && user.active === 1)) {
       throw new Error('SQLite kopija nema aktivan račun super administratora.');
     }
@@ -93,7 +95,7 @@ function tableCopy(table, columns, rows) {
 function migrationTables({ snapshot, users, audit, exports, imports, accountSessions }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
-    ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id'], users],
+    ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id', 'google_subject'], users],
     ['seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit],
     ['account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions],
     ['crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports],

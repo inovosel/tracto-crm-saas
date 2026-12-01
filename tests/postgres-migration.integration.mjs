@@ -77,9 +77,10 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   `);
   const state = JSON.stringify({ tracto_demo_leads: JSON.stringify([{ id: 71, name: 'Županija\tA\r\n\\.', sellerId: '2' }]) });
   db.prepare('INSERT INTO snapshot VALUES (1,23,?)').run(state);
-  const accounts = createAccounts(createSqliteStorage(db, {
+  const storage = createSqliteStorage(db, {
     adminEmail: 'pilot-admin@example.test', adminPassword: 'synthetic admin password',
-  }));
+  });
+  const accounts = createAccounts(storage);
   const actor = db.prepare("SELECT id FROM users WHERE role='super_admin'").get();
   db.prepare('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at) VALUES (?,?,?,?)')
     .run('synthetic-export', actor.id, 23, 1730000000000);
@@ -91,6 +92,10 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
   await accounts.updateSeller(actor, seller.id, { active: false });
+  const googleSubject = 'a'.repeat(64);
+  await storage.transaction(async transaction => {
+    assert.equal(await accounts.changeGoogleLink(transaction, await accounts.googleAccount(actor.id, transaction), googleSubject), true);
+  });
   const accessEvent = { id:'synthetic-login', account_id:actor.id, action:'login', occurred_at:1729999999990 };
   db.prepare('INSERT INTO account_session_audit VALUES (?,?,?,?)').run(...Object.values(accessEvent));
   const sourceUsers = db.prepare('SELECT * FROM users ORDER BY email').all().map(row => ({ ...row }));
@@ -147,7 +152,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.equal(migrate(backupFile, '--verify').status, 0);
   assert.notEqual(migrate(backupFile).status, 0);
   assert.equal(psql('SELECT count(*) FROM tracto.users'), '2');
-  assert.equal(psql("SELECT nextval(pg_get_serial_sequence('tracto.seller_account_audit','id'))"), '4');
+  assert.equal(psql("SELECT nextval(pg_get_serial_sequence('tracto.seller_account_audit','id'))"), String(sourceAudit.at(-1).id + 1));
 
   const request = await startCrm(t);
   async function login(email, password, expected = 303) {
@@ -212,5 +217,5 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   const accountActivity = await (await api('/api/admin/account-activity', admin)).json();
   assert.equal(accountActivity.activity.filter(entry => entry.accountName === seller.name && entry.action === 'logout').length, 1);
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(action ORDER BY id) FROM tracto.seller_account_audit')),
-    ['created', 'profile_linked', 'deactivated', 'reactivated', 'updated']);
+    [...sourceAudit.map(entry => entry.action), 'reactivated', 'updated']);
 });

@@ -1,6 +1,6 @@
 # TRACTO CRM — samostalna testna verzija
 
-Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Dostupna je pripremna provjera veze s e-računima. Google OAuth i Gmail su otvorene stavke plana.
+Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Dostupna je pripremna provjera veze s e-računima. Google prijava opcionalno se povezuje s postojećim CRM računima. Gmail ostaje otvorena stavka plana.
 
 ## Pokretanje
 1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
@@ -83,6 +83,32 @@ scripts/compose-instance.sh tracto /srv/tracto/tracto exec -T crm cat /app/build
 Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).
 
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
+
+## Google prijava
+
+1. U projektu otvori **Google Auth Platform**. Uredi **Branding** i
+   **Audience**. Google Workspace organizacija može koristiti **Internal**.
+   Za lokalnu probu s postavkom **External** dodaj svoj račun među testne
+   korisnike. Pogledaj [Googleove upute](https://support.google.com/cloud/answer/15544987?hl=en).
+2. U **Clients** izradi klijent vrste **Web application**. U
+   **Authorized redirect URIs** dodaj `APP_URL` s putanjom
+   `/auth/google/callback`. Primjeri su
+   `http://localhost:18095/auth/google/callback` i
+   `https://crm.example.com/auth/google/callback`. Na serveru koristi HTTPS.
+3. U privatni `.env` upiši `GOOGLE_OAUTH_CLIENT_ID` i
+   `GOOGLE_OAUTH_CLIENT_SECRET` pa ponovno pokreni CRM s istim volumenom.
+4. Prijavi se postojećim CRM podacima, otvori **Postavke → Google prijava**,
+   potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.
+   Nakon povezivanja možeš koristiti tipku za Google prijavu.
+
+CRM koristi samo opsege `openid email`. U bazi čuva sažetak Googleova
+identifikatora radi prepoznavanja računa. Događaji povezivanja i
+odspajanja vidljivi su u povijesti korisničkih računa. Deaktivacija ili
+administratorska promjena e-maila ili lozinke prodavatelja odspaja
+Google račun i opoziva sesije. Prijava CRM lozinkom ostaje dostupna.
+Google klijent i odobrenja uređuju se odvojeno za svaku instalaciju.
+U obavijesti o privatnosti opiši Google prijavu i obradu identifikatora.
+Pristupni zapisi reverznog proxyja za callback trebaju izostaviti query string.
 
 ## Provjera veze s e-računima
 

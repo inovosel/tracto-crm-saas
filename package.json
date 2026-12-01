@@ -5,6 +5,7 @@
     "test:browser": "node --test tests/crm-browser.integration.mjs"
   },
   "dependencies": {
+    "openid-client": "6.9.1",
     "pg": "8.23.1",
     "saxes": "6.0.0"
   },

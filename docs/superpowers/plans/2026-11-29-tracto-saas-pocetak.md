@@ -51,6 +51,8 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Dodati odabir osnovne palete prijave i CRM sučelja po instanci.
 - [x] Prikazati palete u Postavkama s trenutnom primjenom i povratom na
   zadanu paletu instalacije.
+- [x] Dodati opcionalnu Google prijavu uz potvrđeno povezivanje s postojećim računom.
+- [ ] Potvrditi prijavu kroz konfigurirani TRACTO Google OAuth klijent.
 - [x] Dodati lokalni odabir jezika i engleski prijevod navigacije,
   zaglavlja i globalne pretrage.
 - [x] Prevesti pravila prioriteta, postavke e-računa i poruke provjere veze.

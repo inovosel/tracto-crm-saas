@@ -328,6 +328,7 @@
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
       window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;
       window.crmAccount=loaded.account;
+      window.crmGoogleSsoConfigured=loaded.googleSsoConfigured===true;
       window.crmSellerNames=loaded.sellerNames || {};
       window.crmBuildInfo=loaded.buildInfo;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
