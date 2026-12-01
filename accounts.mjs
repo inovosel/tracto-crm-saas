@@ -206,7 +206,9 @@ export function createAccounts(store) {
   const findSeller = (db, id) => db.get(`SELECT ${sellerFields} FROM users WHERE id=? AND role=?`, id, sellerRole);
   const activeLogin = `SELECT id,email,salt,hash FROM users WHERE ${emailKey('email')}=${emailKey('?')} AND active=1`;
   const activeSession = `
-    SELECT users.id, users.name, users.role, users.sales_profile_id AS "salesProfileId" FROM sessions
+    SELECT users.id, users.name, users.role, users.sales_profile_id AS "salesProfileId",
+      (users.google_subject IS NOT NULL) AS "googleLinked"
+    FROM sessions
     JOIN users ON users.email=sessions.email
     WHERE sessions.token=? AND sessions.expires>? AND users.active=1
   `;

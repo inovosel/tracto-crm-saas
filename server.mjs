@@ -353,7 +353,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
      const canManageAccounts=accounts.canManageAccounts(session);
      return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,buildInfo,
-       canManageAccounts,...(google?{googleSsoConfigured:true}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
+       canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }

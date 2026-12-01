@@ -35,7 +35,8 @@ before(async () => {
 
   origin = 'http://127.0.0.1:' + port;
   directory = await mkdtemp(join(tmpdir(), 'tracto-browser-'));
-  server = spawn(process.execPath, ['server.mjs'], {
+  const googleFixture = new URL('./fixtures/google-oidc.mjs', import.meta.url);
+  server = spawn(process.execPath, ['--import', googleFixture.href, 'server.mjs'], {
     cwd: new URL('../', import.meta.url),
     env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CRM_THEME: 'forest',
       GOOGLE_OAUTH_CLIENT_ID: 'synthetic-browser-client', GOOGLE_OAUTH_CLIENT_SECRET: 'synthetic-browser-secret',
@@ -335,7 +336,9 @@ test('Palette selection previews each palette and persists through sign-out and 
 test('Google account settings accepts a same-origin password form and redirects to Google', async t => {
   const page = await signedInPage(t, 'en', 390);
   await open(page, 'crm/settings');
-  await page.getByRole('link', { name: 'Manage Google sign-in' }).click();
+  const panel = page.getByRole('region', { name: 'Google sign-in' });
+  await panel.getByText('Your Google account is not linked.', { exact: true }).waitFor();
+  await panel.getByRole('link', { name: 'Link Google account' }).click();
   const field = page.getByLabel('Current CRM password');
   const submit = page.getByRole('button', { name: 'Link Google account' });
 
@@ -356,9 +359,20 @@ test('Google account settings accepts a same-origin password form and redirects 
     // Capture the real response before Chromium can follow it to Google.
     const response = await route.fetch({ maxRedirects: 0 });
     redirect = { status: response.status(), target: response.headers().location };
-    await route.fulfill({ status: 200, body: '' });
+    await route.fulfill({ response, status: 200, body: '' });
   });
   await sendPassword(password);
   assert.equal(redirect.status, 303);
-  assert.equal(new URL(redirect.target).origin, 'https://accounts.google.com');
+  const authorization = new URL(redirect.target);
+  assert.equal(authorization.origin, 'https://accounts.google.com');
+  const code = Buffer.from(JSON.stringify({
+    sub: 'synthetic-browser-user', email, email_verified: true, nonce: authorization.searchParams.get('nonce'),
+  })).toString('base64url');
+  const callback = new URL(authorization.searchParams.get('redirect_uri'));
+  callback.search = new URLSearchParams({ code, state: authorization.searchParams.get('state') });
+  await page.goto(callback.href);
+  await page.getByRole('button', { name: 'Unlink Google account' }).waitFor();
+  await page.getByRole('link', { name: 'Back to settings' }).click();
+  await panel.getByText('Your Google account is linked.', { exact: true }).waitFor();
+  await panel.getByRole('link', { name: 'Manage Google sign-in' }).waitFor();
 });

@@ -31,6 +31,8 @@
     'Poveži Google račun': 'Link Google account',
     'Odspoji Google račun': 'Unlink Google account',
     'Google račun povezan': 'Google account linked',
+    'Google račun nije povezan.': 'Your Google account is not linked.',
+    'Google račun je povezan.': 'Your Google account is linked.',
     'Google račun odspojen': 'Google account unlinked',
     'Google račun je povezan. Odspajanje će odjaviti postojeće sesije.': 'Your Google account is linked. Unlinking signs out existing sessions.',
     'Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.': 'Confirm your CRM password and select a Google account with the same email address.',

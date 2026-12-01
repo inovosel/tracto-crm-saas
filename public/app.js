@@ -128,6 +128,7 @@ function renderOrders(){return heading(crmText('Narudžbe kupaca'),crmText('Naru
 function renderQualification(){return heading(crmText('Kvalifikacija kupca'),crmText('Upitnik se učitava…'))}
 function renderSettings(){
  const language=window.TractoCrmLanguage;
+ const googleLinked=window.crmGoogleSsoLinked;
  const settingsHeading=heading(language.span('Pravila i postavke'),language.span('Integracije i pravila prodajnog kontakta.'),'newlead',language.span('Novi potencijalni kupac'));
  const intervals=[
   ['callDays','Redoviti kontakt s kupcem','Broj dana od prethodnog kontakta','Interval kontakta u danima',365],
@@ -135,9 +136,10 @@ function renderSettings(){
   ['newDays','Prvi kontakt za novi upit','Željeni rok obrade novog potencijalnog kupca','Rok za novi upit',30],
  ];
  return crmUi`<div ${language.region()}>${settingsHeading}</div>`+language.panel()+(window.TractoCrmAppearance?.panel() || '')+
-  (window.crmGoogleSsoConfigured ? crmUi`<section class="card partner-card-section" ${language.region()}>
-    <h2>${language.span('Google prijava')}</h2>
-    <a class="btn soft" href="/auth/google/settings">${language.span('Upravljaj Google vezom')}</a>
+  (window.crmGoogleSsoConfigured ? crmUi`<section class="card partner-card-section" ${language.region()} aria-labelledby="crm-google-settings-heading">
+    <h2 id="crm-google-settings-heading">${language.span('Google prijava')}</h2>
+    <p>${language.span(googleLinked ? 'Google račun je povezan.' : 'Google račun nije povezan.')}</p>
+    <a class="btn soft" href="/auth/google/settings">${language.span(googleLinked ? 'Upravljaj Google vezom' : 'Poveži Google račun')}</a>
   </section>` : '')+
   (window.TractoERacuniAdmin?.panel() || '')+(window.TractoExports?.panel() || '')+
   crmUi`<section class="card" ${language.region()}>

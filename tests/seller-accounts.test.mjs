@@ -865,6 +865,8 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   assert.equal(added.status, 201);
   const { seller: account } = await added.json();
   const seller = await crm.login(sellerEmail, sellerPassword);
+  const accountState = async cookie => (await crm.request('/api/crm/state', { cookie })).json();
+  assert.equal((await accountState(seller)).googleSsoLinked, false);
 
   async function begin(path, cookie) {
     const response = await crm.request(path, { method: 'POST', cookie,
@@ -915,7 +917,9 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   assert.equal(response.status, 303);
   const googleSession = sessionCookie(response);
   assert.ok(googleSession);
-  const info = await (await crm.request('/api/crm/state', { cookie: googleSession })).json();
+  const info = await accountState(googleSession);
+  assert.equal(info.googleSsoLinked, true);
+  assert.equal((await accountState(admin)).googleSsoLinked, false);
   assert.equal(info.account.role, 'seller');
   assert.equal(info.canManageAccounts, false);
   assert.equal((await crm.request('/api/admin/sellers', { cookie: googleSession })).status, 403);

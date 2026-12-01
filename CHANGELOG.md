@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Postavke prikazuju status Google veze za trenutačni račun i nude
+  povezivanje ili upravljanje postojećom vezom.
+
 - Ispravljeno je odbijanje obrasca za povezivanje Google računa u
   pregledniku. Provjera izvora zahtjeva ostaje uključena.
 
