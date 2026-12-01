@@ -53,6 +53,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
   zaglavlja i globalne pretrage.
 - [x] Prevesti pravila prioriteta, postavke e-računa i poruke provjere veze.
 - [x] Prevesti kopije CRM podataka, uvoz stare kopije i povijest izvoza.
+- [x] Prevesti račune prodavatelja i povijest korisničkih računa u Adminu.
 - [ ] Prevesti ostale CRM module i poruke po poslovnim tokovima.
 
 ## Provjere privatnosti prije produkcije

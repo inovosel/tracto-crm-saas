@@ -1,4 +1,5 @@
 (() => {
+  const language = window.TractoCrmLanguage;
   const endpoint = '/api/admin/sellers';
   const activityEndpoint = '/api/admin/account-activity';
   const panelId = 'seller-accounts-panel';
@@ -15,58 +16,61 @@
 
   function fields(seller) {
     return `<fieldset style="border:0;padding:0;margin:0;min-inline-size:0">
-      <label class="field">Ime i prezime<input name="name" autocomplete="name" maxlength="100" required value="${esc(seller?.name)}"></label>
-      <label class="field">E-mail<input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(seller?.email)}"></label>
-      <label class="field">Prodajni profil (neobavezno)
+      <label class="field">${language.span('Ime i prezime')}<input name="name" autocomplete="name" maxlength="100" required value="${esc(seller?.name)}"></label>
+      <label class="field">${language.span('E-mail')}<input name="email" type="email" autocomplete="email" maxlength="254" required value="${esc(seller?.email)}"></label>
+      <label class="field">${language.span('Prodajni profil (neobavezno)')}
         <select name="salesProfileId">
-          <option value="" ${seller?.salesProfileId ? '' : 'selected'}>Bez prodajnog profila</option>
+          <option value="" ${seller?.salesProfileId ? '' : 'selected'} ${language.textMarker('Bez prodajnog profila')}>${language.text('Bez prodajnog profila')}</option>
           ${window.crmSellerOptions(seller?.salesProfileId)}
         </select>
       </label>
-      <label class="field">${seller ? 'Nova lozinka (neobavezno)' : 'Početna lozinka'}
+      <label class="field">${language.span(seller ? 'Nova lozinka (neobavezno)' : 'Početna lozinka')}
         <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" ${seller ? '' : 'required'}>
       </label>
-      ${seller ? `<label><input name="active" type="checkbox" ${seller.active ? 'checked' : ''}> Aktivan račun</label>
-        <p class="note">Deaktivacija i promjena podataka za prijavu poništavaju postojeće sesije.</p>` :
-        '<p class="note">Lozinka mora imati najmanje 12 znakova.</p>'}
+      ${seller ? `<label><input name="active" type="checkbox" ${seller.active ? 'checked' : ''}> ${language.span('Aktivan račun')}</label>
+        <p class="note"> ${language.span('Deaktivacija i promjena podataka za prijavu poništavaju postojeće sesije.')}</p>` :
+        `<p class="note">${language.span('Lozinka mora imati najmanje 12 znakova.')}</p>`}
     </fieldset>`;
   }
 
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
-    return `<section class="card partner-card-section">
+    return `<section class="card partner-card-section" ${language.region()}>
       <details id="${panelId}">
-        <summary><strong>Računi prodavatelja</strong></summary>
-        <p class="note">Ovi računi imaju pristup poslovnim podacima i CRM funkcijama.</p>
+        <summary><strong>${language.span('Računi prodavatelja')}</strong></summary>
+        <p class="note">${language.span('Ovi računi imaju pristup poslovnim podacima i CRM funkcijama.')}</p>
         <form method="post" action="/api/admin/sellers" data-seller-account-form>
           ${fields()}
           <p role="alert" class="note"></p>
-          <button type="submit" class="btn blue small">Dodaj prodavatelja</button>
+          <button type="submit" class="btn blue small">${language.span('Dodaj prodavatelja')}</button>
         </form>
         <p data-seller-account-status role="status" class="note"></p>
-        <button type="button" data-seller-accounts-reload class="btn soft small">Osvježi popis računa</button>
+        <button type="button" data-seller-accounts-reload class="btn soft small">${language.span('Osvježi popis računa')}</button>
         <div data-seller-account-list></div>
       </details>
       <details data-account-activity>
-        <summary><strong>Povijest korisničkih računa</strong></summary>
-        <p class="note">Prijave, odjave i promjene računa. Datumi i vrijeme koriste vremensku zonu Europe/Zagreb.</p>
+        <summary><strong>${language.span('Povijest korisničkih računa')}</strong></summary>
+        <p class="note">${language.span('Prijave, odjave i promjene računa. Datumi i vrijeme koriste vremensku zonu Europe/Zagreb.')}</p>
         <form data-account-activity-filters>
-          <fieldset class="crm-import-fields" aria-label="Filtri povijesti računa">
-            <label class="field">Događaj<select name="action"><option value="">Svi događaji</option>
-              ${[...activityLabels].map(([action,label])=>`<option value="${action}">${label}</option>`).join('')}
-            </select></label>
-            <label class="field">Od datuma<input type="date" name="from"></label>
-            <label class="field">Do datuma<input type="date" name="to"></label>
-            <div><button type="submit" class="btn soft small">Učitaj povijest računa</button></div>
+          <fieldset class="crm-import-fields" ${language.attr('aria-label','Filtri povijesti računa')}>
+            <div class="field">
+              <label for="crm-account-activity-action">${language.span('Događaj')}</label>
+              <select id="crm-account-activity-action" name="action"><option value="" ${language.textMarker('Svi događaji')}>${language.text('Svi događaji')}</option>
+              ${[...activityLabels].map(([action,label])=>`<option value="${action}" ${language.textMarker(label)}>${language.text(label)}</option>`).join('')}
+              </select>
+            </div>
+            <label class="field">${language.span('Od datuma')}<input type="date" name="from"></label>
+            <label class="field">${language.span('Do datuma')}<input type="date" name="to"></label>
+            <div><button type="submit" class="btn soft small" ${language.textMarker('Učitaj povijest računa')}>${language.text('Učitaj povijest računa')}</button></div>
           </fieldset>
         </form>
         <p role="status" class="note" tabindex="-1"></p>
         <div class="tablewrap" hidden><table>
-          <caption class="sr-only">Povijest korisničkih računa</caption>
-          <thead><tr><th scope="col">Vrijeme</th><th scope="col">Događaj</th><th scope="col">Račun</th><th scope="col">Izvršio</th></tr></thead>
+          <caption class="sr-only">${language.span('Povijest korisničkih računa')}</caption>
+          <thead><tr><th scope="col">${language.span('Vrijeme')}</th><th scope="col">${language.span('Događaj')}</th><th scope="col">${language.span('Račun')}</th><th scope="col">${language.span('Izvršio')}</th></tr></thead>
           <tbody></tbody>
         </table></div>
-        <div hidden><button type="button" data-account-activity-more class="btn soft small">Učitaj starije događaje</button></div>
+        <div hidden><button type="button" data-account-activity-more class="btn soft small">${language.span('Učitaj starije događaje')}</button></div>
       </details>
     </section>`;
   }
@@ -87,13 +91,13 @@
   function displayList(section, sellers) {
     section.querySelector('[data-seller-account-list]').innerHTML = sellers.length
       ? `<div class="tablewrap"><table>
-        <thead><tr><th scope="col">Ime</th><th scope="col">E-mail</th><th scope="col">Prodajni profil</th><th scope="col">Status</th><th scope="col">Radnja</th></tr></thead>
+        <thead><tr><th scope="col">${language.span('Ime')}</th><th scope="col">${language.span('E-mail')}</th><th scope="col">${language.span('Prodajni profil')}</th><th scope="col">${language.span('Status')}</th><th scope="col">${language.span('Radnja')}</th></tr></thead>
         <tbody>${sellers.map(seller => `<tr><td>${esc(seller.name)}</td><td>${esc(seller.email)}</td>
           <td>${esc(seller.salesProfileId ? seller.name : '—')}</td>
-          <td>${seller.active ? 'Aktivan' : 'Deaktiviran'}</td>
+          <td>${language.span(seller.active ? 'Aktivan' : 'Deaktiviran')}</td>
           <td><button type="button" class="btn soft small" data-seller-account-edit="${esc(seller.id)}"
-            aria-label="Uredi račun: ${esc(seller.name)}">Uredi</button></td></tr>`).join('')}</tbody></table></div>`
-      : '<p>Još nema računa prodavatelja.</p>';
+            aria-label="${esc(language.text('Uredi račun:'))} ${esc(seller.name)}">${language.span('Uredi')}</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<p>${language.span('Još nema računa prodavatelja.')}</p>`;
   }
 
   async function load(section) {
@@ -101,7 +105,7 @@
     const controller = new AbortController();
     loads.set(section, controller);
     const status = section.querySelector('[data-seller-account-status]');
-    status.textContent = 'Učitavanje računa…';
+    language.setText(status,'Učitavanje računa…');
     try {
       const { sellers } = await request(endpoint, { signal: controller.signal });
       if (controller.signal.aborted || !section.isConnected) return;
@@ -116,9 +120,9 @@
       for (const option of section.querySelectorAll('select[name="salesProfileId"] option[value]:not([value=""])')) {
         option.textContent = window.crmSellerName(option.value);
       }
-      status.textContent = '';
+      language.setText(status,'');
     } catch (error) {
-      if (!controller.signal.aborted && section.isConnected) status.textContent = error.message;
+      if (!controller.signal.aborted && section.isConnected) language.setText(status,error.message);
     } finally {
       if (loads.get(section) === controller) loads.delete(section);
     }
@@ -144,16 +148,18 @@
     if (older) params.set('cursor',page.cursor);
     fields.disabled = true;
     more.disabled = true;
-    feedback.textContent = 'Učitavanje povijesti računa…';
+    language.setText(feedback,'Učitavanje povijesti računa…');
     try {
       const {activity,nextCursor} = await request(activityEndpoint+'?'+params);
       if (!section.isConnected) return;
       const rows = activity.map(entry => {
         const row = document.createElement('tr');
-        for (const value of [activityDate.format(entry.occurredAt),activityLabels.get(entry.action) || entry.action,
-          entry.accountName,entry.actorName]) {
+        const values = [activityDate.format(entry.occurredAt),activityLabels.get(entry.action) || entry.action,
+          entry.accountName,entry.actorName];
+        for (const [index,value] of values.entries()) {
           const cell = document.createElement('td');
-          cell.textContent = value;
+          if (index === 1) language.setText(cell,value);
+          else cell.textContent = value;
           row.append(cell);
         }
         return row;
@@ -166,11 +172,18 @@
       more.parentElement.hidden = !nextCursor;
       params.delete('cursor');
       activityPages.set(section,{filters:params,cursor:nextCursor});
-      feedback.textContent = count ? `Prikazano događaja: ${count}.` : 'Nema događaja za odabrane filtre.';
-      form.querySelector('button[type=submit]').textContent = 'Primijeni filtre';
+      if (count) {
+        const label = document.createElement('span');
+        language.setText(label,'Prikazano događaja:');
+        delete feedback.dataset.crmText;
+        feedback.replaceChildren(label,` ${count}.`);
+      } else {
+        language.setText(feedback,'Nema događaja za odabrane filtre.');
+      }
+      language.setText(form.querySelector('button[type=submit]'),'Primijeni filtre');
       if (older && !nextCursor) feedback.focus({preventScroll:true});
     } catch (error) {
-      if (section.isConnected) feedback.textContent = error.message;
+      if (section.isConnected) language.setText(feedback,error.message);
     } finally {
       fields.disabled = false;
       more.disabled = false;
@@ -194,11 +207,14 @@
     if (!button || window.crmCanManageAccounts !== true) return;
     const seller = lists.get(button.closest('#' + panelId))?.find(item => item.id === button.dataset.sellerAccountEdit);
     if (!seller) return;
-    openOverlay('Uredi račun prodavatelja', `<form method="post" action="/api/admin/sellers" data-seller-account-form data-seller-id="${esc(seller.id)}">
+    openOverlay(language.text('Uredi račun prodavatelja'), `<form method="post" action="/api/admin/sellers" data-seller-account-form data-seller-id="${esc(seller.id)}">
       ${fields(seller)}
       <p role="alert" class="note"></p>
-      <button type="submit" class="btn blue full">Spremi račun</button>
+      <button type="submit" class="btn blue full">${language.span('Spremi račun')}</button>
     </form>`, true);
+    const dialog = document.querySelector('#overlay [role="dialog"]');
+    dialog.lang = language.current();
+    dialog.querySelector('.close').setAttribute('aria-label',language.text('Zatvori'));
   });
 
   document.addEventListener('submit', async event => {
@@ -229,12 +245,12 @@
     }
     if (!Object.keys(data).length) {
       closeOverlay();
-      toast('Račun nije promijenjen.');
+      toast(language.text('Račun nije promijenjen.'));
       return;
     }
 
     const fieldset = form.querySelector('fieldset');
-    errorMessage.textContent = '';
+    language.setText(errorMessage,'');
     fieldset.disabled = true;
     submit.disabled = true;
     try {
@@ -248,10 +264,10 @@
         else form.reset();
       }
       void loadAccounts();
-      toast(id ? 'Račun prodavatelja je spremljen.' : 'Račun prodavatelja je dodan.');
+      toast(language.text(id ? 'Račun prodavatelja je spremljen.' : 'Račun prodavatelja je dodan.'));
     } catch (error) {
-      if (form.isConnected) errorMessage.textContent = error.message;
-      else toast(error.message);
+      if (form.isConnected) language.setText(errorMessage,error.message);
+      else toast(language.text(error.message));
     } finally {
       fieldset.disabled = false;
       submit.disabled = false;

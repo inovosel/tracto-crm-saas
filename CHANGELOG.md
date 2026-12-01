@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Engleski prijevod Admina obuhvaća račune prodavatelja i povijest
+  korisničkih računa, uključujući filtre i poruke provjere unosa.
+
 - Engleski prijevod obuhvaća kopije CRM podataka, uvoz stare kopije
   i povijest izvoza. Prikazane vrste izvoza i poruke prate odabrani jezik.
 

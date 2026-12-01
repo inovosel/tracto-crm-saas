@@ -3,10 +3,16 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-function panelFor(window) {
+const languageSource = readFileSync(new URL('../public/crm-language.js', import.meta.url), 'utf8');
+const accountSource = readFileSync(new URL('../public/crm-seller-accounts.js', import.meta.url), 'utf8');
+const source = languageSource + '\n' + accountSource;
+
+function panelFor(window, language = 'hr') {
   window.crmSellerOptions ??= () => '';
-  const source = readFileSync(new URL('../public/crm-seller-accounts.js', import.meta.url), 'utf8');
-  runInNewContext(source, { window, esc: value => String(value ?? ''), document: { addEventListener() {} } });
+  runInNewContext(source, {
+    window, esc: value => String(value ?? ''), document: { addEventListener() {} },
+    localStorage: { getItem: () => language },
+  });
   return window.TractoSellerAccounts.panel();
 }
 
@@ -34,7 +40,7 @@ test('the form offers existing sales profiles and an explicit unlinked choice', 
 test('admin shows the linked account name and restores the profile label after unlinking', async () => {
   const label = { dataset: { adminSellerName: '4' }, textContent: 'Prodavatelj 4' };
   const option = { value: '4', textContent: 'Prodavatelj 4', selected: true };
-  const status = {};
+  const status = { dataset: {} };
   const list = {};
   const section = {
     isConnected: true,
@@ -49,7 +55,6 @@ test('admin shows the linked account name and restores the profile label after u
     querySelectorAll: () => [label],
   };
   let sellers = [{ id: 'seller', salesProfileId: '4', name: 'Igor <Test>', active: true }];
-  const source = readFileSync(new URL('../public/crm-seller-accounts.js', import.meta.url), 'utf8');
   runInNewContext(source, {
     window, document, AbortController, esc: value => String(value ?? '').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
     fetch: async () => ({ ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => ({ sellers }) }),
@@ -70,4 +75,15 @@ test('admin shows the linked account name and restores the profile label after u
   await window.TractoSellerAccounts.load();
   assert.equal(label.textContent, 'Prodavatelj 4');
   assert.equal(option.textContent, 'Prodavatelj 4');
+});
+
+test('English account controls preserve profile and activity option values', () => {
+  const panel = panelFor({ crmCanManageAccounts: true }, 'en');
+  assert.match(panel, /lang="en"/);
+  assert.match(panel, /Seller accounts/);
+  assert.match(panel, /Initial password/);
+  assert.match(panel, /Account activity/);
+  assert.match(panel, /value=""[^>]*>No sales profile<\/option>/);
+  assert.match(panel, /value="profile_linked"[^>]*>Sales profile linked<\/option>/);
+  assert.match(panel, /aria-label="Account activity filters"/);
 });
