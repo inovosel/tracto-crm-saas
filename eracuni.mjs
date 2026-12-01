@@ -6,6 +6,27 @@ const maxResponseBytes = 128 * 1024;
 const xmlEntities = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' };
 const attribute = value => value.replace(/[&"<>]/g, character => xmlEntities[character]);
 
+async function parseXml(response, parser, limit) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) throw new Error('XML response too large');
+      parser.write(decoder.decode(value, { stream: true }));
+    }
+    parser.write(decoder.decode()).close();
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function readProduct(response) {
   const parser = new SaxesParser();
   const path = [];
@@ -40,24 +61,7 @@ async function readProduct(response) {
   parser.on('text', readField);
   parser.on('cdata', readField);
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let bytes = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > maxResponseBytes) throw new Error('XML response too large');
-      parser.write(decoder.decode(value, { stream: true }));
-    }
-    parser.write(decoder.decode()).close();
-  } catch (error) {
-    await reader.cancel().catch(() => {});
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
+  await parseXml(response, parser, maxResponseBytes);
   const inactive = ['inactive', 'false'].includes(productStatus.trim().toLowerCase());
   return { status, credentialsRejected, productNotFound, inactive, productCode: codes === 1 ? productCode.trim() : null };
 }
@@ -65,8 +69,8 @@ async function readProduct(response) {
 const isApiValue = value => typeof value === 'string' && Boolean(value.trim()) &&
   value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);
 
-function readConfiguration(env) {
-  const values = configuration.map(name => env[name]?.trim() || '');
+function readConfiguration(env, names = configuration) {
+  const values = names.map(name => env[name]?.trim() || '');
   return values.every(isApiValue) ? values : null;
 }
 
@@ -154,5 +158,103 @@ export function createERacuniCheck(env, fetchImpl = globalThis.fetch) {
     return requestedCode === undefined && report.result === 'product_inactive'
       ? { status: 200, result: 'verified' }
       : report;
+  };
+}
+
+const catalogLimit = 5 * 1024 * 1024;
+const maxProducts = 10000;
+const credentialNames = configuration.slice(0, 3);
+
+export function isERacuniCatalogConfigured(env) {
+  return readConfiguration(env, credentialNames) !== null;
+}
+
+async function readProductList(response) {
+  const parser = new SaxesParser();
+  let status, product;
+  let depth = 0;
+  let credentialsRejected = false;
+  const products = [];
+  const nodes = [];
+  parser.on('doctype', () => { throw new Error('Unexpected XML document type'); });
+  parser.on('opentag', ({ name, attributes }) => {
+    depth++;
+    if (depth > 20) throw new Error('XML response exceeds nesting limit');
+    if (depth === 1) {
+      if (name !== 'response') throw new Error('Unexpected XML response');
+      status = attributes.status;
+    } else if (depth === 2 && status === 'ok') {
+      if (name !== 'Product' || products.length >= maxProducts) throw new Error('Unexpected or oversized product list');
+      product = [];
+    } else if (depth === 2 && name === 'error') {
+      credentialsRejected ||= /(?:zaporka|lozinka|incorrect credentials|invalid credentials|incorrect password)/iu.test(attributes.description || '');
+    } else if (product && depth >= 3) {
+      const field = { name, value: '' };
+      if (Object.keys(attributes).length) field.attributes = { ...attributes };
+      const parent = nodes.at(-1);
+      const children = parent ? (parent.children ??= []) : product;
+      children.push(field);
+      nodes.push(field);
+    }
+  });
+  const append = value => {
+    const field = nodes.at(-1);
+    if (field) field.value += value;
+  };
+  parser.on('text', append);
+  parser.on('cdata', append);
+  parser.on('closetag', () => {
+    if (product && depth >= 3) {
+      const field = nodes.pop();
+      field.value = field.value.trim();
+    }
+    if (product && depth === 2) {
+      const codes = product.filter(field => field.name === 'productCode');
+      if (codes.length !== 1 || !isApiValue(codes[0].value)) throw new Error('Missing product code');
+      products.push(product);
+      product = undefined;
+    }
+    depth--;
+  });
+  await parseXml(response, parser, catalogLimit);
+  return { products, status, credentialsRejected };
+}
+
+export function createERacuniCatalog(env, fetchImpl = globalThis.fetch) {
+  const values = readConfiguration(env, credentialNames);
+  if (!values) return async () => ({ status: 503, result: 'not_configured' });
+  const [username, secretKey, token] = values;
+  const message = `<?xml version="1.0" encoding="utf-8"?>
+<request><login username="${attribute(username)}" secretKey="${attribute(secretKey)}" token="${attribute(token)}"/>
+<method name="ProductList"/></request>`;
+  let pending = false;
+  let retryAt = 0;
+  return async () => {
+    if (pending || Date.now() < retryAt) return { status: 429, result: 'busy' };
+    pending = true;
+    retryAt = Date.now() + 1500;
+    try {
+      const response = await fetchImpl(endpoint, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+        headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/xml, text/xml' },
+        body: message,
+      });
+      const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+      if (!response.ok || !response.body || !['application/xml','text/xml'].includes(type)) {
+        await response.body?.cancel().catch(() => {});
+        const result = response.status === 401 ? 'credentials_rejected' : response.status === 403 ? 'provider_rejected'
+          : response.ok ? 'invalid_response' : 'unavailable';
+        return { status: result === 'unavailable' ? 503 : 502, result };
+      }
+      const { products, status, credentialsRejected } = await readProductList(response);
+      if (status === 'ok') return { status: 200, result: 'ready', products };
+      return { status: 502, result: credentialsRejected ? 'credentials_rejected' : 'provider_rejected' };
+    } catch (error) {
+      return error?.name === 'TimeoutError' || error instanceof TypeError
+        ? { status: 503, result: 'unavailable' }
+        : { status: 502, result: 'invalid_response' };
+    } finally {
+      pending = false;
+    }
   };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createERacuniCheck } from '../eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck } from '../eracuni.mjs';
 
 const config = {
   ERACUNI_API_USERNAME: 'synthetic&user',
@@ -104,4 +104,31 @@ test('a saved order item uses its own code, rate limit and inactive-product resu
   assert.deepEqual(await duplicate, disabled);
   assert.deepEqual(await check('007&A'), disabled);
   assert.equal(calls, 1);
+});
+
+test('ProductList requests the full catalog and retains code, status and nested product fields', async () => {
+  const catalog = createERacuniCatalog({ ...config, ERACUNI_PROBE_PRODUCT_CODE: '' }, (url, options) => {
+    assert.equal(url, 'https://eurofaktura.com/WebServicesHR/API');
+    assert.match(options.body, /<method name="ProductList"\/>/);
+    assert.doesNotMatch(options.body, /<parameter/);
+    return xml('<response status="ok"><Product><productCode>001</productCode><status>inactive</status><pack type="box"><size>6</size></pack></Product><Product><productCode>002</productCode></Product></response>');
+  });
+  const result = await catalog();
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.products.map(product => product[0].value), ['001','002']);
+  assert.deepEqual(result.products[0].slice(1), [
+    { name:'status', value:'inactive' },
+    { name:'pack', value:'', attributes:{type:'box'}, children:[{name:'size',value:'6'}] },
+  ]);
+});
+
+test('ProductList rejects malformed catalogs without returning a partial import', async () => {
+  for (const body of [
+    '<!DOCTYPE response><response status="ok"/>',
+    '<response status="ok"><Product><productCode>first</productCode></Product><Product/></response>',
+    '<response status="ok"><unknown/></response>',
+  ]) {
+    const catalog = createERacuniCatalog(config, () => xml(body));
+    assert.deepEqual(await catalog(), { status: 502, result: 'invalid_response' });
+  }
 });

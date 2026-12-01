@@ -141,6 +141,23 @@ rezultat i vrijeme provjere dostupni su i pri ponovnom otvaranju nacrta
 dok je stranica učitana. **Provjeri preostale šifre** obuhvaća sporne i
 neprovjerene stavke.
 
+## Uvoz kataloga iz e-računa
+
+Uz postavljene API vjerodajnice superadministrator može otvoriti
+**Proizvodi → Upravljanje katalogom → Dohvati iz e-računa**.
+CRM poziva `ProductList` bez filtera i prikazuje pregled prije potvrde.
+Artikle povezuje prema šifri, zadržava vodeće nule i u istom uvozu
+bilježi dodane i ažurirane artikle. Novi ERP artikli pojavljuju se u
+skupini **Bez programa**. U detaljima artikla dostupna su sva polja
+iz odgovora `ProductList`.
+
+Polje `grossPrice` ostaje u ERP podacima. U pregledu možeš izričito
+odabrati njegovu primjenu na CRM cijenu u EUR bez PDV-a nakon što
+potvrdiš značenje tog polja na svojem računu. Zasebni cjenici i privitci
+imaju vlastite API metode. Pregled uvoza ima isto ograničenje od 10.000
+artikala kao postojeći uvoz i odbija prevelike odgovore.
+[Službena referenca za katalog](https://e-racuni.com/Croatian/WikiPage?action=print&lang=Croatian&page=WS+API+Product)
+
 ## Pokretanje s PostgreSQL-om
 
 Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`

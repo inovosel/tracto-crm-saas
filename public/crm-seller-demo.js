@@ -1,5 +1,6 @@
 /* Isolated presentation data: never written to contacts, orders or targets. */
 (()=>{
+ if (window.crmDemo?.enabled === false) return;
  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
  const t = window.TractoCrmLanguage?.text ?? (label=>label);
  const groups=window.TractoCustomerGroups.groups;

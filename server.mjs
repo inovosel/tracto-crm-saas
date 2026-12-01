@@ -5,9 +5,10 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniCheck, isERacuniConfigured } from './eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
+import { demoStatus, removeDemoData } from './demo-data.mjs';
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -17,6 +18,8 @@ const accounts = createAccounts(storage);
 const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
+const readERacuniCatalog = createERacuniCatalog(process.env);
+const eracuniCatalogConfigured = isERacuniCatalogConfigured(process.env);
 const themePalettes = new Map([
   ['forest', { primary:'#12664f', 'nav-top':'#15372e', 'nav-bottom':'#0c231d', accent:'#80d3b7', focus:'#3d806b', surface:'#edf5f1' }],
   ['indigo', { primary:'#4847a3', 'nav-top':'#2c2d51', 'nav-bottom':'#191a35', accent:'#b3b6ff', focus:'#6666b9', surface:'#f0f1fa' }],
@@ -35,6 +38,8 @@ const themeCss = [
 const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png']);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const google = createGoogleSso(process.env, origin);
+const demoEnabled = (process.env.CRM_DEMO_MODE ?? 'demo').trim() === 'demo';
+const bundledCatalog = process.env.CRM_CATALOG_BASE?.trim() !== 'empty';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
@@ -320,6 +325,12 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
    return send(res,200,{imports:rows.map(entry=>({...entry,revision:Number(entry.revision),occurredAt:Number(entry.occurredAt)}))});
  }
+ if(p==='/api/admin/e-racuni/catalog'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='POST')return send(res,405,{});
+   const {status,result,products}=await readERacuniCatalog();
+   return send(res,status,{result,products});
+ }
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
@@ -361,12 +372,29 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      ? send(res,200,{seller:await accounts.updateSeller(session,id,input)})
      : send(res,201,{seller:await accounts.addSeller(session,input)});
  }
+ if(p==='/api/admin/demo-data'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='DELETE')return send(res,405,{});
+   const result=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor || !accounts.canManageAccounts(actor))return {status:403};
+     const row=await db.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const state=JSON.parse(row.state);
+     const clean=removeDemoData(state);
+     if(clean.state===state)return {status:200,removed:0};
+     const changed=await db.run('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?',
+       JSON.stringify(clean.state),row.revision);
+     return changed?{status:200,removed:clean.removed}:{status:409};
+   });
+   return send(res,result.status,{removed:result.removed});
+ }
  if(p==='/api/crm/state'){
    if(method==='GET'){
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
      const canManageAccounts=accounts.canManageAccounts(session);
-     return send(res,200,{revision:Number(row.revision),state:JSON.parse(row.state),isAdmin:true,buildInfo,
-       canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured}:{}),
+     const state=JSON.parse(row.state);
+     return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,
+       canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }

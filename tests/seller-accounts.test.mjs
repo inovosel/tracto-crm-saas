@@ -947,3 +947,61 @@ test('Google sign-in requires explicit account linking and preserves CRM role an
   const history = await (await crm.request('/api/admin/account-activity?action=google_unlinked', { cookie: admin })).json();
   assert.equal(history.activity.length, 2);
 });
+
+test('demo removal is restricted to super administrators and preserves edited results and real records', async t => {
+  const crm = await isolatedCrm(t, undefined, { CRM_DEMO_MODE:'empty', CRM_CATALOG_BASE:'empty' });
+  const admin = await crm.login(adminEmail, adminPassword);
+  const api = '/api/crm/state';
+  const remove = '/api/admin/demo-data';
+  const first = await (await crm.request(api, {cookie:admin})).json();
+  assert.deepEqual(first.demo, {enabled:false,present:false});
+  assert.equal(first.bundledCatalog,false);
+  const email = 'demo-test-seller@example.test';
+  const created = await crm.request('/api/admin/sellers', {
+    method:'POST', cookie:admin, payload:{name:'Synthetic Seller',email,password:sellerPassword},
+  });
+  assert.equal(created.status, 201);
+  const seller = await crm.login(email,sellerPassword);
+  const dashboard = {
+    processDemo:{state:'active',day:'2026-01-19',week:'2026-01-19',metrics:{sales:10},previousDaily:{sales:5}},
+    dailyResults:{'2026-01-19':{3:{sales:15,demoScenario:'seller3-process-demo-v1'}}},
+    weeks:{'2026-01-19':{results:{3:{actual:{sales:21},targets:{sales:99}}}}},
+    productNewsDemoV1:{items:[{id:10}]},
+  };
+  const real = {id:901,name:'Synthetic customer'};
+  const state = {
+    tracto_demo_leads:JSON.stringify([real,{id:5,demoScenario:'legacy-demo-leads-v1'}]),
+    tracto_sales_documents_v1:JSON.stringify([{id:'order'},{id:'demo',demoScenario:'seller3-process-demo-v1'}]),
+    tracto_company_dashboard_v1:JSON.stringify(dashboard),
+  };
+  assert.equal((await crm.request(api,{method:'PUT',cookie:admin,payload:{revision:first.revision,state}})).status,200);
+  assert.equal((await crm.request(remove,{method:'DELETE',cookie:seller})).status,403);
+  const removed = await crm.request(remove,{method:'DELETE',cookie:admin});
+  assert.equal(removed.status,200);
+  assert.deepEqual(await removed.json(),{removed:2});
+  const final = await (await crm.request(api,{cookie:seller})).json();
+  assert.deepEqual(final.demo,{enabled:false,present:false});
+  assert.deepEqual(JSON.parse(final.state.tracto_demo_leads),[real]);
+  assert.deepEqual(JSON.parse(final.state.tracto_sales_documents_v1),[{id:'order'}]);
+  const after = JSON.parse(final.state.tracto_company_dashboard_v1);
+  assert.deepEqual(after.dailyResults['2026-01-19'][3],{sales:5});
+  assert.deepEqual(after.weeks,dashboard.weeks);
+  assert.equal(after.productNewsDemoV1,undefined);
+  assert.equal((await crm.request(remove,{method:'DELETE',cookie:admin})).status,200);
+  assert.equal((await (await crm.request(api,{cookie:seller})).json()).revision,final.revision);
+});
+
+test('catalog retrieval does not grant a seller access to the integration', async t => {
+  const crm = await isolatedCrm(t, undefined, {ERACUNI_API_TOKEN:''});
+  const admin = await crm.login(adminEmail,adminPassword);
+  const endpoint = '/api/admin/e-racuni/catalog';
+  assert.equal((await crm.request(endpoint,{method:'POST'})).status,401);
+  assert.equal((await crm.request(endpoint,{method:'POST',cookie:admin})).status,503);
+  const email = 'catalog-access-seller@example.test';
+  const created = await crm.request('/api/admin/sellers',{
+    method:'POST',cookie:admin,payload:{name:'Synthetic Seller',email,password:sellerPassword},
+  });
+  assert.equal(created.status,201);
+  const seller = await crm.login(email,sellerPassword);
+  assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller})).status,403);
+});

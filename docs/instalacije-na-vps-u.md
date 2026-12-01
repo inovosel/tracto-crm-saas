@@ -46,6 +46,22 @@ kao pri prvom pokretanju. PostgreSQL ima vlastiti volumen i privatnu mrežu
 projekta. Za prijenos SQLite podataka slijedi pripremljeni postupak
 [migracije](../README.md#probni-prijenos-na-postgresql).
 
+## Početni poslovni podaci
+
+U privatnom `.env` postavi `CRM_DEMO_MODE=empty` za novu radnu
+instancu bez oglednih kupaca, prodajnih dokumenata i rezultata. Osnovni
+TRACTO katalog se može zadržati. Za prazan katalog postavi
+`CRM_CATALOG_BASE=empty`, a zatim uvezi artikle iz e-računa.
+Za ogledne kupce i kompletan ogledni prodajni proces odaberi
+`CRM_DEMO_MODE=demo` i `CRM_CATALOG_BASE=bundled`.
+Starije konfiguracije bez ove postavke zadržavaju ogledni način.
+
+Superadministrator može odabrati **Ukloni demo podatke** i potvrditi
+uklanjanje. CRM uklanja označene ogledne zapise i izvorne ogledne rezultate
+te zadržava korisničke račune, poslovne zapise i ručno promijenjene
+rezultate. Stariji zapisi kojima nedostaje oznaka oglednog zapisa ostaju
+za ručnu provjeru. CRM nakon potvrde ne učitava demo podatke ponovno.
+
 ## Paleta sučelja
 
 U **Postavke → Paleta boja** korisnik može pregledati i odmah odabrati

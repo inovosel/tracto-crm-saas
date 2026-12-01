@@ -327,13 +327,16 @@
       window.crmIsAdmin=loaded.isAdmin===true;
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
       window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;
+      window.crmERacuniCatalogConfigured=loaded.eracuniCatalogConfigured===true;
       window.crmAccount=loaded.account;
       window.crmGoogleSsoConfigured=loaded.googleSsoConfigured===true;
       window.crmGoogleSsoLinked=loaded.googleSsoLinked===true;
       window.crmSellerNames=loaded.sellerNames || {};
       window.crmBuildInfo=loaded.buildInfo;
+      window.crmDemo=loaded.demo;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
-      const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ').filter(Boolean);
+      const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ')
+        .filter(src=>src&&(loaded.bundledCatalog!==false||src.split('?')[0]!=='catalog-data.js'));
       for(const src of sources){
         const preload=document.createElement('link');
         preload.rel='preload';

@@ -40,6 +40,7 @@ before(async () => {
     cwd: new URL('../', import.meta.url),
     env: { DB_BACKEND: 'sqlite', DATA_DIR: directory, PORT: String(port), APP_URL: origin, ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CRM_THEME: 'forest',
       GOOGLE_OAUTH_CLIENT_ID: 'synthetic-browser-client', GOOGLE_OAUTH_CLIENT_SECRET: 'synthetic-browser-secret',
+      ERACUNI_API_USERNAME:'browser-test', ERACUNI_API_TOKEN:'browser-test', ERACUNI_API_SECRET_KEY:'browser-test',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -386,4 +387,46 @@ test('Google account settings links an account that can sign in after logout', a
   await page.locator('.crm-refresh').waitFor();
   await open(page, 'crm/settings');
   await panel.getByRole('link', { name: 'Manage Google sign-in' }).waitFor();
+});
+
+test('e-računi catalog is committed only after reviewing the import', async t => {
+  const page = await signedInPage(t,'hr',1280);
+  const fields = Object.entries({productCode:'000099',name:'Ogledni ERP artikl',status:'inactive',unit:'kom',grossPrice:'9.85',barCode:'090909'})
+    .map(([name,value])=>({name,value}));
+  await page.route('**/api/admin/e-racuni/catalog', route =>
+    route.fulfill({ json:{result:'ready',products:[fields]} }));
+  await open(page,'crm/products');
+  await page.getByText('Upravljanje katalogom',{exact:true}).click();
+  const imports = page.getByRole('heading',{name:'Uvoz i nadopuna proizvoda'});
+  await imports.waitFor();
+  await page.getByRole('button',{name:'Dohvati iz e-računa'}).click();
+  await page.getByRole('row').filter({hasText:'000099 · Ogledni ERP artikl'}).waitFor();
+  const catalog = async () => {
+    const {state} = await (await page.request.get(origin+'/api/crm/state')).json();
+    return JSON.parse(state.tracto_crm_products_v1 || '[]');
+  };
+  assert.equal((await catalog()).some(product=>product.sku==='000099'),false);
+  await page.getByRole('button',{name:'Potvrdi uvoz valjanih redaka'}).click();
+  await page.getByText('Uvezeno: 1 novih, 0 ažuriranih artikala.',{exact:true}).waitFor();
+  const imported = (await catalog()).find(product=>product.sku==='000099');
+  assert.equal(imported.cat,'uncategorized');
+  assert.equal(imported.price,null);
+  assert.deepEqual(imported.erp,fields);
+});
+
+test('confirmed demo removal keeps accounts and does not seed demo again', async t => {
+  const page = await signedInPage(t,'en',1280);
+  const hideDemo = page.getByRole('button',{name:'Remove demo data'});
+  await hideDemo.waitFor();
+  await hideDemo.click();
+  const dialog = page.getByRole('dialog',{name:'Remove demo data'});
+  await dialog.getByRole('button',{name:'Confirm removal'}).click();
+  await page.waitForFunction(() => window.crmDemo?.enabled === false && window.crmBooting === false);
+  assert.equal(await hideDemo.count(),0);
+  const saved = await (await page.request.get(origin+'/api/crm/state')).json();
+  assert.equal(saved.account.role,'super_admin');
+  assert.equal(JSON.parse(saved.state.tracto_demo_leads).some(record=>record.demoScenario),false);
+  await page.reload();
+  await page.waitForFunction(() => window.crmDemo?.enabled === false && window.crmBooting === false);
+  assert.equal(await hideDemo.count(),0);
 });

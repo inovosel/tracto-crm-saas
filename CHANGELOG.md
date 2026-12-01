@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Nove instance mogu krenuti bez demo podataka ili s oglednim prodajnim tokom.
+  Superadministrator može ukloniti označene ogledne zapise.
+- Katalog iz e-računa dostupan je u pregledu uvoza i sprema se po šifri artikla.
+
 - Odspajanje Google računa ima zasebnu potvrdu. Ponovljeno slanje
   obrasca za povezivanje čuva postojeću vezu i sesije.
 

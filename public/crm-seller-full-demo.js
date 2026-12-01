@@ -1,5 +1,6 @@
 /* Demonstration only: orders and activity history never enter the cloud ledger. */
 (()=>{
+ if (window.crmDemo?.enabled === false) return;
  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
  const t = window.TractoCrmLanguage?.text ?? (label=>label);
  const names=['Demo Auto Sjaj','Demo Pjena Centar','Demo Wash Park','Demo Hotel Jadran','Demo Restoran Val','Demo Gastro Servis','Demo Pumpa Servis','Demo Aqua Tehnika','Demo Čistoća Plus','Demo Mikro Clean'];
