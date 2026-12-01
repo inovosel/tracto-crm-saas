@@ -2,6 +2,10 @@
 
 ## U pripremi
 
+- Provjera u pregledniku pokriva dodavanje prodavatelja, vidljivost
+  poslovnih podataka za obje uloge i opoziv sesija nakon promjene
+  lozinke ili deaktivacije računa.
+
 - GitHub Actions ima provjere sučelja u Chromiumu za uske zaslone,
   navigaciju i fokus tipkovnicom te pomicanje širokih tablica.
 

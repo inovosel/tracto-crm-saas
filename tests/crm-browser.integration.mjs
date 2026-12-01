@@ -61,7 +61,7 @@ after(async () => {
   }
 });
 
-async function signedInPage(t, language, width) {
+async function signedInPage(t, language, width, account = { email, password }) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
   t.after(() => context.close());
   await context.route('**/*', route => {
@@ -79,8 +79,8 @@ async function signedInPage(t, language, width) {
   page.setDefaultTimeout(7500);
   await page.goto(origin + '/login');
   await page.locator('#crm-language').selectOption(language);
-  await page.locator('input[name=email]').fill(email);
-  await page.locator('input[name=password]').fill(password);
+  await page.locator('input[name=email]').fill(account.email);
+  await page.locator('input[name=password]').fill(account.password);
   await page.locator('#crm-login-form').getByRole('button').click();
   await page.locator('.crm-refresh').waitFor();
   assert.equal(await page.locator('.crm-refresh').getAttribute('lang'), language);
@@ -160,4 +160,46 @@ test('Keyboard can scroll a wide table and skips the scroll area when it fits', 
     const el = document.querySelector('.tabidoo-table .tablewrap');
     return el.scrollWidth <= el.clientWidth && !el.hasAttribute('tabindex');
   });
+});
+
+test('Super administrator manages seller access while both roles can open business records', async t => {
+  const account = { email: 'browser-seller@example.test', password: randomBytes(24).toString('hex') };
+  const admin = await signedInPage(t, 'en', 1280);
+  await open(admin, 'crm/directory');
+  await admin.getByText('Ogledna tvrtka', { exact: true }).waitFor();
+  await open(admin, 'crm/admin');
+  await admin.getByText('Seller accounts', { exact: true }).click();
+
+  const add = admin.locator('#seller-accounts-panel form');
+  await add.getByLabel('Full name').fill('Browser Seller');
+  await add.getByLabel('Email', { exact: true }).fill(account.email);
+  await add.getByLabel('Initial password').fill(account.password);
+  await add.getByRole('button', { name: 'Add seller' }).click();
+  const edit = admin.getByRole('button', { name: 'Edit account: Browser Seller' });
+  await edit.waitFor();
+
+  const seller = await signedInPage(t, 'en', 1280, account);
+  await open(seller, 'crm/directory');
+  await seller.getByText('Ogledna tvrtka', { exact: true }).waitFor();
+  await open(seller, 'crm/admin');
+  assert.equal(await seller.locator('#seller-accounts-panel, [data-account-activity]').count(), 0);
+
+  const dialog = admin.getByRole('dialog', { name: 'Edit seller account' });
+  const newPassword = randomBytes(24).toString('hex');
+  await edit.click();
+  await dialog.getByLabel('New password (optional)', { exact: true }).fill(newPassword);
+  await dialog.getByRole('button', { name: 'Save account' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await seller.reload();
+  assert.equal(new URL(seller.url()).pathname, '/login', 'The previous session must redirect to login');
+  await seller.locator('#crm-login-form').waitFor();
+
+  const newSession = await signedInPage(t, 'en', 1280, { ...account, password: newPassword });
+  await edit.click();
+  await dialog.getByRole('checkbox', { name: 'Active account' }).uncheck();
+  await dialog.getByRole('button', { name: 'Save account' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await newSession.reload();
+  assert.equal(new URL(newSession.url()).pathname, '/login', 'The deactivated session must redirect to login');
+  await newSession.locator('#crm-login-form').waitFor();
 });
