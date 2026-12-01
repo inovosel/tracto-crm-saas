@@ -1,6 +1,18 @@
 (() => {
   const mobile = matchMedia('(max-width: 760px)');
-  let destination;
+  function focusPage() {
+    const route = location.hash;
+    if (!/^#crm(?:\/|$)/.test(route)) return;
+    requestAnimationFrame(()=>{
+      if (location.hash!==route || document.querySelector('dialog[open]')) return;
+      const target = document.querySelector('#crm-main h1') || document.getElementById('crm-main');
+      if (!target) return;
+      target.tabIndex = -1;
+      target.focus({preventScroll:true});
+    });
+  }
+
+  window.TractoCrmNavigation = { focusPage };
 
   document.addEventListener('click',event=>{
     if (event.target.closest('[data-crm-skip]')) {
@@ -35,21 +47,12 @@
 
     const link = event.target.closest('a[href^="#crm"]');
     if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
-    if(link.hash!==location.hash) destination = link.hash;
     dialog.close();
   });
 
   window.addEventListener('hashchange',()=>{
-    const focusDestination = location.hash===destination;
-    destination = undefined;
-    const dialog = document.querySelector('.crm-nav-dialog[open]');
-    dialog?.close();
-    if(focusDestination) requestAnimationFrame(()=>{
-      const target = document.querySelector('.crmcontent h1')||document.querySelector('.crmcontent');
-      if(!target) return;
-      target.tabIndex = -1;
-      target.focus({preventScroll:true});
-    });
+    document.querySelector('.crm-nav-dialog[open]')?.close();
+    focusPage();
   });
 
   mobile.addEventListener('change',()=>{

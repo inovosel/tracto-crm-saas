@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Pri prelasku na drugu CRM stranicu fokus prelazi na glavni naslov.
+  Pravilo vrijedi za izbornike, globalnu pretragu i povijest preglednika.
+
 - Tipkovnicom se može preskočiti navigacija i prijeći na sadržaj. CRM
   dijalozi zadržavaju fokus i vraćaju ga na kontrolu koja ih je otvorila.
 

@@ -153,6 +153,10 @@
   outline: 2px solid var(--crm-theme-focus,#3379bd);
   outline-offset: -2px;
 }
+#crm-main h1[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--crm-theme-focus,#3379bd);
+  outline-offset: 3px;
+}
 .crm-overlay-dialog {
   position: fixed;
   inset: 0;

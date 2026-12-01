@@ -107,15 +107,9 @@
   }
 
   function navigate(hash, go) {
-    const focusMain = () => requestAnimationFrame(()=>{
-      const heading = document.querySelector('.crmcontent h1');
-      if (!heading) return;
-      heading.tabIndex = -1;
-      heading.focus({preventScroll:true});
-    });
-    if (location.hash!==hash) window.addEventListener('hashchange',focusMain,{once:true});
-    else focusMain();
+    const samePage = location.hash===hash;
     go();
+    if (samePage) window.TractoCrmNavigation.focusPage();
   }
 
   function openResult(entry) {
