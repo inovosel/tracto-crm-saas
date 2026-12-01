@@ -133,3 +133,39 @@
     min-height: 44px;
   }
 }
+
+.crm-skip-link {
+  position: fixed;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 90;
+  padding: .75rem 1rem;
+  background: #102439;
+  color: #fff;
+  border-radius: .5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.crm-skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+#crm-main:focus-visible {
+  outline: 2px solid var(--crm-theme-focus,#3379bd);
+  outline-offset: -2px;
+}
+.crm-overlay-dialog {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.crm-overlay-dialog::backdrop {
+  background: transparent;
+}

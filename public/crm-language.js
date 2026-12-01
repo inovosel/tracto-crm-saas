@@ -32,6 +32,7 @@
     'Novi potencijalni kupac': 'New prospect',
     'Izbornik': 'Menu',
     'CRM izbornik': 'CRM navigation',
+    'Preskoči na glavni sadržaj': 'Skip to main content',
     'Zatvori': 'Close',
     'Zatvori izbornik': 'Close navigation',
     'IMENIK · IZVAN PRODAJNOG LIJEVKA': 'CONTACT DIRECTORY · OUTSIDE THE PIPELINE',

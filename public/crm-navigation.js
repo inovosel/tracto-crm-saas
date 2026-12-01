@@ -3,6 +3,11 @@
   let destination;
 
   document.addEventListener('click',event=>{
+    if (event.target.closest('[data-crm-skip]')) {
+      event.preventDefault();
+      document.getElementById('crm-main').focus();
+      return;
+    }
     const trigger = event.target.closest('[data-crm-nav-open]');
     if(trigger) {
       const layout = trigger.closest('.crm-refresh');

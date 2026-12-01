@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Tipkovnicom se može preskočiti navigacija i prijeći na sadržaj. CRM
+  dijalozi zadržavaju fokus i vraćaju ga na kontrolu koja ih je otvorila.
+
 - Englesko sučelje prošireno je na prijavu i odjavu, nadzorne ploče,
   karte i izvještaje, imenik i kartice partnera, kvalifikaciju, prodajne
   obrasce i ponude za ispis, katalog, kampanje i uvoze.

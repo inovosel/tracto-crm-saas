@@ -58,6 +58,7 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Proširiti englesko sučelje na prijavu, prodajne dokumente, nadzorne
   ploče, karte, imenik, kartice partnera, kvalifikaciju, katalog, kampanje
   i uvoze. Provjeriti obje jezične postavke na glavnim CRM putanjama.
+- [x] Dodati prečac na sadržaj i provjeriti fokus CRM dijaloga tipkovnicom.
 
 ## Provjere privatnosti prije produkcije
 

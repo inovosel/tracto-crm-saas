@@ -152,8 +152,34 @@ function renderSettings(){
 }
 function renderCampaigns(){return heading(crmText('Kampanje i akcije'),crmText('Planiranje ponude po brendu i segmentu.'),'campaign',crmText('Nova kampanja'))+crmUi`<section class="card"><span class="pill blue">Ogledna kampanja</span><h2 style="margin:15px 0;font-size:22px">Pripremite autopraonicu za sezonu</h2><p class="note">TracLab · aktivna pjena i prateća pomagala · ciljana skupina: autopraonice</p><div class="buttons"><a class="btn blue" href="#crm/leads">Odaberi kupce →</a><a class="btn soft" href="#catalog/auto">Pregled proizvoda</a></div><p class="note">Kampanja je primjer. Slanje poruka i stvarni popusti nisu aktivirani.</p></section>`}
 function render(){selectCatalogLanguage();closeOverlay();const hash=/^#crm(?:\/|$)/.test(location.hash)?location.hash:'#crm';if(hash.startsWith('#crm')){const route=hash.slice(1);let inner=route==='crm'?dashboard():route==='crm/calls'?renderLeads(true):route==='crm/leads'?renderLeads():route==='crm/orders'?renderOrders():route==='crm/qualification'?renderQualification():route==='crm/settings'?renderSettings():route==='crm/products'?heading(crmText('Proizvodi i brendovi'),crmText('Katalog proizvoda s tracto.hr'),'neworder',crmText('Nova narudžba'))+renderCrmCatalog():renderCampaigns();$('#app').innerHTML=crmShell(inner);document.title='TRACTO CRM — '+crmText(crmNav.find(n=>'#'+n[0]===hash)?.[2]||'Pregled')}else{$('#app').innerHTML=hash.startsWith('#catalog')?renderCatalog():renderHome();document.title='TRACTO — Profesionalna rješenja za čistoću';if(hash==='#home-brands')setTimeout(()=>$('#brands')?.scrollIntoView({behavior:'smooth'}),10);const video=$('#hero-video');if(video&&matchMedia('(prefers-reduced-motion: reduce)').matches){video.pause();const b=$('[data-action="video"]');if(b){b.textContent='▶';b.setAttribute('aria-label','Pokreni video')}}}translateShopUI($('#app'));if(isEnglishShop())document.title='TRACTO — Professional cleaning solutions';document.querySelector('meta[name=description]').content=isEnglishShop()?'Professional car wash chemicals, HoReCa cleaning products, spare parts and accessories. Tracto webshop and CRM preview.':'Probna verzija Tracto webshopa i CRM-a. Rješenja za autopraonice, HoReCa, rezervni dijelovi i pomagala za čišćenje.';window.scrollTo(0,0)}
-function openOverlay(title,body,center=false){$('#overlay').lang=isEnglishShop()?'en':window.TractoCrmLanguage?.current()||'hr';$('#overlay').innerHTML=crmUi`<div class="scrim ${center?'modalcenter':''}"><section class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="drawerhead"><h2>${title}</h2><button class="close" data-action="close" aria-label="Zatvori">×</button></div>${body}</section></div>`;document.body.style.overflow='hidden';translateShopUI($('#overlay'));setTimeout(()=>$('#overlay .close')?.focus(),0)}
-function closeOverlay(){$('#overlay').innerHTML='';document.body.style.overflow=''}
+let overlayOverflow;
+function openOverlay(title,body,center=false) {
+ const dialog=$('#crm-overlay-dialog');
+ const notifications=$('#crm-global-notifications');
+ dialog.lang=isEnglishShop()?'en':window.TractoCrmLanguage?.current()||'hr';
+ dialog.setAttribute('aria-label',title);
+ dialog.innerHTML=crmUi`<div class="scrim ${center?'modalcenter':''}">
+   <section class="drawer"><div class="drawerhead"><h2>${title}</h2>
+   <button type="button" class="close" data-action="close" aria-label="Zatvori" autofocus>×</button></div>${body}</section></div>`;
+ if (notifications) dialog.append(notifications);
+ translateShopUI(dialog);
+ if (dialog.open) {
+   dialog.querySelector('.close').focus({preventScroll:true});
+ } else {
+   overlayOverflow=document.body.style.overflow;
+   document.body.style.overflow='hidden';
+   dialog.showModal();
+ }
+}
+function closeOverlay() {
+ const dialog=$('#crm-overlay-dialog');
+ if (!dialog.open) return;
+ dialog.close();
+ const notifications=dialog.querySelector('#crm-global-notifications');
+ if (notifications) $('#crm-global-search').after(notifications);
+ dialog.replaceChildren();
+ document.body.style.overflow=overlayOverflow;
+}
 function addCart(id,qty=1){const chosen=findProduct(id);if(!chosen||chosen.price==null){showProduct(id);return;}const item=cart.find(c=>c.id===id);if(item)item.qty+=qty;else cart.push({id,qty});save();document.querySelectorAll('.count').forEach(c=>c.textContent=cartCount());toast(crmText('Proizvod je dodan u košaricu'))}
 function cartTotal(){return cart.reduce((s,c)=>s+findProduct(c.id).price*c.qty,0)}
 function showCart(){openOverlay('Vaša košarica',cart.length?`${cart.map(c=>{let p=findProduct(c.id);return `<div class="cartitem"><img src="assets/${p.img}" alt=""><div><h3>${p.name}</h3><small>${esc(p.sku||'')} · ${money(p.price)}</small><div class="qty"><button data-action="qty" data-id="${p.id}" data-delta="-1" aria-label="Smanji količinu">−</button><span>${c.qty}</span><button data-action="qty" data-id="${p.id}" data-delta="1" aria-label="Povećaj količinu">+</button></div></div></div>`}).join('')}<div class="total"><span>Ukupno prema cijenama s weba</span><span>${money(cartTotal())}</span></div><button class="btn dark full" data-action="checkout">Izradi oglednu narudžbu →</button><p class="note">Probna košarica. Nema plaćanja ni slanja stvarne narudžbe.</p>`:'<p class="empty">Košarica je prazna.</p><a class="btn full" href="#catalog">Istraži proizvode →</a>')}
@@ -239,5 +265,8 @@ function crmNormalizeSearch(value){
   return String(value??'').normalize('NFD').toLocaleLowerCase('hr').replace(/\p{M}/gu,'').replace(/đ/g,'d');
 }
 document.addEventListener('submit',e=>{const f=e.target;if(!f.id)return;e.preventDefault();const d=Object.fromEntries(new FormData(f));if(f.id==='shopsearch'){catalogPage=1;catalogBrand='all';catalogSub='all';search=d.q.trim();if(location.hash==='#catalog')crmRequestRender();else location.hash='#catalog'}if(f.id==='crmsearch')searchCrmLeads(d.q);if(f.id==='checkout'){if(!cart.length)return;const o=addOrder(d.customer,cart,'Webshop');cart=[];save();crmRequestRender();openOverlay(crmText('Narudžba je spremljena'),crmUi`<div class="successbox"><strong>${o.id}</strong><br>${esc(o.customer)} · ${money(o.total)} prema cijenama s weba<br>Ogledna narudžba dostupna je u CRM-u.</div><p class="note">Ništa nije poslano u e-racune i nema obveze plaćanja.</p><a href="#crm/orders" class="btn full">Otvori narudžbe u CRM-u →</a>`,true)}if(f.id==='newlead'){let profile;try{profile=crmReadLeadProfile(d)}catch(error){toast(error.message);return}const {primaryInterest,secondaryInterest,activity1,activity2,activity3,annualPlan,...details}=d;leads.unshift({id:Date.now(),salesProcessOpenedAt:TractoPurchasePriority.today(),...details,...profile,priority:'Visok',reason:'Novi potencijalni kupac · prvi kontakt',status:'Novi',last:'Bez kontakta',revenue:0,qualified:0,history:['Potencijalni kupac dodan u probnom CRM-u']});save();location.hash='#crm/leads';crmRequestRender();toast(crmText('Potencijalni kupac je spremljen u probnu bazu'))}if(f.id==='neworder'){const items=orderDraft.filter(x=>x.qty>0);if(!items.length){toast(crmText('Unesite količinu barem jednog proizvoda'));return}const customer=leads.find(l=>String(l.id)===d.customer);if(!customer){toast(crmText('Odaberite kupca ili potencijalnog kupca za narudžbu.'));return}const o=addOrder(customer.name,items,'CRM',customer.id);location.hash='#crm/orders';crmRequestRender();toast(crmUi`${o.id} spremljena`)}if(f.id==='rules'){rules={callDays:Number(d.callDays),quoteDays:Number(d.quoteDays),newDays:Number(d.newDays)};save();toast(window.TractoCrmLanguage.text('Intervali spremljeni za buduću automatiku'))}if(f.id==='b2b'){leads.unshift({id:Date.now(),name:d.company,person:d.person,segment:d.segment,region:'Nije uneseno',priority:'Visok',reason:'Novi B2B upit iz webshopa',status:'Novi',last:'Bez kontakta',phone:'Nije uneseno',email:d.email,revenue:0,qualified:25,history:['Ogledni B2B upit iz webshopa']});save();openOverlay(crmText('Upit je spremljen'),crmUi`<div class="successbox">${esc(d.company)} je dodan među potencijalne kupce u probnom CRM-u.</div><p class="note">Ovo je probni unos. Upit nije poslan e-mailom.</p><a href="#crm/leads" class="btn full">Pogledaj potencijalne kupce →</a>`,true)}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOverlay()});
+$('#crm-overlay-dialog').addEventListener('cancel',event=>{
+  event.preventDefault();
+  closeOverlay();
+});
 window.addEventListener('hashchange',()=>{if(!/^#crm(?:\/|$)/.test(location.hash))history.replaceState(null,'','#crm');catalogPage=1;catalogBrand='all';catalogSub='all';render()});crmRequestRender();
