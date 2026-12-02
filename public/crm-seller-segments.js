@@ -1,5 +1,7 @@
 /* Show confirmed ownership and classification without rewriting the import. */
 (() => {
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+ const t = window.TractoCrmLanguage?.text ?? (label=>label);
   const {groups}=window.TractoCustomerGroups;
   const normalize = value => String(value??'').normalize('NFC').trim().toLocaleLowerCase('hr').replace(/\s+/gu,' ');
   const segments = Object.entries(groups).flatMap(([program,{sections}])=>
@@ -40,12 +42,12 @@
   }
 
   function recordTable(records,review=false) {
-    return `<div class="tablewrap"><table><thead><tr>
+    return ui`<div class="tablewrap"><table><thead><tr>
       <th scope="col">Potencijalni kupac</th><th scope="col">Mjesto / regija</th><th scope="col">Sljedeći kontakt</th>
-      ${review?'<th scope="col">Dodjela</th>':''}</tr></thead><tbody>
-      ${records.map(({record,segment})=>`<tr><td><a class="companylink" href="#crm/partner/${esc(record.id)}">${esc(record.name)}</a></td>
+      ${review?ui`<th scope="col">Dodjela</th>`:''}</tr></thead><tbody>
+      ${records.map(({record,segment})=>ui`<tr><td><a class="companylink" href="#crm/partner/${esc(record.id)}">${esc(record.name)}</a></td>
         <td>${esc(record.region||'—')}</td><td>${dateText(record.nextDate)}</td>
-        ${review?`<td><small>${esc(owner(record)||'Bez vlasnika')} · ${esc(segment?.label||'Segment za provjeru')}</small>
+        ${review?ui`<td><small>${esc(owner(record)||t('Bez vlasnika'))} · ${esc(segment?.label||t('Segment za provjeru'))}</small>
           <button type="button" class="btn soft small" data-segment-review="${esc(record.id)}">Uredi dodjelu</button></td>`:''}</tr>`).join('')}
       </tbody></table></div>`;
   }
@@ -59,19 +61,19 @@
       grouped.set(entry.segment,bucket);
     }
     const total = [...grouped.values()].reduce((count,bucket)=>count+bucket.length,0);
-    return `<section class="card partner-card-section crm-seller-segments" aria-label="Potencijalni kupci po segmentima">
+    return ui`<section class="card partner-card-section crm-seller-segments" aria-label="Potencijalni kupci po segmentima">
       <div class="crm-segment-head"><div><h2>Potencijalni kupci po segmentima</h2>
       <p>${esc(seller.name)} · ${total} zapisa s potvrđenim segmentom</p></div>
-      ${window.crmIsAdmin?'<a class="btn soft small" href="#crm/sales">Pregled dodjela →</a>':''}</div>
+      ${window.crmIsAdmin?ui`<a class="btn soft small" href="#crm/sales">Pregled dodjela →</a>`:''}</div>
       <div class="crm-segment-grid">${Object.entries(groups).map(([program,{label,sections}])=>{
         const programSegments=segments.filter(segment=>segment.program===program);
         const count=programSegments.reduce((sum,segment)=>sum+(grouped.get(segment)?.length||0),0);
-        return `<details class="crm-segment-program" ${count?'open':''}><summary>${esc(label)} <b>${count}</b></summary>
-          ${Object.entries(sections).map(([section,labels])=>`<div class="crm-segment-section"><h3>${esc(section)}</h3>
+        return ui`<details class="crm-segment-program" ${count?'open':''}><summary>${esc(t(label))} <b>${count}</b></summary>
+          ${Object.entries(sections).map(([section,labels])=>ui`<div class="crm-segment-section"><h3>${esc(section)}</h3>
             ${labels.map(label=>{
               const bucket=grouped.get(programSegments.find(segment=>segment.label===label))||[];
-              return `<details class="crm-segment-group"><summary>${esc(label)} <b>${bucket.length}</b></summary>
-                ${bucket.length?recordTable(bucket):'<p class="note">Nema dodijeljenih potencijalnih kupaca u ovom segmentu.</p>'}</details>`;
+              return ui`<details class="crm-segment-group"><summary>${esc(t(label))} <b>${bucket.length}</b></summary>
+                ${bucket.length?recordTable(bucket):ui`<p class="note">Nema dodijeljenih potencijalnih kupaca u ovom segmentu.</p>`}</details>`;
             }).join('')}</div>`).join('')}</details>`;
       }).join('')}</div>
     </section>`;
@@ -80,11 +82,11 @@
   window.crmSegmentOverview = (sellers,records) => {
     const prospects = entries(records);
     const review = prospects.filter(({record,segment})=>!owner(record)||!segment);
-    return `<section class="card partner-card-section crm-seller-segments"><h2>Prodavatelji i segmenti</h2>
+    return ui`<section class="card partner-card-section crm-seller-segments"><h2>Prodavatelji i segmenti</h2>
       <p>Otvori pregled prodavatelja za sve prodajne programe i potvrđene dodjele.</p>
-      <div class="crm-segment-grid">${sellers.map(seller=>`<a class="crm-segment-program" href="#crm/sales/${seller.id}">
+      <div class="crm-segment-grid">${sellers.map(seller=>ui`<a class="crm-segment-program" href="#crm/sales/${seller.id}">
         <strong>${esc(seller.name)}</strong> <b>${prospects.filter(({record,segment})=>segment&&TractoBrandOwners.assigned(record,seller.id)).length}</b></a>`).join('')}</div>
-      ${window.crmIsAdmin&&review.length?`<details class="crm-segment-review"><summary>Za provjeru · ${review.length}</summary>
+      ${window.crmIsAdmin&&review.length?ui`<details class="crm-segment-review"><summary>Za provjeru · ${review.length}</summary>
         <p>Ovi zapisi trebaju potvrdu segmenta ili vlasnika prije prikaza u segmentu prodavatelja.</p>${recordTable(review,true)}</details>`:''}
     </section>`;
   };
@@ -95,7 +97,7 @@
     const record=leads.find(item=>String(item.id)===button.dataset.segmentReview && crmStage(item)==='lead');
     if (!record) return;
     const segment=classification(record);
-    openOverlay('Potvrdi prodavatelja i segment',`<p class="note">${esc(record.name)}</p>
+    openOverlay(t('Potvrdi prodavatelja i segment'),ui`<p class="note">${esc(record.name)}</p>
       <form id="crm-segment-review" data-id="${esc(record.id)}">
       <label class="field">Vlasnik zapisa<select name="sellerId" required><option value="">Odaberi prodavatelja</option>
       ${crmSellerOptions(record.sellerId)}</select></label>
@@ -117,7 +119,7 @@
     crmStore.setItem('tracto_demo_leads',JSON.stringify(updated));
     leads=updated;
     crmRequestRender();
-    toast('Prodavatelj i segment su spremljeni.');
+    toast(t('Prodavatelj i segment su spremljeni.'));
   });
 
   if (location.hash.startsWith('#crm/sales')) crmRequestRender();

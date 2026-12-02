@@ -1,21 +1,357 @@
 # TRACTO CRM — samostalna testna verzija
 
-Izvorni statički CRM iz dostavljenog ZIP-a, novi Node.js 22 server i vlastita SQLite baza. Nema ChatGPT prijave, Cloudflare baze ni npm instalacije. Testna verzija ima jednog administratora; Google OAuth, zaposleničke ovlasti, Gmail i e-računi nisu implementirani. Ne koristiti kao produkcijski sustav bez dodatne provjere.
+Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. Zadano se koristi SQLite, uz opcionalni PostgreSQL. Super administrator upravlja lokalnim računima prodavatelja. Dostupna je pripremna provjera veze s e-računima. Google prijava opcionalno se povezuje s postojećim CRM računima. Gmail ostaje otvorena stavka plana.
 
 ## Pokretanje
 1. Instaliraj Docker s Compose dodatkom ili Node.js 22.13+.
 2. Kopiraj `.env.example` u `.env`. Postavi svoj e-mail i jedinstvenu jaku lozinku (najmanje 12 znakova). APP_URL ostavi za lokalni test.
-3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs`.
+3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs` za SQLite.
 4. Otvori http://localhost:8080 i prijavi se. Lozinka se pohranjuje kao scrypt hash; varijable služe za stvaranje prvog računa, ne mijenjaju postojeću lozinku.
 
+## Računi prodavatelja
+
+Prvi račun je super administrator. Nakon prijave otvori **Admin → Računi
+prodavatelja**. Ondje možeš dodati račun, urediti ime, e-mail ili lozinku te
+deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
+istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
+
+Deaktivacija, promjena e-maila i postavljanje nove lozinke poništavaju
+aktivne sesije tog prodavatelja. Super administrator može povezati račun s
+jednim od četiri postojeća prodajna profila. Povezani prodavatelj u
+korisničkom računu ima prečac **Moj prodajni dan**. Deaktivacija zadržava
+vezu s profilom. Za prijenos najprije odaberi **Bez prodajnog profila** na
+prethodnom računu, a zatim poveži novi račun. Pristup poslovnim podacima,
+dodjele i povijest zapisa ostaju isti.
+
+Prije nadogradnje napravi konzistentnu kopiju SQLite baze. Instalacije sa
+starom shemom zadržavaju postojeće vjerodajnice. Ako stara shema sadrži više
+računa, `ADMIN_EMAIL` mora identificirati postojeći račun koji postaje super
+administrator.
+
+## Globalna pretraga
+
+Otvori **Pretraži CRM** u zaglavlju ili pritisni **Ctrl+K** / **⌘K**.
+Traži po nazivu kupca ili kontakta, šifri artikla odnosno broju narudžbe
+ili ponude. Strelicama prelazi između rezultata, Enter ih otvara, a Escape
+zatvara prozor. Prikazuje se najviše pet rezultata po skupini.
+Za postojeće filtriranje popisa odaberi **Otvori popis potencijalnih kupaca**.
+
+## Izvoz kataloga u Excel i CSV
+
+U **Proizvodi → Izvoz artikala** odaberi **Preuzmi Excel** ili
+**Preuzmi CSV**. Datoteka uključuje sve proizvode koji odgovaraju
+trenutačnoj pretrazi i filtrima. Svaka varijanta ima svoj redak.
+Excel čuva šifre kao tekst i cijene kao brojeve. CSV koristi UTF-8 i
+točku sa zarezom kao razdjelnik. Pri ponovnom uvozu pregledaj predložene
+promjene u odjeljku **Upravljanje katalogom**.
+U **Admin → Povijest izvoza** super administrator vidi potvrđene izvoze
+kataloga s formatom i brojem izvezenih redaka varijanti.
+
+## Izvoz partnera u Excel i CSV
+
+Na popisima **Potencijalni kupci** i **Kupci** te u popisu **Tvrtke i
+partneri** iz Tabidoo imenika odaberi **Izvoz partnera**. Datoteka obuhvaća
+sve rezultate trenutačnih filtara, uključujući ostale stranice popisa.
+Sadrži poslovne i kontaktne podatke, uključujući OIB i telefon kao tekst.
+Sažetak izvoza vidljiv je super administratoru u **Povijesti izvoza**.
+
+## Izvoz narudžbi i ponuda u Excel i CSV
+
+U **Prodaja i narudžbe → Izvoz narudžbi** ili **Ponude kupcima → Izvoz ponuda**
+preuzmi filtrirani popis. Stupci sadrže broj dokumenta, naziv kupca, datum,
+neto iznos, status i dostupnu referencu u e-računima. Stari ogledni i
+webshop dokumenti dostupni su u zasebnom povijesnom odjeljku. Datoteke se
+pripremaju u pregledniku. **Povijest izvoza** super administratoru prikazuje
+račun, vrijeme, vrstu, format i broj redaka koji prijavljuje preglednik.
+Ako poslužitelj ne potvrdi evidenciju, CRM to prikazuje uz preuzimanje.
+
+## Oznaka instalirane izrade
+
+U **Korisničkom računu** prikazana je skraćena oznaka izrade. Izračunava se
+iz aplikacijskih datoteka u Docker slici. Skripta za odvojene instance
+dodaje i Git reviziju kad se gradi iz čiste radne kopije. Pokretanje
+Node.js poslužitelja iz izvornog direktorija prikazuje oznaku radne kopije.
+
+Cijeli identifikator za imenovanu instancu dostupan je iz kontejnera.
+
+```sh
+scripts/compose-instance.sh tracto /srv/tracto/tracto exec -T crm cat /app/build-info.json
+```
+
 ## Vlastiti server
+
+Za više instalacija na istom VPS-u koristi [upute za odvojene Compose instance](docs/instalacije-na-vps-u.md).
+
 Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0.1:8080 i APP_URL na točan javni HTTPS origin. Ponovno pokreni kontejner. Ne izlaži HTTP port internetu. Ograniči pristup serveru i .env datoteci.
+
+## Google prijava
+
+1. U projektu otvori **Google Auth Platform**. Uredi **Branding** i
+   **Audience**. Google Workspace organizacija može koristiti **Internal**.
+   Za lokalnu probu s postavkom **External** dodaj svoj račun među testne
+   korisnike. Pogledaj [Googleove upute](https://support.google.com/cloud/answer/15544987?hl=en).
+2. U **Clients** izradi klijent vrste **Web application**. U
+   **Authorized redirect URIs** dodaj `APP_URL` s putanjom
+   `/auth/google/callback`. Primjeri su
+   `http://localhost:18095/auth/google/callback` i
+   `https://crm.example.com/auth/google/callback`. Na serveru koristi HTTPS.
+3. U privatni `.env` upiši `GOOGLE_OAUTH_CLIENT_ID` i
+   `GOOGLE_OAUTH_CLIENT_SECRET` pa ponovno pokreni CRM s istim volumenom.
+4. Prijavi se postojećim CRM podacima, otvori **Postavke → Google prijava**,
+   potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.
+   Nakon povezivanja možeš koristiti tipku za Google prijavu.
+
+CRM koristi samo opsege `openid email`. U bazi čuva sažetak Googleova
+identifikatora radi prepoznavanja računa. Događaji povezivanja i
+odspajanja vidljivi su u povijesti korisničkih računa. Deaktivacija ili
+administratorska promjena e-maila ili lozinke prodavatelja odspaja
+Google račun i opoziva sesije. Prijava CRM lozinkom ostaje dostupna.
+Google klijent i odobrenja uređuju se odvojeno za svaku instalaciju.
+U obavijesti o privatnosti opiši Google prijavu i obradu identifikatora.
+Pristupni zapisi reverznog proxyja za callback trebaju izostaviti query string.
+
+## Provjera veze s e-računima
+
+U privatnu `.env` datoteku servera unesi `ERACUNI_API_USERNAME`,
+`ERACUNI_API_SECRET_KEY`, organizacijski `ERACUNI_API_TOKEN` i
+`ERACUNI_PROBE_PRODUCT_CODE`. Za provjeru koristi API račun s pravom
+čitanja artikala i šifru postojećeg artikla na odobrenom testnom
+računu. Vrijednosti ostaju na poslužitelju.
+
+Nakon ponovnog stvaranja CRM kontejnera kao super administrator otvori
+**Postavke → e-računi → Provjeri vezu s e-računima**. Ista je provjera
+dostupna u Adminu. Provjera poziva
+`ProductGetByCode` i u sučelje vraća samo ishod. Prijenos narudžbi u
+e-račune zasad ostaje isključen. [Službena referenca Product API-ja](https://e-racuni.com/Croatian/WikiPage?page=WS+API+Product&lang=Croatian&action=print)
+
+U **Prodaja i narudžbe** otvori spremljeni nacrt i odaberi **Provjeri
+podatke za e-račune**. CRM provjerava podatke kupca, šifre stavki,
+količine i neto cijene u spremljenom nacrtu. Ova provjera ostaje unutar
+CRM-a i ne potvrđuje postojanje artikala u e-računima.
+
+Uz pojedinu stavku odaberi **Provjeri šifru** za provjeru u katalogu
+e-računa. CRM čita šifru iz spremljenog nacrta i šalje je na
+`ProductGetByCode`. Rezultat pokazuje postoji li artikl i je li označen
+kao neaktivan. Podaci kupca, količine i cijene ostaju u CRM-u.
+
+Odaberi **Provjeri sve šifre** za uzastopnu provjeru stavki spremljenog
+nacrta. Rezultat se prikazuje uz svaku stavku. **Zaustavi provjeru**
+prekida daljnje provjere i ostavlja već prikazane rezultate. Zadnji
+rezultat i vrijeme provjere dostupni su i pri ponovnom otvaranju nacrta
+dok je stranica učitana. **Provjeri preostale šifre** obuhvaća sporne i
+neprovjerene stavke.
+
+## Uvoz kataloga iz e-računa
+
+Uz postavljene API vjerodajnice superadministrator može otvoriti
+**Proizvodi → Upravljanje katalogom → Dohvati iz e-računa**.
+CRM poziva `ProductList` bez filtera i prikazuje pregled prije potvrde.
+Artikle povezuje prema šifri, zadržava vodeće nule i u istom uvozu
+bilježi dodane i ažurirane artikle. Novi ERP artikli pojavljuju se u
+skupini **Bez programa**. U detaljima artikla dostupna su sva polja
+iz odgovora `ProductList`.
+
+Polje `grossPrice` ostaje u ERP podacima. Nakon što potvrdiš da odgovara
+tvojoj cijeni bez PDV-a, u pregledu možeš odabrati njegovu primjenu na CRM
+cijenu. Pregled prikazuje nove iznose uz prethodne cijene. Odabir primjenjuje
+samo valjane iznose s valutom EUR i do pet decimala. Ostala polja artikla
+uvoze se i kada iznos ne ispunjava te uvjete. Pregled uvoza ima ograničenje
+od 10.000 artikala i odbija prevelike odgovore.
+
+U detaljima uvezenog artikla superadministrator može odabrati **Uvezi slike
+i privitke iz e-računa**. CRM preuzima PNG, JPEG, WebP i PDF datoteke
+do 5 MiB po datoteci. Postojeća fotografija u CRM-u ima prednost u prikazu.
+Ponovni uvoz iste datoteke ne stvara duplikat. Uvezene datoteke dostupne su
+prijavljenim korisnicima i uključene su u kopiju baze i prijenos na
+PostgreSQL.
+
+Za cijeli prethodno uvezeni katalog otvori **Proizvodi → Upravljanje
+katalogom → Skupni uvoz slika i privitaka**. Uvoz obrađuje jedan artikl
+odjednom dok je kartica otvorena. Gumb **Pauziraj uvoz** zaustavlja uvoz
+nakon trenutačnog artikla. Pri ponovnom pokretanju CRM nastavlja s
+preostalim i neuspjelim artiklima. Nova verzija privitka za već provjeren
+artikl može se dohvatiti iz detalja tog artikla.
+
+U detaljima ERP artikla otvori **Cjenik e-računa**. Superadministrator
+odabire datum i uvozi cjenik u EUR. Prijavljeni korisnici vide zadnji
+uspješno spremljeni cjenik i datum za koji je preuzet. Ako za novi datum
+nema cjenika ili dohvat ne uspije, postojeći cjenik ostaje dostupan.
+Iznosi iz cjenika spremaju se zasebno od CRM prodajne cijene koja se koristi
+u ponudama i narudžbama.
+[Službena referenca za katalog](https://e-racuni.com/Croatian/WikiPage?action=print&lang=Croatian&page=WS+API+Product)
+
+## Pokretanje s PostgreSQL-om
+
+Za novu Docker instancu koristi zaseban Compose projekt. U njegovoj `.env`
+datoteci postavi `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `APP_URL`, `PORT`
+te dvije različite jake lozinke `POSTGRES_PASSWORD` i
+`POSTGRES_ADMIN_PASSWORD`. Prva pripada PostgreSQL ulozi `tracto_app`
+koju koristi CRM. Druga pripada PostgreSQL administratoru. Baza je na
+privatnoj Compose mreži, a podatke čuva u zasebnom volumenu.
+
+```sh
+docker compose -p tracto-pg -f compose.yaml -f compose.postgres.yaml up -d --build --wait
+```
+
+Pokretanje s praznom bazom izradit će prvi CRM račun iz `ADMIN_EMAIL` i
+`ADMIN_PASSWORD`. U postojećoj PostgreSQL bazi nastavljaju vrijediti
+postojeći računi. Za vanjsku bazu koristi `DB_BACKEND=postgres` i
+postavke `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` i `PGPASSWORD`.
+Za PostgreSQL bez Dockera najprije instaliraj zaključane ovisnosti s
+`npm ci --omit=dev --ignore-scripts`. PostgreSQL uloga mora imati ovlast
+stvaranja sheme u praznoj bazi ili biti vlasnik sheme `tracto` iz probnog
+prijenosa. Za bazu izvan privatne mreže konfiguriraj provjereni TLS.
+
+SQLite i PostgreSQL koriste zasebne baze. Za postojeće podatke najprije
+izradi i provjeri kopiju te primijeni postupak probnog prijenosa ispod.
+Ista PostgreSQL uloga treba izvršiti prijenos i pokretati CRM nad
+prenesenom shemom.
 
 ## Podaci
 SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
 
-## Backup
-Za konzistentnu kopiju zaustavi CRM pa kopiraj cijeli data direktorij, uključujući eventualne WAL/SHM datoteke. Docker: `docker compose stop crm`, zatim `docker compose run --rm --no-deps crm tar -C /app/data -czf - . > crm-backup.tar.gz`, zatim `docker compose start crm`. Čuvaj kopiju privatno. Za povrat zaustavi aplikaciju i vrati cijeli direktorij u isti volume uz ispravne dozvole. Ne koristi `docker compose down -v` ako želiš sačuvati podatke.
+U **Postavke → Kopije CRM podataka** preuzmi redovnu JSON kopiju iz baze
+ili kopiju iz preglednika radi oporavka nespremljenih izmjena. Redovni
+izvoz u evidenciji čuva ID računa, vrijeme i reviziju baze. Super
+administrator vidi do 50 posljednjih evidentiranih izvoza u **Povijesti
+izvoza**. Kopija iz preglednika radi i bez veze te se tada ne
+evidentira na serveru.
+
+## Povijest uvoza
+
+U **Admin → Povijest uvoza** super administrator vidi do 50 posljednjih
+potvrđenih uvoza artikala i partnera. Uz račun i vrijeme prikazuju se vrsta
+uvoza, broj dodanih i ažuriranih redaka iz potvrđenog pregleda te nova
+revizija baze. Evidencija sadrži metapodatke bez naziva datoteke i sadržaja
+redaka. Sprema se zajedno s uvezenim podacima i uključena je u kopiju baze
+i prijenos na PostgreSQL.
+
+## SQLite sigurnosna kopija i obnova
+
+Za kopije izrađene rasporedom koristi [postupak obnove po instanci](docs/instalacije-na-vps-u.md#probna-obnova-automatske-kopije).
+
+Kopija se može izraditi dok CRM radi. Sadrži poslovne podatke, račune,
+hashove lozinki i audit, bez aktivnih sesija. Za svaku naredbu na izvoru
+koristi isti Compose projekt i datoteke kojima je instalacija pokrenuta.
+Primjer u nastavku koristi zadani projekt, a za imenovani dodaj `-p IME`.
+
+```sh
+(
+  set -eu
+  umask 077
+  mkdir -p backups
+  backup_dir=$(mktemp -d "./backups/tracto-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+  container_dir=$(docker compose exec -T crm mktemp -d /tmp/tracto-sqlite.XXXXXX)
+  trap 'docker compose exec -T crm rm -f -- "$container_dir/crm.sqlite"; docker compose exec -T crm rmdir -- "$container_dir"' EXIT
+  docker compose exec -T crm node db-backup.mjs create "$container_dir/crm.sqlite"
+  docker compose cp "crm:$container_dir/crm.sqlite" "$backup_dir/crm.sqlite"
+  chmod 600 "$backup_dir/crm.sqlite"
+  printf '%s\n' "$backup_dir/crm.sqlite"
+)
+```
+
+Za probnu obnovu koristi novi Compose projekt i prazan volumen. Primjer
+koristi port `18097`, koji mora biti slobodan. Prije pokretanja obnovljene
+instance izdvoji instalaciju tako da njezin `APP_URL` odgovara tom portu.
+Za test je dovoljna lokalna datoteka `compose.restore.yaml`.
+
+```yaml
+services:
+  crm:
+    environment:
+      PORT: "18097"
+      APP_URL: http://localhost:18097
+```
+
+```sh
+export PORT=18097
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml build crm
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml run --rm --no-deps -T crm sh -c '
+  set -eu
+  umask 077
+  file=$(mktemp)
+  trap "rm -f -- \"\$file\"" EXIT
+  cat > "$file"
+  node db-backup.mjs restore "$file"
+' < ./backups/ODABRANA_KOPIJA/crm.sqlite
+docker compose -p tracto-restore -f compose.yaml -f compose.restore.yaml up -d
+```
+
+Alat odbija obnovu ako u odredišnom volumenu već postoji SQLite baza ili
+njezine pomoćne datoteke. Nakon obnove prijavi se postojećim računom i
+provjeri reprezentativne zapise. `.env` i `instance-data/` čuvaj zasebno
+u šifriranoj pohrani s ograničenim pristupom, kao i kopiju baze. Za
+instalacije bez Dockera koristi `node db-backup.mjs create PUTANJA` ili
+`DATA_DIR=./obnova node db-backup.mjs restore PUTANJA`. Na obnovljenu bazu
+aplikaciju usmjeri vrijednošću `DATA_DIR`.
+
+## PostgreSQL sigurnosna kopija i obnova
+
+U Docker instalaciji alat koristi PostgreSQL klijent iz kontejnera.
+Kopija se izrađuje dok je CRM dostupan. Obuhvaća poslovno stanje, račune,
+hashove lozinki, prodajne profile i audit. Tablica aktivnih sesija u kopiji
+ostaje prazna. `pg_dump` čita konzistentan prikaz baze tijekom rada CRM-a.
+[PostgreSQL 17 dokumentacija za pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
+
+Za izvor koristi identifikator i direktorij postojeće PostgreSQL instance.
+Pripremi privatni direktorij za kopije i odaberi novo ime arhive.
+
+```sh
+umask 077
+mkdir -p backups
+backup_file="./backups/tracto-$(date -u +%Y%m%dT%H%M%SZ).dump"
+scripts/postgres-backup.sh create tracto /srv/tracto/tracto "$backup_file"
+```
+
+Za obnovu pripremi novi direktorij instance s vlastitom `.env` datotekom,
+portom i adresom. Podigni samo PostgreSQL kako bi odredište ostalo prazno
+do obnove. Upotrijebi pouzdanu arhivu izrađenu ovim alatom.
+
+```sh
+scripts/compose-instance.sh tracto-proba /srv/tracto/tracto-proba --postgres up -d --wait postgres
+scripts/postgres-backup.sh restore tracto-proba /srv/tracto/tracto-proba "$backup_file"
+scripts/compose-instance.sh tracto-proba /srv/tracto/tracto-proba --postgres up -d --build --wait
+```
+
+Obnova u jednoj transakciji odbija odredište koje već ima CRM shemu.
+Nakon obnove prijavi se izvornim CRM računom i provjeri poslovne podatke,
+prodajne profile i audit. Postavke `.env`, PostgreSQL lozinke i
+`instance-data/` čuvaju se odvojeno. Arhiva uključuje osobne podatke i
+hashove lozinki. Čuvaj je u šifriranoj pohrani s ograničenim pristupom.
+[PostgreSQL 17 dokumentacija za pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html)
+
+## Probni prijenos na PostgreSQL
+
+Alat za migraciju prenosi kopiju trenutačne
+SQLite sheme u zasebnu, praznu PostgreSQL bazu i stvara shemu `tracto`.
+Prenosi poslovno stanje i reviziju, račune s postojećim hashovima
+lozinki, prodajne profile i audit. Tablica sesija ostaje prazna. Poslovno
+stanje u PostgreSQL-u zadržava postojeći JSON format.
+
+1. Ako kopija potječe iz starije verzije CRM-a, prvo je obnovi i pokreni
+   trenutačnu verziju nad tom kopijom. Zatim izradi novu SQLite kopiju
+   postupkom opisanom iznad.
+2. Pripremi praznu probnu PostgreSQL bazu i korisnika s ovlasti za stvaranje
+   sheme u toj bazi. Na računalu koje pokreće prijenos trebaju Node.js 22.13+
+   i PostgreSQL klijent `psql`. Ako baza traži lozinku, koristi lokalnu
+   `.pgpass` datoteku s dozvolama `0600`.
+3. Nakon prijenosa pokreni provjeru nad istom kopijom i istom PostgreSQL
+   bazom. Učini to prije pokretanja CRM-a i prijave korisnika.
+
+```sh
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=tracto_rehearsal PGUSER=tracto_migration
+node migrate-postgres.mjs ./backups/ODABRANA_KOPIJA/crm.sqlite
+node migrate-postgres.mjs --verify ./backups/ODABRANA_KOPIJA/crm.sqlite
+```
+
+`--verify` uspoređuje sadržaj poslovnog stanja, računa i audit tablica te
+potvrđuje da je tablica sesija prazna. Provjera samo čita baze, ne ispisuje
+pojedinačne zapise i vraća nenulti izlazni kod ako postoji razlika.
+
+Uvoz je jedna transakcija. Popunjena odredišna baza ili nevaljana kopija
+zaustavljaju prijenos. PostgreSQL probnu bazu zaštiti kao i SQLite kopiju.
+Prije produkcijskog prijelaza ponovi postupak na odobrenoj kopiji stvarnih
+podataka i potvrdi CRM radnje. Za PostgreSQL kopije koristi [postupak iznad](#postgresql-sigurnosna-kopija-i-obnova).
 
 ## Izvorni repozitorij i podaci instalacije
 
@@ -40,3 +376,17 @@ datoteke montirane na iste URL-ove.
 `.env`, SQLite baza i `instance-data/` isključeni su iz Gita i Docker
 build konteksta. Za prijenos postojeće baze koristi konzistentnu kopiju
 aktivnog SQLite volumena. Radna kopija i staging imaju vlastite volumene.
+
+## Provjere u pregledniku
+
+Za pokretanje provjera koristi Node.js 24.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npx --no-install playwright install --only-shell chromium
+npm run test:browser
+```
+
+Na Linuxu dodaj `--with-deps` pri instalaciji preglednika ako nedostaju
+sistemske biblioteke. Test pokreće vlastiti CRM s privremenom SQLite bazom i
+oglednim Tabidoo zapisima. Aktivna instanca i njezine postavke nisu potrebne.

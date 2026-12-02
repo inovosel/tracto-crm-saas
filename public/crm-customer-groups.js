@@ -1,7 +1,81 @@
-(()=>{
- const {groups,options}=window.TractoCustomerGroups;
- const e=esc;
- document.addEventListener('change',ev=>{const el=ev.target,box=el.closest('.customer-classification');if(!box)return;if(el.matches('[data-customer-program]')){const group=box.querySelector('[data-customer-group]');group.innerHTML=options(el.value);group.disabled=!el.value;const hidden=box.querySelector('input[name=segment]');if(hidden)hidden.value=''}if(el.matches('[data-customer-group]')){const hidden=box.querySelector('input[name=segment]');if(hidden)hidden.value=el.value}});
- const originalDetail=detail;detail=function(id){originalDetail(id);const l=leads.find(l=>l.id===id);if(!l)return;const drawer=document.querySelector('#overlay .drawer');drawer?.insertAdjacentHTML('beforeend',`<section class="card" style="margin-top:20px;padding:18px"><h3>Program i skupina kupca</h3><p class="note">${l.customerGroup?e(groups[l.program]?.label||l.program)+' · '+e(l.customerGroup):'Nova skupina još nije odabrana. Postojeći segment: '+e(l.segment||'—')}</p><form id="customer-group-edit" data-id="${l.id}">${crmGroupFields(false,l.program,l.customerGroup)}<button class="btn blue full">Spremi skupinu kupca</button></form><small>Promjena skupine ne mijenja status kontakta, potencijalnog kupca ili kupca.</small></section>`)};
- document.addEventListener('submit',ev=>{if(ev.target.id!=='customer-group-edit')return;ev.preventDefault();const f=ev.target,d=Object.fromEntries(new FormData(f)),l=leads.find(l=>l.id===Number(f.dataset.id));if(!l||!groups[d.program]||!Object.values(groups[d.program].sections).flat().includes(d.customerGroup))return;l.program=d.program;l.customerGroup=d.customerGroup;l.segment=d.customerGroup;l.history=Array.isArray(l.history)?l.history:[];l.history.unshift('Skupina kupca: '+groups[d.program].label+' · '+d.customerGroup);save();crmRequestRender();detail(l.id);toast('Program i skupina kupca spremljeni.')});
+(() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+  const {groups,options} = window.TractoCustomerGroups;
+
+  document.addEventListener('change', event => {
+    const control = event.target;
+    const classification = control.closest('.customer-classification');
+    if (!classification) return;
+    const segment = classification.querySelector('input[name=segment]');
+    if (control.matches('[data-customer-program]')) {
+      const group = classification.querySelector('[data-customer-group]');
+      group.innerHTML = options(control.value);
+      group.disabled = !control.value;
+      if (segment) segment.value = '';
+    }
+    if (control.matches('[data-customer-group]') && segment) segment.value = control.value;
+  });
+
+  const originalDetail = detail;
+  detail = function (id) {
+    originalDetail(id);
+    const record = leads.find(entry => entry.id === id);
+    if (!record) return;
+    const summary = record.customerGroup
+      ? esc(groups[record.program]?.label || record.program) + ' · ' + esc(record.customerGroup)
+      : 'Nova skupina još nije odabrana. Postojeći segment: ' + esc(record.segment || '—');
+    document.querySelector('#overlay .drawer')?.insertAdjacentHTML('beforeend',ui`
+      <section class="card" style="margin-top:20px;padding:18px">
+        <h3>Program i skupina kupca</h3>
+        <p class="note">${summary}</p>
+        <form id="customer-group-edit" data-id="${esc(id)}">
+          <fieldset class="crm-import-fields" aria-label="Klasifikacija kupca">
+            ${crmGroupFields(false, record.program, record.customerGroup)}
+          </fieldset>
+          <p class="base-import-error" role="alert"></p>
+          <button type="submit" class="btn blue full">Spremi skupinu kupca</button>
+        </form>
+        <small>Promjena skupine ne mijenja status kontakta, potencijalnog kupca ili kupca.</small>
+      </section>`);
+  };
+
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (form.id !== 'customer-group-edit') return;
+    event.preventDefault();
+    if (form.dataset.crmSaving) return;
+    const record = leads.find(entry => String(entry.id) === form.dataset.id);
+    if (!record) return;
+
+    let write = () => {};
+    if (!form.dataset.groupQueued) {
+      const {program,customerGroup} = Object.fromEntries(new FormData(form));
+      const group = Object.hasOwn(groups, program) ? groups[program] : null;
+      if (!group || !Object.values(group.sections).flat().includes(customerGroup)) {
+        form.querySelector('[role=alert]').textContent = t("Odaberi skupinu koja pripada prodajnom programu.");
+        return;
+      }
+      write = () => {
+        record.program = program;
+        record.customerGroup = customerGroup;
+        record.segment = customerGroup;
+        record.history = ['Skupina kupca: ' + group.label + ' · ' + customerGroup,
+          ...(Array.isArray(record.history) ? record.history : [])];
+        save();
+        form.dataset.groupQueued = 'true';
+      };
+    }
+
+    if (!await crmConfirmFormSave(form, write)) {
+      if (form.isConnected && form.dataset.groupQueued) {
+        form.querySelector('fieldset').disabled = true;
+        form.querySelector('button[type=submit]').textContent = t("Ponovi spremanje");
+      }
+      return;
+    }
+    crmRequestRender();
+    detail(record.id);
+    toast(t("Program i skupina kupca spremljeni."));
+  });
 })();

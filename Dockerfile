@@ -1,7 +1,11 @@
 FROM node:22-bookworm-slim
 WORKDIR /app
-COPY --chown=node:node server.mjs ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node server.mjs accounts.mjs storage.mjs postgres-schema.mjs db-backup.mjs build-info.mjs eracuni.mjs eracuni-order.mjs google-sso.mjs demo-data.mjs ./
 COPY --chown=node:node public ./public
+ARG TRACTO_GIT_REVISION
+RUN node build-info.mjs > build-info.json
 RUN mkdir /app/data && chown node:node /app/data
 USER node
 EXPOSE 8080

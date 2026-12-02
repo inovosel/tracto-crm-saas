@@ -10,17 +10,44 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tracto_test
+          POSTGRES_USER: tracto_test
+          POSTGRES_PASSWORD: temporary-ci-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U tracto_test -d tracto_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - name: Install locked production dependencies
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
         run: |
           node --check server.mjs
+          node --check storage.mjs
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run regression tests
         run: node --test tests/*.test.mjs
+      - name: Rehearse migration to a disposable PostgreSQL database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGDATABASE: tracto_test
+          PGUSER: tracto_test
+          PGPASSWORD: temporary-ci-password
+        run: node --test tests/postgres-migration.integration.mjs
+      - name: Check Compose isolation and PostgreSQL restore
+        run: python3 tests/compose-isolation.py --postgres-beta
       - name: Run HTTP smoke tests with disposable SQLite data
         shell: bash
         run: |
@@ -29,5 +56,20 @@ jobs:
             APP_URL=http://127.0.0.1:18094 PORT=18094 DATA_DIR="$smoke_dir" node server.mjs > "$smoke_dir/server.log" 2>&1 &
           smoke_pid=$!
           trap 'kill "$smoke_pid" 2>/dev/null || true; rm -rf "$smoke_dir"' EXIT
-          curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/login >/dev/null
+          curl --fail --silent --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:18094/healthz >/dev/null
           python3 tests/http-smoke.py http://127.0.0.1:18094 full
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install headless Chromium and system dependencies
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Check responsive layout and keyboard use
+        run: npm run test:browser

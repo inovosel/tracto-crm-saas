@@ -1,4 +1,7 @@
 (() => {
+  const language = window.TractoCrmLanguage;
+  const t = language?.text ?? (label=>label);
+  const ui = language?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const choices={priority:'Prioritet',name:'Naziv',category:'Kategorija',region:'Županija / regija',country:'Država',status:'Status'};
   const selections=new Map();
   const collator=new Intl.Collator('hr',{numeric:true,sensitivity:'base'});
@@ -6,9 +9,9 @@
   function state(id){return selections.get(id)||{field:'name',direction:'asc'}}
   function controls(id){
     const selected=state(id);
-    return `<form class="buttons crm-list-sort" data-list-sort="${esc(id)}" style="margin:12px 0;flex-wrap:wrap">
+    return ui`<form class="buttons crm-list-sort" data-list-sort="${esc(id)}" style="margin:12px 0;flex-wrap:wrap">
       <label>Poredaj po <select name="field" aria-label="Poredaj po">${Object.entries(choices).map(([value,label])=>
-        `<option value="${value}" ${value===selected.field?'selected':''}>${label}</option>`).join('')}</select></label>
+        `<option value="${value}" ${value===selected.field?'selected':''}>${esc(t(label))}</option>`).join('')}</select></label>
       <label>Smjer <select name="direction" aria-label="Smjer sortiranja"><option value="asc" ${selected.direction==='asc'?'selected':''}>Uzlazno · A–Ž / visoki prioritet prvi</option>
       <option value="desc" ${selected.direction==='desc'?'selected':''}>Silazno · Ž–A / niski prioritet prvi</option></select></label></form>`;
   }

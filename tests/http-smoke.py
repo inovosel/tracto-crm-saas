@@ -16,6 +16,7 @@ def test(label,path,status,method='GET',body=None,headers=None,check=lambda h,b:
 origin={'Origin':base}
 login=p.urlencode({'email':email,'password':password}).encode()
 if mode=='full':
+ test('readiness without login','/healthz',200,check=lambda h,b:json.loads(b)=={'status':'ok'})
  test('login form','/login',200,check=lambda h,b:b'password' in b)
  test('private CRM redirect','/crm.html',303,check=lambda h,b:h['Location']=='/login')
  test('private static module','/cloud-crm.js',303)
@@ -44,8 +45,11 @@ test('invalid snapshot value type',state,400,'PUT',json.dumps({'revision':rev,'s
 test('valid snapshot write',state,200,'PUT',payload,auth_write,lambda h,b:json.loads(b)['revision']==rev+1)
 test('stale revision rejected',state,409,'PUT',payload,auth_write)
 test('saved state persisted',state,200,headers=auth,check=lambda h,b:json.loads(b)['state']==updated)
-for name,path,method in [('e-Računi status','/api/e-racuni/status','GET'),('e-Računi order','/api/e-racuni/order','POST'),('Gmail inquiry','/api/crm/mail-inquiries','POST')]:
+for name,path,method in [('e-Računi status','/api/e-racuni/status','GET'),('e-Računi order','/api/e-racuni/order','POST')]:
  test(name+' unavailable',path,503,method,body=b'{}' if method=='POST' else None,headers=auth_write)
+test('Gmail inquiry requires a session','/api/crm/mail-inquiries',401,'POST',b'{}',origin)
+test('Gmail inquiry reports disconnected','/api/crm/mail-inquiries',503,'POST',b'{}',auth_write,
+     check=lambda h,b:json.loads(b)=={'connected':False})
 test('logout confirmation','/logout',200,headers=auth)
 test('logout invalidates session','/logout',303,'POST',b'',auth_write,lambda h,b:'Max-Age=0' in h['Set-Cookie'])
 test('revoked session rejected',state,401,headers=auth)

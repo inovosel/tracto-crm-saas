@@ -1,10 +1,12 @@
 /* Authorized, labelled demonstration records across the normal CRM screens. */
 (()=>{
+ const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
+ const t = window.TractoCrmLanguage?.text ?? (label=>label);
  const key='tracto_company_dashboard_v1',tag='seller3-process-demo-v1',base=99030000;
  const date=(offset=0)=>new Date(TractoPurchasePriority.day(TractoPurchasePriority.today())+offset*86400000).toISOString().slice(0,10);
  const names=['Auto Sjaj','Pjena Centar','Wash Park','Hotel Jadran','Restoran Val','Gastro Servis','Pumpa Servis','Aqua Tehnika','Čistoća Plus','Mikro Clean','Novi Wash','Novi Gastro','Kontakt Auto','Kontakt Hotel','Test Centar','Test Kuhinja','Ponuda Wash','Ponuda Hotel','Prezentacija Plus','Detailing Start'];
  function active(){return readStore(key,{}).processDemo?.state==='active'}
- function seed(){const settings=readStore(key,{names:{},weeks:{}});if(settings.processDemo||!window.crmIsAdmin)return;
+ function seed(){const settings=readStore(key,{names:{},weeks:{}});if(settings.processDemo||!window.crmIsAdmin||window.crmDemo?.enabled===false)return;
   const docs=readStore('tracto_sales_documents_v1',[]),metrics={sales:0,newSales:0,calls:0,contacts:20,meetings:0,offers:0};
   names.forEach((name,i)=>{const cat=['auto','horeca','parts','cloth'][i%4],pool=[...catalogIndex.values()].filter(p=>p.cat===cat&&p.price>0),p=pool[i%pool.length];if(!p)return;const sold=i<10,offered=sold||i===16||i===17,contacted=i<10||i>=12,phase=sold?'closing':i<14?'qualification':i<16?'demonstration':i<18?'closing':'presentation',qty=10+i,amount=Math.round(p.price*qty*100)/100,id=base+i;
    const group=Object.values(window.TractoCustomerGroups.groups[cat].sections).flat()[i%Object.values(window.TractoCustomerGroups.groups[cat].sections).flat().length];
@@ -16,8 +18,46 @@
   settings.dailyResults||={};settings.dailyResults[day]||={};const previousDaily=settings.dailyResults[day]['3'];settings.dailyResults[day]['3']={...Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,(previousDaily?.[k]||0)+v])),demoScenario:tag};settings.weeks||={};settings.weeks[week]||={};settings.weeks[week].results||={};const previousWeekly=settings.weeks[week].results['3'];settings.weeks[week].results['3']={...previousWeekly,actual:Object.fromEntries(Object.entries(metrics).map(([k,v])=>[k,(previousWeekly?.actual?.[k]||0)+v]))};settings.processDemo={state:'active',day,week,metrics,previousDaily,previousWeekly};
   crmStore.setItem('tracto_sales_documents_v1',JSON.stringify(docs));crmStore.setItem(key,JSON.stringify(settings));save();
  }
- function remove(){const settings=readStore(key,{}),meta=settings.processDemo;if(!meta||meta.state!=='active')return;for(let i=leads.length-1;i>=0;i--)if(leads[i].demoScenario===tag)leads.splice(i,1);for(let i=orders.length-1;i>=0;i--)if(orders[i].demoScenario===tag)orders.splice(i,1);crmStore.setItem('tracto_sales_documents_v1',JSON.stringify(readStore('tracto_sales_documents_v1',[]).filter(d=>d.demoScenario!==tag)));const daily=settings.dailyResults?.[meta.day]?.['3'],weekly=settings.weeks?.[meta.week]?.results?.['3'];for(const [k,v]of Object.entries(meta.metrics)){if(daily&&Number.isFinite(daily[k]))daily[k]=Math.max(0,daily[k]-v);if(weekly?.actual&&Number.isFinite(weekly.actual[k]))weekly.actual[k]=Math.max(0,weekly.actual[k]-v)}if(daily)delete daily.demoScenario;settings.processDemo={state:'removed'};crmStore.setItem(key,JSON.stringify(settings));save();crmRequestRender()}
- const prior=render;render=function(){if(!window.crmBooting)seed();prior();if(active()&&location.hash.startsWith('#crm'))document.querySelector('#app .crmcontent')?.insertAdjacentHTML('afterbegin',`<section class="successbox"><strong>DEMO podaci prodavatelja 3 aktivni</strong><p>20 oglednih firmi kroz prodajni proces, uključujući 10 kupaca s narudžbama. DEMO iznosi uključeni su u CRM grafove i ocjene. Dokumente označene DEMO nemoj slati u ERP.</p>${window.crmIsAdmin?'<button class="btn soft small" type="button" data-remove-process-demo>Ukloni ove DEMO zapise i iznose</button>':''}</section>`)};
- document.addEventListener('click',e=>{if(e.target.closest('[data-remove-process-demo]')&&window.crmIsAdmin)remove()});
+ const prior=render;
+ render=function(){
+  if(!window.crmBooting)seed();
+  prior();
+  if(!location.hash.startsWith('#crm') || (!active() && !(window.crmDemo?.present && window.crmCanManageAccounts))) return;
+  document.querySelector('#app .crmcontent')?.insertAdjacentHTML('afterbegin',ui`<section class="successbox">
+    <strong>Ogledni podaci</strong>
+    ${active()?ui`<p>Ogledni zapisi i iznosi uključeni su u CRM izvještaje.</p>`:''}
+    ${window.crmCanManageAccounts?ui`<button class="btn soft small" type="button" data-remove-process-demo>Ukloni demo podatke</button>`:''}
+  </section>`);
+ };
+ document.addEventListener('click',event=>{
+  if(!event.target.closest('[data-remove-process-demo]') || !window.crmCanManageAccounts) return;
+  openOverlay(t('Ukloni demo podatke'),ui`<form id="crm-remove-demo">
+    <p>Potvrdi uklanjanje označenih oglednih zapisa. Korisnički računi i ostali zapisi ostaju u CRM-u.</p>
+    <p role="alert"></p>
+    <button class="btn blue" type="submit">Potvrdi uklanjanje</button>
+  </form>`,true);
+ });
+ document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(form.id!=='crm-remove-demo' || !window.crmCanManageAccounts) return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  if(button.disabled) return;
+  button.disabled=true;
+  const message=form.querySelector('[role=alert]');
+  try {
+   if(await crmStore.flush()) {
+    const response=await fetch('/api/admin/demo-data',{method:'DELETE',cache:'no-store'});
+    if(response.ok) {
+     location.reload();
+     return;
+    }
+   }
+   message.textContent=t('Uklanjanje demo podataka nije potvrđeno. Pokušaj ponovno.');
+  } catch {
+   message.textContent=t('Uklanjanje demo podataka nije potvrđeno. Pokušaj ponovno.');
+  }
+  button.disabled=false;
+ });
  window.TractoScenario={active,seed};
 })();

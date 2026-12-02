@@ -1,5 +1,7 @@
 /* Market research stays separate from the CRM pipeline and contact directory. */
 (() => {
+  const t = window.TractoCrmLanguage?.text ?? (label=>label);
+  const ui = window.TractoCrmLanguage?.html ?? ((strings,...values)=>strings.reduce((html,part,i)=>html+(i?values[i-1]:'')+part,''));
   const route = '#crm/general-base';
   const distributorsRoute = '#crm/general-base/distributors';
   const isDistributorView = () => location.hash === distributorsRoute;
@@ -45,6 +47,7 @@
   let europeUnavailable = false;
   let mapRows = [];
   const leadTargets = [];
+  const pendingWrites = new WeakMap();
   const leadStorageKey = 'tracto_demo_leads';
 
   async function loadDataset(path) {
@@ -286,9 +289,12 @@
     for (const company of importedRows) {
       if (isCustomer(company) || !company.active || company.blocked || !company.programs.length) continue;
       const details = importedDetails.get(company) || [];
+      const processedContact = details.find(row => row.reviewed);
       const activity = [company.activity, ...details.map(row => row.activity)].filter(Boolean).join(' / ');
       const relatedPrograms = details.filter(row => row.references?.length).flatMap(row => row.programs);
       const entry = {...company, activity, references: mergeReferences(details),
+        reviewed: Boolean(processedContact),
+        marketStatus: processedContact?.marketStatus,
         email: company.email || details.find(row=>row.email)?.email,
         phone: company.phone || details.find(row=>row.phone)?.phone,
         locations: mergeLocations(details),
@@ -299,7 +305,8 @@
       if (company.checked === today()) verified.push(entry);
       else review.push(entry);
     }
-    const value={verified,review};
+    const processed = [...review, ...verified].filter(company => company.reviewed);
+    const value={verified,review,processed};
     baseCache={dependencies,value};
     return value;
   }
@@ -328,7 +335,7 @@
 
   function sourceLink(url, label) {
     return /^https:\/\//i.test(url || '')
-      ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
+      ? ui`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
       : esc(label || '');
   }
 
@@ -337,7 +344,7 @@
   }
 
   function leadButton(company, location, label, className = 'companylink') {
-    return `<button type="button" class="${className}" data-base-lead="${leadTarget(company, location)}">${esc(label)}</button>`;
+    return ui`<button type="button" class="${className}" data-base-lead="${leadTarget(company, location)}">${esc(label)}</button>`;
   }
 
   function openBaseCall(targetId) {
@@ -352,7 +359,7 @@
     const target = leadTargets[targetId];
     if (!target) return '';
     const {company,location} = target;
-    return `<div class="buttons">
+    return ui`<div class="buttons">
       <button type="button" class="btn soft small" data-base-call="${targetId}">Zabilježi poziv</button>
       ${crmGmailLink(location?.email || company.email || company.distributorSite?.email,undefined,undefined,true)}
     </div>`;
@@ -378,7 +385,7 @@
     const current = readStore(leadStorageKey, leads);
     const matches = matchingRecords(current, company);
     if (matches.length > 1) {
-      toast('Više postojećih CRM zapisa odgovara ovoj firmi. Provjerite ih u imeniku.');
+      toast(t("Više postojećih CRM zapisa odgovara ovoj firmi. Provjerite ih u imeniku."));
       return;
     }
     const existing = matches[0];
@@ -392,8 +399,9 @@
     const groups = Object.values(programs[program]?.sections || {}).flat();
     const group = existing?.customerGroup || [...types, 'Autopraonice']
       .find(label => groups.includes(label) && (label !== 'Autopraonice' || types.some(type => washActivities.includes(type))));
-    openOverlay('Dodaj u potencijalne kupce', `<form id="base-lead-form" data-target="${targetId}">
-      <p class="note">${existing ? 'Postojeći kontakt iz imenika prebacit će se u prodajni lijevak. Njegova povijest ostaje na kartici.' : 'Dopunite ono što ste saznali o firmi i spremite je u prodajni lijevak.'}</p>
+    openOverlay(t("Dodaj u potencijalne kupce"), ui`<form id="base-lead-form" data-target="${targetId}">
+      <p class="note">${existing ? t('Postojeći kontakt iz imenika prebacit će se u prodajni lijevak. Njegova povijest ostaje na kartici.') : t('Dopunite ono što ste saznali o firmi i spremite je u prodajni lijevak.')}</p>
+      <fieldset class="crm-import-fields" data-base-write-fields aria-label="Podaci o potencijalnom kupcu">
       <label class="field">Naziv tvrtke<input name="name" required maxlength="160" value="${esc(existing?.name || company.name)}"></label>
       <label class="field">Kontakt osoba<input name="person" maxlength="150" value="${esc(existing?.person)}"></label>
       <label class="field">Telefon<input name="phone" type="tel" maxlength="50" value="${esc(existing?.phone)}"></label>
@@ -405,7 +413,8 @@
       ${crmGroupFields(false, program, group, false)}
       ${crmLeadProfileFields({...existing,program,businessActivities:existing?.businessActivities||company.activity||''})}
       <label class="field">Bilješka prodavatelja<textarea name="note" maxlength="2000" placeholder="Što ste saznali i što je dogovoreno?"></textarea></label>
-      ${place ? `<p class="note">Odabrana lokacija · ${sourceLink(place.url, place.label)}</p>` : ''}
+      ${place ? ui`<p class="note">Odabrana lokacija · ${sourceLink(place.url, place.label)}</p>` : ''}
+      </fieldset>
       <p class="base-import-error" role="alert"></p>
       <button type="submit" class="btn blue full">Spremi potencijalnog kupca</button>
     </form>`);
@@ -528,21 +537,21 @@
 
   function rowHtml(company, distributorView = false, locations = company.locations || []) {
     const tags = company.programs.map(program =>
-      `<span class="base-tag base-tag-${program}">${esc(distributorView ? brandNames[program] : programs[program].label)}</span>`
+      ui`<span class="base-tag base-tag-${program}">${esc(distributorView ? brandNames[program] : t(programs[program].label))}</span>`
     ).join('');
     const status = company.checked && company.checked === today()
-      ? '<span class="base-status base-ok">Aktivna · bez blokade</span>'
-      : '<span class="base-status">Za provjeru</span>';
-    return `<tr>
+      ? ui`<span class="base-status base-ok">Aktivna · bez blokade</span>`
+      : ui`<span class="base-status">Za provjeru</span>`;
+    return ui`<tr>
       <td>${leadButton(company, null, company.name)}<small>${esc(company.activity || company.id || '')}</small>${distributorView
-        ? `<small>${esc(company.roles?.join(' · ') || (company.direct ? 'Izravno srodna ponuda' : 'Dopunski prodajni kanal'))}</small>` : ''}</td>
-      <td>${esc(distributorView ? countryName(company.country) : company.country || '—')}<small>${esc(company.distributorSite?.city || company.city || '')}</small>${!distributorView && locations.length
-        ? `<details class="base-locations"><summary>Lokacije (${locations.length})</summary>
-          <ul>${locations.map(location => `<li>${leadButton(company, location, location.label)} · ${sourceLink(location.url, 'Izvor ↗')}</li>`).join('')}</ul></details>` : ''}</td>
+        ? ui`<small>${esc(company.roles?.map(t).join(' · ') || t(company.direct ? 'Izravno srodna ponuda' : 'Dopunski prodajni kanal'))}</small>` : ''}</td>
+      <td>${esc(distributorView ? t(countryName(company.country)) : company.country || '—')}<small>${esc(company.distributorSite?.city || company.city || '')}</small>${!distributorView && locations.length
+        ? ui`<details class="base-locations"><summary>Lokacije (${locations.length})</summary>
+          <ul>${locations.map(location => ui`<li>${leadButton(company, location, location.label)} · ${sourceLink(location.url, t('Izvor ↗'))}</li>`).join('')}</ul></details>` : ''}</td>
       <td><div class="base-tags">${tags}</div></td>
-      <td>${company.marketStatus?esc(company.marketStatus)+'<br>':''}${status}<small>${esc(company.checked || '')}</small></td>
-      <td>${esc(company.origin || '')}${(company.references || []).map(({url, label}) => `<small>${sourceLink(url, label)}</small>`).join('')}
-        <small>${leadButton(company, null, 'Otvori / dodaj u potencijalne kupce')}</small>
+      <td>${company.marketStatus?esc(t(company.marketStatus))+ui`<br>`:''}${status}<small>${esc(company.checked || '')}</small></td>
+      <td>${esc(company.origin || '')}${(company.references || []).map(({url, label}) => ui`<small>${sourceLink(url, label)}</small>`).join('')}
+        <small>${leadButton(company, null, t('Otvori / dodaj u potencijalne kupce'))}</small>
         ${baseContactActions(leadTarget(company,null))}</td>
     </tr>`;
   }
@@ -558,7 +567,7 @@
       unavailableSources.length ? `Trenutno nedostaju izvori (${esc(unavailableSources.join(', '))}). Osvježite stranicu za ponovni pokušaj.` : ''
     ].filter(Boolean).join(' · ');
 
-    const list = state.view==='processed'?base.review.filter(company=>company.reviewed):base[state.view];
+    const list = base[state.view];
     const activities = new Map();
     for (const company of [...base.review, ...base.verified]) {
       for (const label of activityLabels(company.activity)) {
@@ -568,7 +577,7 @@
     if (state.activity && !activities.has(state.activity)) state.activity = '';
     const activityOptions = [...activities].sort((a, b) => a[1].localeCompare(b[1], 'hr'))
       .map(([value, label]) =>
-        `<option value="${esc(value)}" ${state.activity === value ? 'selected' : ''}>${esc(label)}</option>`
+        ui`<option value="${esc(value)}" ${state.activity === value ? 'selected' : ''}>${esc(t(label))}</option>`
       ).join('');
     const query = normalize(state.query);
     const locationActivity = washActivities.some(label => normalize(label) === state.activity) ? state.activity : '';
@@ -592,45 +601,45 @@
     state.page = Math.min(pages, state.page);
     const visible = filtered.slice((state.page - 1) * pageSize, state.page * pageSize);
     const programCards = Object.entries(programs).map(([id, program]) =>
-      `<button type="button" class="base-program base-tag-${id}" data-base-program="${id}" aria-pressed="${state.program === id}">
-        <span>${esc(program.label)}</span><strong>${list.filter(company => company.programs.includes(id)).length}</strong>
+      ui`<button type="button" class="base-program base-tag-${id}" data-base-program="${id}" aria-pressed="${state.program === id}">
+        <span>${esc(t(program.label))}</span><strong>${list.filter(company => company.programs.includes(id)).length}</strong>
       </button>`
     ).join('');
     const controls = [['verified', 'Provjerene firme'], ['review', 'Kandidati za provjeru'],['processed','Obrađeni']].map(([id, label]) =>
-      `<button type="button" class="btn ${state.view === id ? 'blue' : 'soft'}" data-base-view="${id}" aria-pressed="${state.view === id}">${label} · ${(id==='processed'?base.review.filter(company=>company.reviewed).length:base[id].length)}</button>`
+      ui`<button type="button" class="btn ${state.view === id ? 'blue' : 'soft'}" data-base-view="${id}" aria-pressed="${state.view === id}">${esc(t(label))} · ${base[id].length}</button>`
     ).join('');
     const empty = state.view === 'verified' && !base.verified.length
       ? 'Uvezite evidenciju s današnjom potvrdom aktivnosti i statusa blokade.'
       : 'Nema firmi koje odgovaraju odabranim filtrima.';
-    return `<section class="general-base">
+    return ui`<section class="general-base">
       <div class="crmheading"><div><a class="base-back" href="#crm/leads">← Potencijalni kupci</a><h1>Opća baza</h1>
       <p>Zaseban popis firmi za istraživanje po prodajnim programima.</p></div>
       <button type="button" class="btn blue" data-base-import>Uvezi provjeru</button></div>
       <div class="base-views">${controls}<a class="btn soft" href="${distributorsRoute}">Potencijalni distributeri →</a></div>
-      <p class="base-explain">${state.view === 'verified'
+      <p class="base-explain">${esc(t(state.view === 'verified'
         ? 'Prikazane su firme koje su prema današnjoj uvezenoj provjeri aktivne i bez blokade. Poznati kupci iz CRM-a izuzeti su iz prikaza.'
-        : 'Prijedlozi iz registara, poslovnih web-stranica, OpenStreetMapa, Tabidooa i CRM-a. Naziv autopraonice na karti može biti naziv lokacije. Prije obrade provjerite pravnog operatera, aktivnost i status blokade.'}</p>
-      ${registryNote ? `<p class="base-explain" role="status">${registryNote}</p>` : ''}
+        : 'Prijedlozi iz registara, poslovnih web-stranica, OpenStreetMapa, Tabidooa i CRM-a. Naziv autopraonice na karti može biti naziv lokacije. Prije obrade provjerite pravnog operatera, aktivnost i status blokade.'))}</p>
+      ${registryNote ? ui`<p class="base-explain" role="status">${registryNote}</p>` : ''}
       <div class="base-programs">${programCards}</div>
       ${TractoListSort.controls('general-base')}
       <form id="base-filter" class="base-filter">
         <label>Firma, mjesto ili ID<input name="q" value="${esc(state.query)}" placeholder="Pretraži opću bazu"></label>
         <label>Država<select name="country"><option value="">Sve države</option>
-          ${countries.map(([id, label]) => `<option value="${id}" ${state.country === id ? 'selected' : ''}>${label}</option>`).join('')}
+          ${countries.map(([id, label]) => ui`<option value="${id}" ${state.country === id ? 'selected' : ''}>${esc(t(label))}</option>`).join('')}
         </select></label>
         <label>Djelatnost<select name="activity" aria-label="Djelatnost">
           <option value="">Sve djelatnosti</option>${activityOptions}
         </select></label>
         <button class="btn blue" type="submit">Prikaži</button>
-        ${state.program ? '<button class="btn soft" type="button" data-base-program="">Sve grupe</button>' : ''}
+        ${state.program ? ui`<button class="btn soft" type="button" data-base-program="">Sve grupe</button>` : ''}
       </form>
-      ${state.message ? `<p role="status" class="base-explain">${esc(state.message)}</p>` : ''}
+      ${state.message ? ui`<p role="status" class="base-explain">${esc(t(state.message))}</p>` : ''}
       <div class="base-views" aria-label="Prikaz rezultata">
         ${[['list', 'Popis'], ['map', 'Karta lokacija']].map(([id, label]) =>
-          `<button type="button" class="btn ${state.layout === id ? 'blue' : 'soft'}" data-base-layout="${id}" aria-pressed="${state.layout === id}">${label}</button>`
+          ui`<button type="button" class="btn ${state.layout === id ? 'blue' : 'soft'}" data-base-layout="${id}" aria-pressed="${state.layout === id}">${esc(t(label))}</button>`
         ).join('')}
       </div>
-      ${state.layout === 'map' ? `<section class="card base-map-card">
+      ${state.layout === 'map' ? ui`<section class="card base-map-card">
         <h2>Karta lokacija iz Opće baze</h2>
         <p class="base-map-status" role="status">Učitavanje karte…</p>
         <div class="base-map-legend">
@@ -645,12 +654,12 @@
         </div>
         <div class="base-map-canvas" aria-label="Interaktivna karta pranja vozila"></div>
         <details class="base-map-missing" hidden><summary>Lokacije bez koordinata</summary><ul></ul></details>
-      </section>` : `<div class="card base-table"><div class="cardhead"><h2>${filtered.length} zapisa</h2><small>${locationActivity
+      </section>` : ui`<div class="card base-table"><div class="cardhead"><h2>${filtered.length} zapisa</h2><small>${locationActivity
         ? `${filtered.reduce((count, company) => count + locationsFor(company, locationActivity).length, 0)} lokacija s poveznicom na izvor`
-        : 'Firma može pripadati više grupa.'}</small></div>
-        ${visible.length ? `<div class="tablewrap"><table><thead><tr><th>Firma</th><th>Država / mjesto</th><th>Prodajni programi</th><th>Status provjere</th><th>Izvor</th></tr></thead><tbody>${visible.map(company => rowHtml(company, false, locationsFor(company, locationActivity))).join('')}</tbody></table></div>`
-          : `<p class="base-empty">${empty}</p>`}
-        ${pages > 1 ? `<div class="base-pages"><button class="btn soft" data-base-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>Prethodna</button>
+        : esc(t('Firma može pripadati više grupa.'))}</small></div>
+        ${visible.length ? ui`<div class="tablewrap"><table><thead><tr><th>Firma</th><th>Država / mjesto</th><th>Prodajni programi</th><th>Status provjere</th><th>Izvor</th></tr></thead><tbody>${visible.map(company => rowHtml(company, false, locationsFor(company, locationActivity))).join('')}</tbody></table></div>`
+          : ui`<p class="base-empty">${esc(t(empty))}</p>`}
+        ${pages > 1 ? ui`<div class="base-pages"><button class="btn soft" data-base-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>Prethodna</button>
           <span>Stranica ${state.page} / ${pages}</span><button class="btn soft" data-base-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>Sljedeća</button></div>` : ''}
       </div>`}
     </section>`;
@@ -701,20 +710,20 @@
           types: [...company.salesChannels, ...(company.roles || [])], leadTarget: leadTarget(company, place)};
       });
     }
-    const option = (value, label, current) => `<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(label)}</option>`;
+    const option = (value, label, current) => ui`<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(t(label))}</option>`;
     const cards = Object.entries(brandNames).map(([id, name]) =>
-      `<button type="button" class="base-program base-tag-${id}" data-base-program="${id}" aria-pressed="${filters.program === id}">
-        <span>${name}</span><strong>${list.filter(company => company.programs.includes(id)).length}</strong>
+      ui`<button type="button" class="base-program base-tag-${id}" data-base-program="${id}" aria-pressed="${filters.program === id}">
+        <span>${esc(t(name))}</span><strong>${list.filter(company => company.programs.includes(id)).length}</strong>
       </button>`).join('');
     const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
     filters.page = Math.min(filters.page, pages);
     const visible = filtered.slice((filters.page - 1) * pageSize, filters.page * pageSize);
-    return `<section class="general-base">
+    return ui`<section class="general-base">
       <div class="crmheading"><div><a class="base-back" href="${route}">← Opća baza</a><h1>Potencijalni distributeri · Europa</h1>
         <p>${list.length} kandidata · ${markets.length} država i tržišta · 4 TRACTO brenda</p></div></div>
       <p class="base-explain">Izvori uz firmu upućuju na ponudu ili prodajnu mrežu. Oznaka brenda pokazuje mogući smjer suradnje. Interes za distribuciju, aktualnu ponudu i status firme provjerite prije kontakta.</p>
-      ${registryLoading || europeLoading ? '<p role="status">Učitavanje kandidata…</p>' : ''}
-      ${europeUnavailable || unavailableSources.includes('web izvori') ? '<p role="status">Dio izvora trenutno nije dostupan. Osvježite stranicu za ponovni pokušaj.</p>' : ''}
+      ${registryLoading || europeLoading ? ui`<p role="status">Učitavanje kandidata…</p>` : ''}
+      ${europeUnavailable || unavailableSources.includes('web izvori') ? ui`<p role="status">Dio izvora trenutno nije dostupan. Osvježite stranicu za ponovni pokušaj.</p>` : ''}
       <div class="base-programs">${cards}</div>
       ${TractoListSort.controls('distributors')}
       <form id="base-filter" class="base-filter">
@@ -723,22 +732,22 @@
         <label>Djelatnost<select name="activity">${option('', 'Sve djelatnosti', filters.activity)}${channels.map(label => option(label, label, filters.activity)).join('')}</select></label>
         <label>Uloga<select name="role">${option('', 'Sve uloge', filters.role)}${roles.map(label => option(label, label, filters.role)).join('')}</select></label>
         <button class="btn blue" type="submit">Prikaži</button>
-        ${filters.program ? '<button class="btn soft" type="button" data-base-program="">Svi brendovi</button>' : ''}
+        ${filters.program ? ui`<button class="btn soft" type="button" data-base-program="">Svi brendovi</button>` : ''}
       </form>
       <div class="base-views" aria-label="Prikaz distributera">
-        ${[['list', 'Popis'], ['map', 'Karta distributera']].map(([id, label]) => `<button type="button"
-          class="btn ${filters.layout === id ? 'blue' : 'soft'}" data-base-layout="${id}" aria-pressed="${filters.layout === id}">${label}</button>`).join('')}
+        ${[['list', 'Popis'], ['map', 'Karta distributera']].map(([id, label]) => ui`<button type="button"
+          class="btn ${filters.layout === id ? 'blue' : 'soft'}" data-base-layout="${id}" aria-pressed="${filters.layout === id}">${esc(t(label))}</button>`).join('')}
       </div>
-      ${filters.layout === 'map' ? `<section class="card base-map-card">
+      ${filters.layout === 'map' ? ui`<section class="card base-map-card">
         <h2>Karta distributera · ${filtered.length} kandidata</h2>
         <p class="base-map-status" role="status">Učitavanje karte…</p>
         <p class="base-explain">Približna oznaka prikazuje središte grada. Ljubičasta oznaka grupira kandidate bez oznake grada po državi. Klikom se otvaraju firme, djelatnosti i izvori. Podaci o mjestima · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>.</p>
         <div class="base-map-canvas" aria-label="Interaktivna karta potencijalnih distributera u Europi"></div>
         <details class="base-map-missing" hidden><summary>Lokacije bez koordinata</summary><ul></ul></details>
-      </section>` : `<div class="card base-table"><div class="cardhead"><h2>${filtered.length} kandidata</h2><small>Firma može odgovarati više brendova.</small></div>
-        ${visible.length ? `<div class="tablewrap"><table><thead><tr><th>Firma i prodajni kanal</th><th>Država / mjesto</th><th>Brendovi za suradnju</th><th>Status provjere</th><th>Izvor</th></tr></thead><tbody>${visible.map(company => rowHtml(company, true)).join('')}</tbody></table></div>`
-          : '<p class="base-empty">Nema kandidata koji odgovaraju odabranim filtrima.</p>'}
-        ${pages > 1 ? `<div class="base-pages"><button class="btn soft" data-base-page="${filters.page - 1}" ${filters.page === 1 ? 'disabled' : ''}>Prethodna</button>
+      </section>` : ui`<div class="card base-table"><div class="cardhead"><h2>${filtered.length} kandidata</h2><small>Firma može odgovarati više brendova.</small></div>
+        ${visible.length ? ui`<div class="tablewrap"><table><thead><tr><th>Firma i prodajni kanal</th><th>Država / mjesto</th><th>Brendovi za suradnju</th><th>Status provjere</th><th>Izvor</th></tr></thead><tbody>${visible.map(company => rowHtml(company, true)).join('')}</tbody></table></div>`
+          : ui`<p class="base-empty">Nema kandidata koji odgovaraju odabranim filtrima.</p>`}
+        ${pages > 1 ? ui`<div class="base-pages"><button class="btn soft" data-base-page="${filters.page - 1}" ${filters.page === 1 ? 'disabled' : ''}>Prethodna</button>
           <span>Stranica ${filters.page} / ${pages}</span><button class="btn soft" data-base-page="${filters.page + 1}" ${filters.page === pages ? 'disabled' : ''}>Sljedeća</button></div>` : ''}
       </div>`}
     </section>`;
@@ -759,7 +768,7 @@
       const selectedType = isDistributorView() ? null : washActivities.slice(1).find(label => normalize(label) === state.activity);
       window.TractoProspectMap?.show(map, mapRows, selectedType, openProspect, baseContactActions, openBaseCall);
     }
-    document.title = isDistributorView() ? 'TRACTO CRM — Potencijalni distributeri' : 'TRACTO CRM — Opća baza';
+    document.title = isDistributorView() ? t("TRACTO CRM — Potencijalni distributeri") : t("TRACTO CRM — Opća baza");
     window.scrollTo(0, 0);
   };
 
@@ -777,11 +786,13 @@
       return;
     }
     if (button.hasAttribute('data-base-import')) {
-      openOverlay('Uvoz provjere firmi', `<p class="note">Uvezite CSV ili TSV s provjerom iz službene evidencije. Status vrijedi za navedeni datum. Uvoz ostaje u ovom pregledniku.</p>
+      openOverlay(t("Uvoz provjere firmi"), ui`<p class="note">Uvezite CSV ili TSV s provjerom iz službene evidencije. Status vrijedi za navedeni datum. Potvrđeni uvoz sprema se u zajedničku bazu CRM-a.</p>
         <form id="base-import-form">
+          <fieldset class="crm-import-fields" data-base-write-fields aria-label="Datoteka provjere">
           <label class="field">Datoteka<input name="file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" required></label>
           <p class="note">Zaglavlje datoteke</p><code class="base-schema">${columns.join(';')}</code>
           <p class="note">Država HR ili SI, ID tvrtke, grupe auto|parts|horeca|cloth, aktivan i blokada kao da ili ne, datum GGGG-MM-DD te naziv izvora. Stupac djelatnost možete dodati po potrebi.</p>
+          </fieldset>
           <p class="base-import-error" role="alert"></p>
           <button type="submit" class="btn blue full">Uvezi u opću bazu</button>
         </form>`);
@@ -796,26 +807,54 @@
     crmRequestRender();
   });
 
+  async function saveBaseForm(form, prepare, finish) {
+    const submit = form.querySelector('button[type=submit]');
+    if (submit.disabled) return;
+    const fields = form.querySelector('[data-base-write-fields]');
+    const feedback = form.querySelector('[role=alert]');
+    let result = pendingWrites.get(form);
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      if (!result) {
+        const preparation = prepare();
+        fields.disabled = true;
+        result = await preparation;
+        if (!result) return;
+        if (result.written) pendingWrites.set(form, result);
+      }
+      if (result.written && !await crmStore.flush()) {
+        feedback.textContent = t("Spremanje nije potvrđeno. Ponovite spremanje ili provjerite obavijest prije ponovnog učitavanja.");
+        submit.textContent = t("Ponovi spremanje");
+        return;
+      }
+      pendingWrites.delete(form);
+      if (form.isConnected) finish(result);
+    } catch (failure) {
+      feedback.textContent = failure.name === 'QuotaExceededError'
+        ? t("Preglednik nema dovoljno prostora za spremanje.") : t(failure.message);
+    } finally {
+      if (!pendingWrites.has(form)) fields.disabled = false;
+      submit.disabled = false;
+    }
+  }
+
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (form.id === 'base-lead-form' && isBaseRoute()) {
       event.preventDefault();
-      const submit = form.querySelector('button[type=submit]');
-      const target = leadTargets[form.dataset.target];
-      if (!target || submit.disabled) return;
-      submit.disabled = true;
-      try {
+      await saveBaseForm(form, async () => {
+        const target = leadTargets[form.dataset.target];
+        if (!target) return;
         const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
         if (navigator.locks) await navigator.locks.request(leadStorageKey, () => saveProspect(target, data));
         else saveProspect(target, data);
-        state.message = `${data.name} · spremljen u potencijalne kupce.`;
-        if (isBaseRoute()) crmRequestRender();
-        toast('Potencijalni kupac je spremljen.');
-      } catch (failure) {
-        form.querySelector('[role=alert]').textContent = failure.name === 'QuotaExceededError'
-          ? 'Preglednik nema dovoljno prostora za spremanje.' : failure.message;
-        submit.disabled = false;
-      }
+        return {written:true,name:data.name};
+      }, ({name}) => {
+        state.message = `${name} · spremljen u potencijalne kupce.`;
+        crmRequestRender();
+        toast(t("Potencijalni kupac je spremljen."));
+      });
       return;
     }
     if (form.id === 'base-filter' && isBaseRoute()) {
@@ -831,22 +870,18 @@
     }
     if (form.id !== 'base-import-form') return;
     event.preventDefault();
-    const file = form.elements.file.files[0];
-    const submit = form.querySelector('button[type=submit]');
-    const error = form.querySelector('.base-import-error');
-    if (!file || submit.disabled) return;
-    submit.disabled = true;
-    try {
+    await saveBaseForm(form, async () => {
+      const file = form.elements.file.files[0];
+      if (!file) return;
       if (file.size > 5 * 1024 * 1024) throw new Error('Podijelite datoteku na dijelove do 5 MB.');
       const {accepted, rejected} = importChecks(await file.text());
+      return {written:accepted>0,accepted,rejected};
+    }, ({accepted,rejected}) => {
       state.message = `Uvezeno ili osvježeno ${accepted} redaka. Preskočeno ${rejected} neispravnih ili starijih redaka.`;
       state.view = 'verified';
       state.page = 1;
       if (isBaseRoute()) crmRequestRender();
-    } catch (failure) {
-      error.textContent = failure.message;
-      submit.disabled = false;
-    }
+    });
   });
 
   const priorDetail = detail;
@@ -855,10 +890,10 @@
     const record = leads.find(entry => entry.id === id);
     const source = record?.generalBaseSource;
     if (!source) return;
-    document.querySelector('#overlay .drawer')?.insertAdjacentHTML('beforeend', `<section class="base-lead-source">
+    document.querySelector('#overlay .drawer')?.insertAdjacentHTML('beforeend', ui`<section class="base-lead-source">
       <h3>Podaci iz Opće baze</h3>
-      ${record.oib ? `<p>OIB / identifikacijski broj · ${esc(record.oib)}</p>` : ''}
-      ${record.businessAddress ? `<p>Poslovna adresa · ${esc(record.businessAddress)}</p>` : ''}
+      ${record.oib ? ui`<p>OIB / identifikacijski broj · ${esc(record.oib)}</p>` : ''}
+      ${record.businessAddress ? ui`<p>Poslovna adresa · ${esc(record.businessAddress)}</p>` : ''}
       <p>Izvor · ${sourceLink(source.url, [source.name, source.location].filter(Boolean).join(' · '))}</p>
     </section>`);
   };

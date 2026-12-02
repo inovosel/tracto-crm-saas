@@ -1,7 +1,19 @@
 services:
   crm:
-    build: .
-    env_file: .env
+    build:
+      context: .
+      args:
+        TRACTO_GIT_REVISION: "${TRACTO_GIT_REVISION:-}"
+    env_file: "${TRACTO_ENV_FILE:-.env}"
+    environment:
+      PORT: "${PORT:-8080}"
+      TRACTO_SQLITE_VOLUME: /app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz', {redirect:'error',signal:AbortSignal.timeout(8000)}).then(r => { if (r.status !== 200) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 9s
+      retries: 8
+      start_period: 5s
     ports:
       - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
     volumes:

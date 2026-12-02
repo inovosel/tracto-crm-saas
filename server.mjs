@@ -1,31 +1,553 @@
 import http from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { mkdirSync, statSync, createReadStream } from 'node:fs';
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
-const dir=process.env.DATA_DIR||'./data'; mkdirSync(dir,{recursive:true,mode:0o700});
-const db=new DatabaseSync(path.join(dir,'crm.sqlite')); db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT NOT NULL,hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,state TEXT NOT NULL); INSERT OR IGNORE INTO snapshot VALUES(1,0,'{}');`);
-const email=(process.env.ADMIN_EMAIL||'').trim().toLowerCase(), password=process.env.ADMIN_PASSWORD||'';
-if(!db.prepare('SELECT 1 FROM users LIMIT 1').get()){if(!email.includes('@')||password.length<12)throw Error('Postavi ADMIN_EMAIL i ADMIN_PASSWORD (najmanje 12 znakova).');const salt=randomBytes(16).toString('hex');db.prepare('INSERT INTO users VALUES(?,?,?)').run(email,salt,scryptSync(password,salt,64).toString('hex'));}
+import { AccountRequestError, createAccounts } from './accounts.mjs';
+import { openStorage } from './storage.mjs';
+import { readBuildInfo } from './build-info.mjs';
+import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
+import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
+import { demoStatus, removeDemoData } from './demo-data.mjs';
+
+const storage = await openStorage({
+  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+  adminPassword: process.env.ADMIN_PASSWORD || '',
+});
+const accounts = createAccounts(storage);
+const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
+const checkERacuni = createERacuniCheck(process.env);
+const eracuniConfigured = isERacuniConfigured(process.env);
+const readERacuniCatalog = createERacuniCatalog(process.env);
+const readERacuniMedia = createERacuniMedia(process.env);
+const readERacuniPriceList = createERacuniPriceList(process.env);
+const eracuniCatalogConfigured = isERacuniCatalogConfigured(process.env);
+const themePalettes = new Map([
+  ['forest', { primary:'#12664f', 'nav-top':'#15372e', 'nav-bottom':'#0c231d', accent:'#80d3b7', focus:'#3d806b', surface:'#edf5f1' }],
+  ['indigo', { primary:'#4847a3', 'nav-top':'#2c2d51', 'nav-bottom':'#191a35', accent:'#b3b6ff', focus:'#6666b9', surface:'#f0f1fa' }],
+]);
+const palette = themePalettes.get(process.env.CRM_THEME?.trim());
+const tractoPreview = { primary:'#087cf0', 'nav-top':'#102439', 'nav-bottom':'#0e1e2d', accent:'#0088ff', surface:'#f1f5fa' };
+const themeRule = (selector, colors) =>
+  selector + ' {\n' + Object.entries(colors).map(([name, value]) => `  --crm-theme-${name}: ${value};`).join('\n') + '\n}\n';
+const themeCss = [
+  palette ? themeRule(':root:not([data-crm-palette])', palette) : '',
+  themeRule('[data-palette-preview="default"]', palette ?? tractoPreview),
+  themeRule('[data-palette-preview="tracto"]', tractoPreview),
+  ...Array.from(themePalettes, ([name, colors]) =>
+    themeRule(`:root[data-crm-palette="${name}"], [data-palette-preview="${name}"]`, colors)),
+].join('');
+const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png']);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
+const google = createGoogleSso(process.env, origin);
+const demoEnabled = (process.env.CRM_DEMO_MODE ?? 'demo').trim() === 'demo';
+const bundledCatalog = process.env.CRM_CATALOG_BASE?.trim() !== 'empty';
 const digest=x=>createHash('sha256').update(x).digest('hex');
+const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
+const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
+const sellersPath = '/api/admin/sellers';
+const importKeys = new Map([['catalog','tracto_crm_products_v1'],['partners','tracto_demo_leads']]);
+const mediaColumns = 'id,sku,file_name AS "fileName",mime_type AS "mimeType"';
+const mediaSort = 'ORDER BY imported_at,position,id';
 const cookie=(v,age)=>`tracto_session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
 const allowed=new Set('tracto_crm_products_v1 tracto_demo_leads tracto_demo_orders tracto_demo_activities tracto_demo_rules tracto_company_dashboard_v1 tracto_sales_documents_v1 tracto_general_base_checks_v1 tracto_requests tracto_tabidoo_version tracto_crm_qualification_v1 tracto_crm_campaigns_v1 tracto_crm_market_history_v1'.split(' '));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 const root=path.resolve('public'); const attempts=new Map();
+function allowLoginAttempt(ip) {
+  const now = Date.now();
+  for (const [key,attempt] of attempts) if (attempt.until < now) attempts.delete(key);
+  const attempt = attempts.get(ip) ?? { n: 0, until: now + 600000 };
+  if (attempt.n >= 10) return false;
+  attempt.n++;
+  attempts.set(ip, attempt);
+  return true;
+}
+
+function passwordMatches(password, user) {
+  const candidate = scryptSync(password, user?.salt || 'invalid', 64);
+  const stored = user && Buffer.from(user.hash, 'hex');
+  return Boolean(stored && stored.length === candidate.length && timingSafeEqual(candidate, stored));
+}
+
+async function startSession(db, user) {
+  const token = randomBytes(32).toString('hex');
+  const now = Date.now();
+  await db.run('DELETE FROM sessions WHERE expires<=?', now);
+  await db.run('INSERT INTO sessions (token,email,expires) VALUES (?,?,?)', digest(token), user.email, now + 86400000);
+  await accounts.recordSession(db, user.id, 'login', now);
+  return token;
+}
+
+let readinessCheck;
+function databaseReady() {
+  return readinessCheck ??= storage.isReady().catch(() => false).finally(() => { readinessCheck = undefined; });
+}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
-const login=`<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title><style>body{margin:0;font:16px system-ui;background:#eef4fa;color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:#0b4682}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:#087bf5;color:white;border:0;font-weight:bold}</style><main><h1>TRACTO CRM</h1><p>Pristup privatnom CRM prostoru.</p><form method="post" action="/login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Lozinka<input name="password" type="password" required autocomplete="current-password"></label><button>Prijavi se</button></form><small>The Cleanest Choice</small></main></html>`;
+
+async function savedCatalogProducts(db) {
+  const {state} = await db.get('SELECT state FROM snapshot WHERE id=1');
+  const products = JSON.parse(JSON.parse(state).tracto_crm_products_v1 || '[]');
+  return Array.isArray(products) ? products : [];
+}
+
+function importedProductCode(product) {
+  const erpCode = Array.isArray(product?.erp) && product.erp.find(field => field?.name === 'productCode')?.value;
+  if (typeof erpCode !== 'string' || !erpCode.trim() || erpCode.length > 512 || /[\u0000-\u001f\u007f]/u.test(erpCode) ||
+      typeof product?.sku !== 'string' ||
+      erpCode.trim().toLocaleUpperCase('hr') !== product.sku.trim().toLocaleUpperCase('hr')) return null;
+  return erpCode.trim();
+}
+
+async function importedProductSku(db,id) {
+  const products = await savedCatalogProducts(db);
+  return importedProductCode(products.find(entry => entry?.id === id));
+}
+
+async function pendingMediaImports() {
+  const articles = new Map();
+  for (const product of await savedCatalogProducts(storage)) {
+    if (!Number.isSafeInteger(product?.id) || product.id < 1) continue;
+    const sku = importedProductCode(product);
+    if (sku && !articles.has(sku)) articles.set(sku,product.id);
+  }
+  const checked = new Set((await storage.all('SELECT id FROM catalog_media_checks')).map(row=>row.id));
+  const products = [...articles].filter(([sku])=>!checked.has(sku)).map(([,id])=>id);
+  return {total:articles.size,products};
+}
+
+async function importCatalogMedia(db,actor,sku,files) {
+  let added = 0;
+  const now = Date.now();
+  for (const [position,file] of files.entries()) {
+    const id = digest(`${sku}\0${file.fileName}\0${file.contents}`);
+    added += await db.run(`INSERT INTO catalog_media(id,sku,file_name,mime_type,contents,actor_id,imported_at,position)
+      VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id,sku,file.fileName,file.mimeType,file.contents,actor.id,now,position);
+  }
+  await db.run(`INSERT INTO catalog_media_checks(id,checked_at) VALUES(?,?)
+    ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at`,sku,now);
+  const media = await db.all(`SELECT ${mediaColumns} FROM catalog_media WHERE sku=? ${mediaSort}`,sku);
+  return { added,media };
+}
+const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
+<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-link-action-1"></script>
+<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 14px/20px 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}</style></head>
+<body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
+const googleSignIn = google ? `<form method="post" action="/auth/google/start">
+  <button type="submit" class="auth-secondary"><img src="/assets/logos/google-sign-in.png" width="20" height="20" alt=""><span data-crm-text="Prijavi se Google računom">Prijavi se Google računom</span></button>
+</form>` : '';
+const login = authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
+<form method="post" action="/login" id="crm-login-form">
+  <label><span data-crm-text="E-mail">E-mail</span><input name="email" type="email" required autocomplete="username"></label>
+  <label><span data-crm-text="Lozinka">Lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
+  <button data-crm-text="Prijavi se">Prijavi se</button>
+</form>
+${googleSignIn}
+<label for="crm-language" data-crm-text="Jezik sučelja">Jezik sučelja</label>
+<select id="crm-language" name="language" form="crm-login-form"><option value="hr" lang="hr">Hrvatski</option><option value="en" lang="en">English</option></select>`);
+const logout = authPage(`<form method="post" action="/logout"><button data-crm-text="Potvrdi odjavu">Potvrdi odjavu</button></form>`);
+const googleSettingsPath = '/auth/google/settings';
+const settingsLink = '<a class="auth-back" href="/crm.html#crm/settings" data-crm-text="Natrag na postavke">Natrag na postavke</a>';
+const loginLink = '<a class="auth-back" href="/login" data-crm-text="Natrag na prijavu">Natrag na prijavu</a>';
+
+function sendAuthHtml(res, status, content) {
+  res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
+  res.end(authPage(content));
+}
+
+function googleSettings(res, linked, status = 200, incorrect = false) {
+  // A native POST from a no-referrer document would send Origin: null.
+  res.setHeader('Referrer-Policy', 'same-origin');
+  const action = linked ? 'Odspoji Google račun' : 'Poveži Google račun';
+  const form = `<form method="post" action="${googleSettingsPath}">
+  <input type="hidden" name="action" value="${linked ? 'unlink' : 'link'}">
+  ${incorrect ? '<p role="alert" data-crm-text="CRM lozinka nije ispravna.">CRM lozinka nije ispravna.</p>' : ''}
+  <label><span data-crm-text="Trenutačna CRM lozinka">Trenutačna CRM lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
+  <button data-crm-text="${action}">${action}</button>
+</form>`;
+  const content = linked
+    ? `<p data-crm-text="Google račun je povezan.">Google račun je povezan.</p>
+<details${incorrect ? ' open' : ''}>
+  <summary data-crm-text="Odspajanje Google računa">Odspajanje Google računa</summary>
+  <p data-crm-text="Odspajanje će odjaviti postojeće sesije.">Odspajanje će odjaviti postojeće sesije.</p>
+  ${form}
+</details>`
+    : `<p data-crm-text="Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.">Za povezivanje potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.</p>${form}`;
+  sendAuthHtml(res,status,`<h2 data-crm-text="Google prijava">Google prijava</h2>${content}${settingsLink}`);
+}
+
+async function handleGoogle(req, res, url, session, sessionHash) {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (!google) return send(res, 404, {});
+  const ip = req.socket.remoteAddress;
+  const fail = (link = loginLink) => sendAuthHtml(res,400,
+    `<h2 data-crm-text="Google prijava nije dovršena">Google prijava nije dovršena</h2>
+<p data-crm-text="Provjeri je li Google račun povezan s aktivnim CRM računom.">Provjeri je li Google račun povezan s aktivnim CRM računom.</p>${link}`);
+  const redirectToGoogle = async flow => {
+    const start = await google.start(flow);
+    if (!start) return send(res, 429, {error:'Pokušaj ponovno za nekoliko minuta.'});
+    return redirect(res, start.location, {'Set-Cookie':start.cookie});
+  };
+
+  if (url.pathname === '/auth/google/start' && req.method === 'POST') {
+    if (session) return redirect(res, '/crm.html#crm');
+    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
+    return redirectToGoogle();
+  }
+
+  if (url.pathname === googleSettingsPath) {
+    if (!session) return redirect(res, '/login');
+    if (req.method === 'GET') {
+      const account = await accounts.googleAccount(session.id);
+      if (!account) return redirect(res, '/login');
+      return googleSettings(res, Boolean(account.google_subject));
+    }
+    if (req.method !== 'POST') return send(res, 405, {});
+    const form = new URLSearchParams(await body(req, 8192));
+    const action = form.get('action');
+    if (action !== 'link' && action !== 'unlink') return redirect(res, googleSettingsPath);
+    if (!allowLoginAttempt(ip)) return send(res, 429, {error:'Pokušaj ponovno za 10 minuta.'});
+    const outcome = await storage.transaction(async db => {
+      const activeSession = await accounts.forSession(sessionHash, Date.now(), db);
+      if (!activeSession || activeSession.id !== session.id) return { ended:true };
+      const account = await accounts.googleAccount(session.id, db);
+      if (!account) return { ended:true };
+      const linked = Boolean(account.google_subject);
+      if (linked !== (action === 'unlink')) return { stale:true };
+      if (!passwordMatches(form.get('password') || '', account)) return { incorrect:true, linked };
+      if (action === 'link') return { start:true };
+      await accounts.changeGoogleLink(db, account, null);
+      return { unlinked:true };
+    });
+    if (outcome.ended) return redirect(res, '/login');
+    if (outcome.stale) return redirect(res, googleSettingsPath);
+    if (outcome.incorrect) return googleSettings(res, outcome.linked, 401, true);
+    attempts.delete(ip);
+    if (outcome.unlinked) return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
+    return redirectToGoogle({sessionHash, accountId:session.id});
+  }
+
+  if (url.pathname !== googleCallbackPath || req.method !== 'GET') return send(res, 404, {});
+  const flow = google.consume(req.headers.cookie, url.searchParams.get('state'));
+  if (!flow) return fail();
+  res.setHeader('Set-Cookie', google.clearCookie);
+  if (flow.accountId ? session?.id !== flow.accountId || sessionHash !== flow.sessionHash : Boolean(session)) {
+    return fail();
+  }
+  let identity;
+  try {
+    identity = await google.verify(url.search, flow);
+  } catch {
+    return fail(flow.accountId ? settingsLink : loginLink);
+  }
+  if (!identity) return fail(flow.accountId ? settingsLink : loginLink);
+  if (flow.accountId) {
+    const linked = await storage.transaction(async db => {
+      const activeSession = await accounts.forSession(sessionHash, Date.now(), db);
+      if (!activeSession || activeSession.id !== flow.accountId) return false;
+      const account = await accounts.googleAccount(flow.accountId, db);
+      return account?.email.toLowerCase() === identity.email &&
+        accounts.changeGoogleLink(db, account, identity.subject);
+    });
+    if (!linked) return fail(settingsLink);
+    return redirect(res, googleSettingsPath);
+  }
+  const signedIn = await storage.transaction(async db => {
+    const account = await accounts.forGoogleLogin(identity.subject, identity.email, db);
+    return account ? startSession(db, account) : null;
+  });
+  if (!signedIn) return sendAuthHtml(res,400,
+    `<h2 data-crm-text="Google prijava nije dovršena">Google prijava nije dovršena</h2>
+<p data-crm-text="Prijavi se CRM lozinkom i provjeri Google vezu u Postavkama.">Prijavi se CRM lozinkom i provjeri Google vezu u Postavkama.</p>${loginLink}`);
+  attempts.delete(ip);
+  return redirect(res, '/crm.html#crm', {'Set-Cookie':[google.clearCookie, cookie(signedIn,86400)]});
+}
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
- const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];const session=token&&db.prepare('SELECT email FROM sessions WHERE token=? AND expires>?').get(digest(token),Date.now());
- if(method==='POST'||method==='PUT'){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
+ const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+ if(p==='/healthz'){
+   if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
+   const ready=await databaseReady();
+   return send(res,ready?200:503,{status:ready?'ok':'unavailable'});
+ }
+ if(p==='/crm-theme.css'&&(method==='GET'||method==='HEAD')){
+   res.writeHead(200,{'Content-Type':mime['.css'],'Content-Length':Buffer.byteLength(themeCss)});
+   return res.end(method==='HEAD' ? undefined : themeCss);
+ }
+ if(writeMethods.has(method)){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
+ const session=await getSession(token);
+ if (p.startsWith('/auth/google/')) {
+   return await handleGoogle(req, res, u, session, token ? digest(token) : null);
+ }
  if(p==='/login'&&method==='GET'){if(session)return redirect(res,'/crm.html#crm');res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(login);}
- if(p==='/login'&&method==='POST'){const ip=req.socket.remoteAddress;const now=Date.now();for(const [k,v] of attempts)if(v.until<now)attempts.delete(k);const a=attempts.get(ip)||{n:0,until:now+600000};if(a.n>=10)return send(res,429,{error:'Pokušaj ponovno za 10 minuta.'});a.n++;attempts.set(ip,a);const f=new URLSearchParams(await body(req,8192));const user=db.prepare('SELECT * FROM users WHERE email=?').get((f.get('email')||'').trim().toLowerCase());const hash=scryptSync(f.get('password')||'',user?.salt||'invalid',64);if(!user||!timingSafeEqual(hash,Buffer.from(user.hash,'hex')))return send(res,401,{error:'Pogrešan e-mail ili lozinka. Vrati se na /login.'});attempts.delete(ip);const t=randomBytes(32).toString('hex');db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(t),user.email,now+86400000);return redirect(res,'/crm.html#crm',{'Set-Cookie':cookie(t,86400)});}
- if(p==='/logout'){if(method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end('<form method="post" action="/logout"><button>Potvrdi odjavu</button></form>');}if(method==='POST'){if(token)db.prepare('DELETE FROM sessions WHERE token=?').run(digest(token));return redirect(res,'/login',{'Set-Cookie':cookie('',0)});}}
- if(!session)return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
+ if(p==='/login'&&method==='POST'){
+   const ip=req.socket.remoteAddress;
+   if(!allowLoginAttempt(ip))return send(res,429,{error:'Pokušaj ponovno za 10 minuta.'});
+   const form=new URLSearchParams(await body(req,8192));
+   const email=(form.get('email')||'').trim().toLowerCase();
+   const signedIn=await storage.transaction(async db=>{
+     const user=await accounts.forLogin(email,db);
+     return passwordMatches(form.get('password')||'',user) ? startSession(db,user) : null;
+   });
+   if(!signedIn)return send(res,401,{error:form.get('language')==='en'
+     ? 'Incorrect email or password. Return to /login.'
+     : 'Pogrešan e-mail ili lozinka. Vrati se na /login.'});
+   attempts.delete(ip);
+   return redirect(res,'/crm.html#crm',{'Set-Cookie':cookie(signedIn,86400)});
+ }
+ if(p==='/logout'){
+   if(method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(logout);}
+   if(method==='POST'){
+     if(token)await storage.transaction(async db=>{
+       const tokenHash=digest(token),now=Date.now();
+       const current=await accounts.forSession(tokenHash,now,db);
+       const removed=await db.run('DELETE FROM sessions WHERE token=?',tokenHash);
+       if(current&&removed)await accounts.recordSession(db,current.id,'logout',now);
+     });
+     return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
+   }
+ }
+ if(!session&&!publicScripts.has(p))return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
- if(p==='/api/crm/state'){const row=db.prepare('SELECT revision,state FROM snapshot WHERE id=1').get();if(method==='GET')return send(res,200,{revision:row.revision,state:JSON.parse(row.state),isAdmin:true});if(method!=='PUT')return send(res,405,{});if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{});const {revision,state}=JSON.parse(await body(req,7500000));if(!Number.isSafeInteger(revision)||revision<0||!state||typeof state!=='object'||Array.isArray(state)||Object.entries(state).some(([k,v])=>!allowed.has(k)||typeof v!=='string'))return send(res,400,{error:'Neispravan zapis.'});const result=db.prepare('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?').run(JSON.stringify(state),revision);return result.changes?send(res,200,{revision:revision+1}):send(res,409,{error:'Novija verzija već postoji.'});}
+ if(p==='/api/admin/account-activity'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   return send(res,200,await accounts.listActivity(u.searchParams));
+ }
+ if(p==='/api/crm/mail-inquiries'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   return send(res,503,{connected:false});
+ }
+ if(p==='/api/crm/exports'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   const snapshot=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor)return null;
+     const row=await db.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const state=JSON.parse(row.state);
+     await db.run('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at) VALUES (?,?,?,?)',
+       randomUUID(),actor.id,row.revision,Date.now());
+     return {format:'tracto-crm-v1',state};
+   });
+   if(!snapshot)return send(res,401,{error:'Potrebna je prijava.'});
+   res.setHeader('Content-Disposition','attachment; filename="tracto-crm-kopija.json"');
+   return send(res,200,snapshot);
+ }
+ if(p==='/api/crm/exports/report'){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   if(req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json')return send(res,415,{});
+   const input=JSON.parse(await body(req,1024));
+   const {kind,format,rowCount}=input??{};
+   if(!input||Object.keys(input).length!==3||!['orders','quotes','catalog','partners'].includes(kind)||!['csv','xlsx'].includes(format)
+      ||!Number.isSafeInteger(rowCount)||rowCount<1) return send(res,400,{error:'Neispravni podaci o izvozu.'});
+   const recorded=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor)return false;
+     const {revision}=await db.get('SELECT revision FROM snapshot WHERE id=1');
+     await db.run('INSERT INTO crm_export_audit (id,actor_id,revision,occurred_at,report) VALUES (?,?,?,?,?)',
+       randomUUID(),actor.id,revision,Date.now(),JSON.stringify({kind,format,rowCount}));
+     return true;
+   });
+   if(!recorded)return send(res,401,{error:'Potrebna je prijava.'});
+   return res.writeHead(204).end();
+ }
+ if(p==='/api/admin/crm-exports'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest izvoza dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt", audit.report
+     FROM crm_export_audit audit JOIN users ON users.id=audit.actor_id
+     ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
+   return send(res,200,{exports:rows.map(({actorName,occurredAt,revision,report})=>{
+     const entry={actorName,occurredAt:Number(occurredAt)};
+     if(!report)return {...entry,revision:Number(revision)};
+     const {kind,format,rowCount}=JSON.parse(report);
+     return {...entry,kind,format,rowCount};
+   })});
+ }
+ if(p==='/api/admin/crm-imports'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest uvoza dostupna je super administratoru.'});
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const rows=await storage.all(`SELECT users.name AS "actorName", audit.revision, audit.occurred_at AS "occurredAt",
+     audit.kind, audit.added, audit.updated
+     FROM crm_import_audit audit JOIN users ON users.id=audit.actor_id
+     ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
+   return send(res,200,{imports:rows.map(entry=>({...entry,revision:Number(entry.revision),occurredAt:Number(entry.occurredAt)}))});
+ }
+ if(p==='/api/admin/e-racuni/catalog'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='POST')return send(res,405,{});
+   const {status,result,products}=await readERacuniCatalog();
+   return send(res,status,{result,products});
+ }
+ if(p==='/api/crm/catalog-price-list'){
+   if(method!=='GET'&&method!=='POST'){res.setHeader('Allow','GET, POST');return send(res,405,{});}
+   if(method==='POST'&&!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method==='POST'&&req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(res,415,{});
+   const {id,date}=method==='GET'?{id:Number(u.searchParams.get('id'))}:JSON.parse(await body(req,1024))??{};
+   if(!Number.isSafeInteger(id)||id<1)return send(res,422,{result:'invalid_code'});
+   const sku=await importedProductSku(storage,id);
+   if(!sku)return send(res,404,{result:'product_not_imported'});
+   if(method==='GET'){
+     const row=await storage.get('SELECT reference_date,items,imported_at FROM catalog_price_lists WHERE id=?',sku);
+     return send(res,200,{priceList:row?{date:row.reference_date,items:JSON.parse(row.items),importedAt:Number(row.imported_at)}:null});
+   }
+   const {status,result,items}=await readERacuniPriceList(sku,date);
+   if(status!==200||result!=='ready')return send(res,status,{result});
+   const saved=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor||!accounts.canManageAccounts(actor))return {status:403};
+     if(await importedProductSku(db,id)!==sku)return {status:409};
+     const importedAt=Date.now();
+     await db.run(`INSERT INTO catalog_price_lists(id,reference_date,items,actor_id,imported_at) VALUES(?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET reference_date=excluded.reference_date,items=excluded.items,actor_id=excluded.actor_id,imported_at=excluded.imported_at`,
+       sku,date,JSON.stringify(items),actor.id,importedAt);
+     return {status:200,priceList:{date,items,importedAt}};
+   });
+   return send(res,saved.status,saved.priceList?{result,priceList:saved.priceList}:{result:'not_saved'});
+ }
+ if(p==='/api/admin/e-racuni/catalog-media'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method==='GET')return send(res,200,await pendingMediaImports());
+   if(method!=='POST'){res.setHeader('Allow','GET, POST');return send(res,405,{});}
+   if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(res,415,{});
+   const {id,batch=false}=JSON.parse(await body(req,1024))??{};
+   if(!Number.isSafeInteger(id)||id<1||typeof batch!=='boolean')return send(res,422,{result:'invalid_code'});
+   const sku=await importedProductSku(storage,id);
+   if(!sku)return send(res,404,{result:'product_not_imported'});
+   if(batch && await storage.get('SELECT 1 FROM catalog_media_checks WHERE id=?',sku)){
+     return send(res,200,{result:'already_checked',added:0,skipped:0});
+   }
+   const {status,result,files,skipped}=await readERacuniMedia(sku);
+   if(status===429)res.setHeader('Retry-After','2');
+   if(status!==200)return send(res,status,{result});
+   const outcome=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor||!accounts.canManageAccounts(actor))return {status:403};
+     if(await importedProductSku(db,id)!==sku)return {status:409};
+     return {status:200,...await importCatalogMedia(db,actor,sku,files)};
+   });
+   const {status:saveStatus,...saved}=outcome;
+   return send(res,saveStatus,saveStatus===200?{result,sku,skipped,...saved}:{result:'not_saved'});
+ }
+ const mediaMatch=p.match(/^\/api\/crm\/catalog-media\/([0-9a-f]{64})$/);
+ if(mediaMatch){
+   if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
+   const file=await storage.get('SELECT file_name,mime_type,contents FROM catalog_media WHERE id=?',mediaMatch[1]);
+   if(!file)return send(res,404,{});
+   const bytes=Buffer.from(file.contents,'base64');
+   const disposition=file.mime_type.startsWith('image/')?'inline':'attachment';
+   const name=encodeURIComponent(file.file_name).replace(/['()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase());
+   res.writeHead(200,{'Content-Type':file.mime_type,'Content-Length':bytes.length,
+     'Content-Disposition':`${disposition}; filename*=UTF-8''${name}`,'Content-Security-Policy':'sandbox',
+     'Cross-Origin-Resource-Policy':'same-origin'});
+   return res.end(method==='HEAD'?undefined:bytes);
+ }
+ if(p==='/api/admin/e-racuni/check'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   const {status,result}=await checkERacuni();
+   return send(res,status,{result});
+ }
+ const readiness=p.match(/^\/api\/e-racuni\/orders\/([A-Za-z0-9_-]{1,90})\/readiness$/);
+ if(readiness){
+   if(method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{});}
+   const row=await storage.get('SELECT state FROM snapshot WHERE id=1');
+   const report=savedOrderReadiness(JSON.parse(row.state),readiness[1]);
+   if(!report)return send(res,404,{error:'Spremljeni nacrt nije dostupan za provjeru.'});
+   return send(res,200,report);
+ }
+ const itemCheck=p.match(/^\/api\/e-racuni\/orders\/([A-Za-z0-9_-]{1,90})\/items\/([1-9][0-9]{0,2})\/check$/);
+ if(itemCheck){
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   if(req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json')return send(res,415,{});
+   const input=JSON.parse(await body(req,4096));
+   if(typeof input?.expectedCode!=='string')return send(res,400,{result:'invalid_code'});
+   const row=await storage.get('SELECT state FROM snapshot WHERE id=1');
+   const sku=savedOrderItemCode(JSON.parse(row.state),itemCheck[1],Number(itemCheck[2]));
+   if(sku===null)return send(res,404,{result:'item_unavailable'});
+   if(!sku)return send(res,422,{result:'invalid_code'});
+   if(sku!==input.expectedCode.trim())return send(res,409,{result:'draft_changed'});
+   if(!await getSession(token))return send(res,401,{});
+   const {status,result}=await checkERacuni(sku);
+   return send(res,status,{result});
+ }
+ if (p === sellersPath || p.startsWith(sellersPath + '/')) {
+   if (!accounts.canManageAccounts(session)) return send(res,403,{error:'Računima upravlja super administrator.'});
+   const id = p === sellersPath ? '' : p.slice(sellersPath.length + 1);
+   if (p !== sellersPath && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return send(res,404,{});
+   if (!id && method === 'GET') return send(res,200,{sellers:await accounts.listSellers()});
+   if (method !== (id ? 'PATCH' : 'POST')) return send(res,405,{});
+   if (req.headers['content-type']?.split(';',1)[0].trim().toLowerCase() !== 'application/json') return send(res,415,{});
+   const input = JSON.parse(await body(req,8192));
+   return id
+     ? send(res,200,{seller:await accounts.updateSeller(session,id,input)})
+     : send(res,201,{seller:await accounts.addSeller(session,input)});
+ }
+ if(p==='/api/admin/demo-data'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='DELETE')return send(res,405,{});
+   const result=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor || !accounts.canManageAccounts(actor))return {status:403};
+     const row=await db.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const state=JSON.parse(row.state);
+     const clean=removeDemoData(state);
+     if(clean.state===state)return {status:200,removed:0};
+     const changed=await db.run('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?',
+       JSON.stringify(clean.state),row.revision);
+     return changed?{status:200,removed:clean.removed}:{status:409};
+   });
+   return send(res,result.status,{removed:result.removed});
+ }
+ if(p==='/api/crm/state'){
+   if(method==='GET'){
+     const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
+     const canManageAccounts=accounts.canManageAccounts(session);
+     const state=JSON.parse(row.state);
+     const catalogMedia=await storage.all(`SELECT ${mediaColumns} FROM catalog_media ${mediaSort}`);
+     return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
+       canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
+       sellerNames:await accounts.listSellerNames(),
+       account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
+   }
+   if(method!=='PUT')return send(res,405,{});
+   if(!req.headers['content-type']?.startsWith('application/json'))return send(res,415,{});
+   const {revision,state,imports=[]}=JSON.parse(await body(req,7500000))??{};
+   if(!Number.isSafeInteger(revision)||revision<0||!state||typeof state!=='object'||Array.isArray(state)||
+      Object.entries(state).some(([key,value])=>!allowed.has(key)||typeof value!=='string')||
+      !Array.isArray(imports)||imports.length>10||imports.some(entry=>!entry||typeof entry!=='object'||
+        Object.keys(entry).length!==3||!importKeys.has(entry.kind)||
+        ![entry.added,entry.updated].every(count=>Number.isSafeInteger(count)&&count>=0)||
+        entry.added+entry.updated<1||entry.added+entry.updated>10000))return send(res,400,{error:'Neispravan zapis.'});
+   const saved=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor)return 401;
+     if(imports.length){
+       const row=await db.get('SELECT state FROM snapshot WHERE id=1 AND revision=?',revision);
+       if(!row)return 409;
+       const previous=JSON.parse(row.state);
+       const keys=new Set(imports.map(entry=>importKeys.get(entry.kind)));
+       if([...keys].some(key=>state[key]===previous[key]||!state[key]))return 400;
+       try {
+         if([...keys].some(key=>!Array.isArray(JSON.parse(state[key]))))return 400;
+       } catch {
+         return 400;
+       }
+     }
+     const changes=await db.run('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?',JSON.stringify(state),revision);
+     if(!changes)return 409;
+     const occurredAt=Date.now();
+     for(const {kind,added,updated} of imports){
+       await db.run('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)',
+         randomUUID(),actor.id,revision+1,occurredAt,kind,added,updated);
+     }
+     return 200;
+   });
+   if(saved===401)return send(res,401,{error:'Potrebna je prijava.'});
+   if(saved===400)return send(res,400,{error:'Neispravan zapis.'});
+   return saved===200?send(res,200,{revision:revision+1}):send(res,409,{error:'Novija verzija već postoji.'});
+ }
  if(p.startsWith('/api/'))return send(res,503,{error:'Integracija nije povezana u samostalnoj testnoj verziji.'});
  if(!['GET','HEAD'].includes(method))return send(res,405,{});const file=path.resolve(root,'.'+decodeURIComponent(p));if(!file.startsWith(root+path.sep))return send(res,404,{});let st;try{st=statSync(file);}catch{return send(res,404,{});}if(!st.isFile())return send(res,404,{});res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Content-Length':st.size});if(method==='HEAD')return res.end();createReadStream(file).pipe(res);
- }catch(e){if(!res.headersSent)send(res,e.status|| (e instanceof SyntaxError?400:500),{error:'Zahtjev nije obrađen.'});else res.destroy();}}).listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TRACTO CRM: '+origin));
+ }catch(e){if(!res.headersSent)send(res,e.status|| (e instanceof SyntaxError?400:500),{error:e instanceof AccountRequestError?e.message:'Zahtjev nije obrađen.'});else res.destroy();}}).listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TRACTO CRM: '+origin));
