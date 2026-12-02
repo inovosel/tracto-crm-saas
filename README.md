@@ -151,11 +151,33 @@ bilježi dodane i ažurirane artikle. Novi ERP artikli pojavljuju se u
 skupini **Bez programa**. U detaljima artikla dostupna su sva polja
 iz odgovora `ProductList`.
 
-Polje `grossPrice` ostaje u ERP podacima. U pregledu možeš izričito
-odabrati njegovu primjenu na CRM cijenu u EUR bez PDV-a nakon što
-potvrdiš značenje tog polja na svojem računu. Zasebni cjenici i privitci
-imaju vlastite API metode. Pregled uvoza ima isto ograničenje od 10.000
-artikala kao postojeći uvoz i odbija prevelike odgovore.
+Polje `grossPrice` ostaje u ERP podacima. Nakon što potvrdiš da odgovara
+tvojoj cijeni bez PDV-a, u pregledu možeš odabrati njegovu primjenu na CRM
+cijenu. Pregled prikazuje nove iznose uz prethodne cijene. Odabir primjenjuje
+samo valjane iznose s valutom EUR i do pet decimala. Ostala polja artikla
+uvoze se i kada iznos ne ispunjava te uvjete. Pregled uvoza ima ograničenje
+od 10.000 artikala i odbija prevelike odgovore.
+
+U detaljima uvezenog artikla superadministrator može odabrati **Uvezi slike
+i privitke iz e-računa**. CRM preuzima PNG, JPEG, WebP i PDF datoteke
+do 5 MiB po datoteci. Postojeća fotografija u CRM-u ima prednost u prikazu.
+Ponovni uvoz iste datoteke ne stvara duplikat. Uvezene datoteke dostupne su
+prijavljenim korisnicima i uključene su u kopiju baze i prijenos na
+PostgreSQL.
+
+Za cijeli prethodno uvezeni katalog otvori **Proizvodi → Upravljanje
+katalogom → Skupni uvoz slika i privitaka**. Uvoz obrađuje jedan artikl
+odjednom dok je kartica otvorena. Gumb **Pauziraj uvoz** zaustavlja uvoz
+nakon trenutačnog artikla. Pri ponovnom pokretanju CRM nastavlja s
+preostalim i neuspjelim artiklima. Nova verzija privitka za već provjeren
+artikl može se dohvatiti iz detalja tog artikla.
+
+U detaljima ERP artikla otvori **Cjenik e-računa**. Superadministrator
+odabire datum i uvozi cjenik u EUR. Prijavljeni korisnici vide zadnji
+uspješno spremljeni cjenik i datum za koji je preuzet. Ako za novi datum
+nema cjenika ili dohvat ne uspije, postojeći cjenik ostaje dostupan.
+Iznosi iz cjenika spremaju se zasebno od CRM prodajne cijene koja se koristi
+u ponudama i narudžbama.
 [Službena referenca za katalog](https://e-racuni.com/Croatian/WikiPage?action=print&lang=Croatian&page=WS+API+Product)
 
 ## Pokretanje s PostgreSQL-om

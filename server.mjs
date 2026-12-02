@@ -5,7 +5,7 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniCatalog, createERacuniCheck, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 import { demoStatus, removeDemoData } from './demo-data.mjs';
@@ -19,6 +19,8 @@ const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
 const readERacuniCatalog = createERacuniCatalog(process.env);
+const readERacuniMedia = createERacuniMedia(process.env);
+const readERacuniPriceList = createERacuniPriceList(process.env);
 const eracuniCatalogConfigured = isERacuniCatalogConfigured(process.env);
 const themePalettes = new Map([
   ['forest', { primary:'#12664f', 'nav-top':'#15372e', 'nav-bottom':'#0c231d', accent:'#80d3b7', focus:'#3d806b', surface:'#edf5f1' }],
@@ -45,6 +47,8 @@ const getSession = (token, db) => token && accounts.forSession(digest(token), Da
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
 const sellersPath = '/api/admin/sellers';
 const importKeys = new Map([['catalog','tracto_crm_products_v1'],['partners','tracto_demo_leads']]);
+const mediaColumns = 'id,sku,file_name AS "fileName",mime_type AS "mimeType"';
+const mediaSort = 'ORDER BY imported_at,position,id';
 const cookie=(v,age)=>`tracto_session=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`;
 const allowed=new Set('tracto_crm_products_v1 tracto_demo_leads tracto_demo_orders tracto_demo_activities tracto_demo_rules tracto_company_dashboard_v1 tracto_sales_documents_v1 tracto_general_base_checks_v1 tracto_requests tracto_tabidoo_version tracto_crm_qualification_v1 tracto_crm_campaigns_v1 tracto_crm_market_history_v1'.split(' '));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
@@ -81,6 +85,51 @@ function databaseReady() {
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
+
+async function savedCatalogProducts(db) {
+  const {state} = await db.get('SELECT state FROM snapshot WHERE id=1');
+  const products = JSON.parse(JSON.parse(state).tracto_crm_products_v1 || '[]');
+  return Array.isArray(products) ? products : [];
+}
+
+function importedProductCode(product) {
+  const erpCode = Array.isArray(product?.erp) && product.erp.find(field => field?.name === 'productCode')?.value;
+  if (typeof erpCode !== 'string' || !erpCode.trim() || erpCode.length > 512 || /[\u0000-\u001f\u007f]/u.test(erpCode) ||
+      typeof product?.sku !== 'string' ||
+      erpCode.trim().toLocaleUpperCase('hr') !== product.sku.trim().toLocaleUpperCase('hr')) return null;
+  return erpCode.trim();
+}
+
+async function importedProductSku(db,id) {
+  const products = await savedCatalogProducts(db);
+  return importedProductCode(products.find(entry => entry?.id === id));
+}
+
+async function pendingMediaImports() {
+  const articles = new Map();
+  for (const product of await savedCatalogProducts(storage)) {
+    if (!Number.isSafeInteger(product?.id) || product.id < 1) continue;
+    const sku = importedProductCode(product);
+    if (sku && !articles.has(sku)) articles.set(sku,product.id);
+  }
+  const checked = new Set((await storage.all('SELECT id FROM catalog_media_checks')).map(row=>row.id));
+  const products = [...articles].filter(([sku])=>!checked.has(sku)).map(([,id])=>id);
+  return {total:articles.size,products};
+}
+
+async function importCatalogMedia(db,actor,sku,files) {
+  let added = 0;
+  const now = Date.now();
+  for (const [position,file] of files.entries()) {
+    const id = digest(`${sku}\0${file.fileName}\0${file.contents}`);
+    added += await db.run(`INSERT INTO catalog_media(id,sku,file_name,mime_type,contents,actor_id,imported_at,position)
+      VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id,sku,file.fileName,file.mimeType,file.contents,actor.id,now,position);
+  }
+  await db.run(`INSERT INTO catalog_media_checks(id,checked_at) VALUES(?,?)
+    ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at`,sku,now);
+  const media = await db.all(`SELECT ${mediaColumns} FROM catalog_media WHERE sku=? ${mediaSort}`,sku);
+  return { added,media };
+}
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
 <script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-link-action-1"></script>
@@ -331,6 +380,69 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const {status,result,products}=await readERacuniCatalog();
    return send(res,status,{result,products});
  }
+ if(p==='/api/crm/catalog-price-list'){
+   if(method!=='GET'&&method!=='POST'){res.setHeader('Allow','GET, POST');return send(res,405,{});}
+   if(method==='POST'&&!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method==='POST'&&req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(res,415,{});
+   const {id,date}=method==='GET'?{id:Number(u.searchParams.get('id'))}:JSON.parse(await body(req,1024))??{};
+   if(!Number.isSafeInteger(id)||id<1)return send(res,422,{result:'invalid_code'});
+   const sku=await importedProductSku(storage,id);
+   if(!sku)return send(res,404,{result:'product_not_imported'});
+   if(method==='GET'){
+     const row=await storage.get('SELECT reference_date,items,imported_at FROM catalog_price_lists WHERE id=?',sku);
+     return send(res,200,{priceList:row?{date:row.reference_date,items:JSON.parse(row.items),importedAt:Number(row.imported_at)}:null});
+   }
+   const {status,result,items}=await readERacuniPriceList(sku,date);
+   if(status!==200||result!=='ready')return send(res,status,{result});
+   const saved=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor||!accounts.canManageAccounts(actor))return {status:403};
+     if(await importedProductSku(db,id)!==sku)return {status:409};
+     const importedAt=Date.now();
+     await db.run(`INSERT INTO catalog_price_lists(id,reference_date,items,actor_id,imported_at) VALUES(?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET reference_date=excluded.reference_date,items=excluded.items,actor_id=excluded.actor_id,imported_at=excluded.imported_at`,
+       sku,date,JSON.stringify(items),actor.id,importedAt);
+     return {status:200,priceList:{date,items,importedAt}};
+   });
+   return send(res,saved.status,saved.priceList?{result,priceList:saved.priceList}:{result:'not_saved'});
+ }
+ if(p==='/api/admin/e-racuni/catalog-media'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method==='GET')return send(res,200,await pendingMediaImports());
+   if(method!=='POST'){res.setHeader('Allow','GET, POST');return send(res,405,{});}
+   if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(res,415,{});
+   const {id,batch=false}=JSON.parse(await body(req,1024))??{};
+   if(!Number.isSafeInteger(id)||id<1||typeof batch!=='boolean')return send(res,422,{result:'invalid_code'});
+   const sku=await importedProductSku(storage,id);
+   if(!sku)return send(res,404,{result:'product_not_imported'});
+   if(batch && await storage.get('SELECT 1 FROM catalog_media_checks WHERE id=?',sku)){
+     return send(res,200,{result:'already_checked',added:0,skipped:0});
+   }
+   const {status,result,files,skipped}=await readERacuniMedia(sku);
+   if(status===429)res.setHeader('Retry-After','2');
+   if(status!==200)return send(res,status,{result});
+   const outcome=await storage.transaction(async db=>{
+     const actor=await getSession(token,db);
+     if(!actor||!accounts.canManageAccounts(actor))return {status:403};
+     if(await importedProductSku(db,id)!==sku)return {status:409};
+     return {status:200,...await importCatalogMedia(db,actor,sku,files)};
+   });
+   const {status:saveStatus,...saved}=outcome;
+   return send(res,saveStatus,saveStatus===200?{result,sku,skipped,...saved}:{result:'not_saved'});
+ }
+ const mediaMatch=p.match(/^\/api\/crm\/catalog-media\/([0-9a-f]{64})$/);
+ if(mediaMatch){
+   if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
+   const file=await storage.get('SELECT file_name,mime_type,contents FROM catalog_media WHERE id=?',mediaMatch[1]);
+   if(!file)return send(res,404,{});
+   const bytes=Buffer.from(file.contents,'base64');
+   const disposition=file.mime_type.startsWith('image/')?'inline':'attachment';
+   const name=encodeURIComponent(file.file_name).replace(/['()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase());
+   res.writeHead(200,{'Content-Type':file.mime_type,'Content-Length':bytes.length,
+     'Content-Disposition':`${disposition}; filename*=UTF-8''${name}`,'Content-Security-Policy':'sandbox',
+     'Cross-Origin-Resource-Policy':'same-origin'});
+   return res.end(method==='HEAD'?undefined:bytes);
+ }
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
@@ -393,7 +505,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
      const canManageAccounts=accounts.canManageAccounts(session);
      const state=JSON.parse(row.state);
-     return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,
+     const catalogMedia=await storage.all(`SELECT ${mediaColumns} FROM catalog_media ${mediaSort}`);
+     return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
        canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});

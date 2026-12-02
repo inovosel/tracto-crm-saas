@@ -258,3 +258,202 @@ export function createERacuniCatalog(env, fetchImpl = globalThis.fetch) {
     }
   };
 }
+
+const mediaLimit = 16 * 1024 * 1024;
+const fileLimit = 5 * 1024 * 1024;
+const maxAttachments = 50;
+
+function supportedAttachment({ fileName, contents, encoding }) {
+  if (encoding !== 'BASE64' || !contents.length || contents.length > Math.ceil(fileLimit / 3) * 4) return;
+  const bytes = Buffer.from(contents, 'base64');
+  if (!bytes.length || bytes.length > fileLimit || bytes.toString('base64') !== contents) return;
+  fileName = fileName.trim();
+  if (!fileName || fileName.length > 150 || /[\p{Cc}\p{Cf}\\/]/u.test(fileName)) return;
+  const suffix = fileName.toLowerCase().split('.').at(-1);
+  let mimeType;
+  if (suffix === 'png' && bytes.subarray(0,8).toString('hex') === '89504e470d0a1a0a') mimeType = 'image/png';
+  if ((suffix === 'jpg' || suffix === 'jpeg') && bytes.subarray(0,3).toString('hex') === 'ffd8ff') mimeType = 'image/jpeg';
+  if (suffix === 'webp' && bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP') mimeType = 'image/webp';
+  if (suffix === 'pdf' && bytes.toString('ascii',0,5) === '%PDF-') mimeType = 'application/pdf';
+  if (mimeType) return { fileName, mimeType, contents };
+}
+
+async function readAttachments(response) {
+  const parser = new SaxesParser();
+  const path = [];
+  const files = [];
+  let status, attachment, absent = false, skipped = 0;
+  let attachments = 0;
+  parser.on('doctype', () => { throw new Error('Unexpected XML document type'); });
+  parser.on('opentag', ({ name, attributes }) => {
+    path.push(name);
+    if (path.length > 20) throw new Error('XML response exceeds nesting limit');
+    const node = path.join('/');
+    if (path.length === 1) {
+      if (name !== 'response') throw new Error('Unexpected XML response');
+      status = attributes.status;
+    }
+    if (node === 'response/error') absent = /does not have attach(?:e)?ments|no attachments|nema privitaka/iu.test(attributes.description || '');
+    if (node === 'response/Product/Attachments/Attachment') {
+      if (++attachments > maxAttachments) throw new Error('Too many attachments');
+      attachment = { fileName:'', contents:'', encoding:'' };
+    }
+    if (attachment && path.length === 5 && name === 'contents') attachment.encoding = attributes.encoding;
+  });
+  const append = value => {
+    if (!attachment || path.length !== 5) return;
+    if (path.at(-1) === 'fileName') attachment.fileName += value;
+    if (path.at(-1) === 'contents') attachment.contents += value.replace(/\s/gu,'');
+  };
+  parser.on('text', append);
+  parser.on('cdata', append);
+  parser.on('closetag', () => {
+    if (attachment && path.length === 4) {
+      const file = supportedAttachment(attachment);
+      if (file) files.push(file);
+      else skipped++;
+      attachment = undefined;
+    }
+    path.pop();
+  });
+  await parseXml(response, parser, mediaLimit);
+  return { status, files, absent, skipped };
+}
+
+export function createERacuniMedia(env, fetchImpl = globalThis.fetch) {
+  const credentials = readConfiguration(env, credentialNames);
+  if (!credentials) return async () => ({ status:503, result:'not_configured' });
+  const [username, secretKey, token] = credentials.map(attribute);
+  let pending = false;
+  let retryAt = 0;
+  return async code => {
+    if (!isApiValue(code)) return { status:422, result:'invalid_code' };
+    if (pending || Date.now() < retryAt) return { status:429, result:'busy' };
+    pending = true;
+    retryAt = Date.now() + 1500;
+    try {
+      const response = await fetchImpl(endpoint, {
+        method:'POST', redirect:'error', signal:AbortSignal.timeout(25000),
+        headers:{ 'Content-Type':'application/octet-stream', Accept:'application/xml, text/xml' },
+        body:`<?xml version="1.0" encoding="utf-8"?>
+<request><login username="${username}" secretKey="${secretKey}" token="${token}"/>
+<method name="ProductImageList"><parameter name="productCode" value="${attribute(code.trim())}"/></method></request>`,
+      });
+      if (response.status === 429 || response.status === 503) {
+        await response.body?.cancel().catch(() => {});
+        return { status:503, result:'unavailable' };
+      }
+      const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+      if (!response.body || !['application/xml','text/xml'].includes(type)) {
+        await response.body?.cancel().catch(() => {});
+        return response.ok ? { status:502, result:'invalid_response' } : { status:503, result:'unavailable' };
+      }
+      const { status, files, absent, skipped } = await readAttachments(response);
+      if (response.ok && status === 'ok') return { status:200, result:'ready', files, skipped };
+      if (status === 'error' && absent) return { status:200, result:'ready', files:[], skipped:0 };
+      return { status:502, result:'provider_rejected' };
+    } catch (error) {
+      return error?.name === 'TimeoutError' || error instanceof TypeError
+        ? { status:503, result:'unavailable' } : { status:502, result:'invalid_response' };
+    } finally {
+      pending = false;
+    }
+  };
+}
+
+export function isERacuniPriceListDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+
+const priceFields = ['grossPrice','retailPrice','purchasePrice'];
+const priceListFields = new Set([...priceFields,'productPriceListCurrency','validFrom','validTo']);
+
+async function readPriceList(response) {
+  const parser = new SaxesParser();
+  const items = [];
+  let depth = 0, status, absent = false, item, field;
+  parser.on('doctype',()=>{throw new Error('Unexpected XML document type');});
+  parser.on('opentag',({name,attributes})=>{
+    depth++;
+    if (depth > 12) throw new Error('XML response exceeds nesting limit');
+    if (depth === 1) {
+      if (name !== 'response') throw new Error('Unexpected price-list response');
+      status = attributes.status;
+    } else if (depth === 2 && status === 'ok') {
+      if (name !== 'PriceListItem' || items.length >= 1000) throw new Error('Unexpected price-list item');
+      item = {};
+    } else if (depth === 2 && status === 'error' && name === 'error') {
+      absent ||= /\b(?:no price list exists for product|use of price list for this product is disabled)\b/iu.test(attributes.description||'');
+    } else if (depth === 3 && item && priceListFields.has(name)) {
+      if (Object.hasOwn(item,name)) throw new Error('Duplicate price-list field');
+      field = name;
+      item[field] = '';
+    } else if (field) {
+      throw new Error('Nested price-list field');
+    }
+  });
+  const append = value => { if (field) item[field] += value; };
+  parser.on('text',append);
+  parser.on('cdata',append);
+  parser.on('closetag',()=>{
+    if (depth === 3 && field) {
+      item[field] = item[field].trim();
+      field = undefined;
+    }
+    if (depth === 2 && item) {
+      if (item.productPriceListCurrency !== 'EUR' || !priceFields.some(name=>item[name]) ||
+          priceFields.some(name=>item[name] && !/^\d{1,12}(?:\.\d{1,5})?$/.test(item[name])) ||
+          ['validFrom','validTo'].some(name=>item[name] && !isERacuniPriceListDate(item[name])) ||
+          (item.validFrom && item.validTo && item.validFrom > item.validTo)) throw new Error('Invalid price-list entry');
+      items.push(item);
+      item = undefined;
+    }
+    depth--;
+  });
+  await parseXml(response,parser,1024*1024);
+  return {status,items,absent};
+}
+
+export function createERacuniPriceList(env,fetchImpl = globalThis.fetch) {
+  const credentials = readConfiguration(env,credentialNames);
+  if (!credentials) return async () => ({status:503,result:'not_configured'});
+  const [username,secretKey,token] = credentials.map(attribute);
+  let pending = false;
+  let retryAt = 0;
+  return async (sku,date) => {
+    if (!isApiValue(sku)) return {status:422,result:'invalid_code'};
+    if (!isERacuniPriceListDate(date)) return {status:422,result:'invalid_date'};
+    if (pending || Date.now() < retryAt) return {status:429,result:'busy'};
+    pending = true;
+    retryAt = Date.now()+1500;
+    try {
+      const response = await fetchImpl(endpoint,{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+        headers:{'Content-Type':'application/octet-stream',Accept:'application/xml, text/xml'},
+        body:`<?xml version="1.0" encoding="utf-8"?>
+<request><login username="${username}" secretKey="${secretKey}" token="${token}"/>
+<method name="ProductPriceListGet"><parameter name="productCode" value="${attribute(sku.trim())}"/>
+<parameter name="priceListCurrency" type="String" value="EUR"/>
+<parameter name="priceListDate" type="Date" value="${date}"/></method></request>`,
+      });
+      const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+      if ([429,503].includes(response.status) || !response.body || !['application/xml','text/xml'].includes(type)) {
+        await response.body?.cancel().catch(()=>{});
+        return response.ok ? {status:502,result:'invalid_response'} : {status:503,result:'unavailable'};
+      }
+      const {status,items,absent} = await readPriceList(response);
+      if (response.ok && status === 'ok' && items.length) return {status:200,result:'ready',items};
+      if ((response.ok && status === 'ok') || (status === 'error' && absent && (response.ok || response.status === 500))) {
+        return {status:200,result:'no_price_list'};
+      }
+      return {status:502,result:'provider_rejected'};
+    } catch (error) {
+      return error?.name === 'TimeoutError' || error instanceof TypeError
+        ? {status:503,result:'unavailable'} : {status:502,result:'invalid_response'};
+    } finally {
+      pending = false;
+    }
+  };
+}

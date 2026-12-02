@@ -61,4 +61,26 @@ CREATE TABLE IF NOT EXISTS tracto.crm_import_audit (
   CHECK (added + updated BETWEEN 1 AND 10000)
 );
 CREATE INDEX IF NOT EXISTS crm_import_audit_recent ON tracto.crm_import_audit(occurred_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS tracto.catalog_media (
+  id text PRIMARY KEY,
+  sku text NOT NULL,
+  file_name text NOT NULL,
+  mime_type text NOT NULL CHECK (mime_type IN ('image/png','image/jpeg','image/webp','application/pdf')),
+  contents text NOT NULL,
+  actor_id text NOT NULL REFERENCES tracto.users(id),
+  imported_at bigint NOT NULL,
+  position integer NOT NULL
+);
+CREATE INDEX IF NOT EXISTS catalog_media_sku ON tracto.catalog_media(sku,imported_at,position,id);
+CREATE TABLE IF NOT EXISTS tracto.catalog_media_checks (
+  id text PRIMARY KEY,
+  checked_at bigint NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tracto.catalog_price_lists (
+  id text PRIMARY KEY,
+  reference_date text NOT NULL,
+  items text NOT NULL,
+  actor_id text NOT NULL REFERENCES tracto.users(id),
+  imported_at bigint NOT NULL
+);
 `;

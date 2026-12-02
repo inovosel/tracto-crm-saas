@@ -34,6 +34,22 @@ očekivano ponašanje. V2 služi kao izvor ideja.
 - [x] Potvrditi vezu čitanjem artikla kroz konfigurirani TRACTO API račun.
 - [x] Dodati lokalnu provjeru podataka spremljene narudžbe.
 - [x] Uvesti katalog e-računa kroz pregled, uz spremanje polja iz ProductList.
+- [x] Provjeriti stvarni TRACTO katalog u praznoj Docker instanci. Svih 1.073
+  artikala i polja iz `ProductList` spremljeno je nakon potvrde. Provjereni
+  su povijest uvoza i dostupnost kataloga nakon ponovne prijave.
+- [x] Usporediti polja cijene na stvarnom TRACTO katalogu i prikazati
+  predložene CRM iznose prije potvrde. Primjena `grossPrice` ostaje opcionalna.
+- [ ] Potvrditi TRACTO pravilo za odabir cijene bez PDV-a, uključujući artikle
+  sa zasebnim cjenikom, prije zadavanja automatskog mapiranja.
+- [x] Dodati uvoz slika i PDF privitaka iz detalja uvezenog artikla preko
+  `ProductImageList` te ih spremiti u bazu.
+- [x] Dodati skupni uvoz slika i privitaka kataloga, s pauziranjem i
+  nastavkom nakon prekida.
+- [x] Dodati uvoz zasebnog EUR cjenika po datumu i artiklu. Cjenik se
+  sprema zasebno od cijene koja se koristi u ponudama i narudžbama.
+- [ ] Potvrditi pozitivan dohvat na TRACTO artiklu s postojećim cjenikom.
+  `ProductPriceListGet` za četiri uzorkovana aktivna TRACTO artikla s
+  oznakom `useOfPriceList` javio je da cjenik nije dostupan za upitani datum.
 - [x] Omogućiti početak bez poslovnih DEMO zapisa ili s oglednim podacima
   te potvrđeno uklanjanje označenih zapisa.
 - [x] Dodati provjeru šifre pojedine stavke u katalogu e-računa bez slanja

@@ -4,9 +4,39 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
 const json = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+let mediaUnavailable = true;
 
 globalThis.fetch = async (input, options) => {
   const url = String(input);
+  if (url === 'https://eurofaktura.com/WebServicesHR/API') {
+    if (options.body.includes('<method name="ProductPriceListGet">')) {
+      assert.match(options.body, /name="productCode" value="000099"/);
+      if (options.body.includes('value="2026-12-03"')) {
+        return new Response('<response status="error"><error description="No price list exists for product 000099."/></response>',
+          {status:500,headers:{'Content-Type':'text/xml'}});
+      }
+      assert.match(options.body, /name="priceListDate" type="Date" value="2026-12-02"/);
+      return new Response('<response status="ok"><PriceListItem><grossPrice>16.01001</grossPrice><retailPrice>20.01250</retailPrice><productPriceListCurrency>EUR</productPriceListCurrency><validFrom>2026-01-01</validFrom></PriceListItem></response>',
+        {headers:{'Content-Type':'text/xml'}});
+    }
+    assert.match(options.body, /<method name="ProductImageList">/);
+    const sku = options.body.match(/name="productCode" value="(\d+)"/)?.[1];
+    assert.ok(['000099','000101','000102','000103'].includes(sku));
+    if (sku === '000102') {
+      return new Response('<response status="error"><error description="Product does not have attachments."/></response>',
+        {status:500,headers:{'Content-Type':'text/xml'}});
+    }
+    if (sku === '000103' && mediaUnavailable) {
+      mediaUnavailable = false;
+      return new Response('Temporary outage',{status:503});
+    }
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=';
+    const pdf = Buffer.from('%PDF-1.7\nSynthetic fixture\n%%EOF').toString('base64');
+    const attachments = [['photo.png',png],['manual.pdf',pdf]].map(([name,bytes]) =>
+      `<Attachment><fileName>${name}</fileName><contents encoding="BASE64">${bytes}</contents></Attachment>`).join('');
+    return new Response(`<response status="ok"><Product><Attachments>${attachments}</Attachments></Product></response>`,
+      {headers:{'Content-Type':'text/xml'}});
+  }
   if (url === 'https://www.googleapis.com/oauth2/v3/certs') return Response.json({ keys: [jwk] });
   assert.equal(url, 'https://oauth2.googleapis.com/token');
 

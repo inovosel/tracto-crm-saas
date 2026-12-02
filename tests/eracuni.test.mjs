@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createERacuniCatalog, createERacuniCheck } from '../eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPriceList } from '../eracuni.mjs';
 
 const config = {
   ERACUNI_API_USERNAME: 'synthetic&user',
@@ -10,6 +10,59 @@ const config = {
 };
 const success = '<response status="ok"><Product><productCode>T&amp;"01</productCode></Product></response>';
 const xml = (value, status = 200) => new Response(value, { status, headers: { 'Content-Type': 'text/xml; charset=utf-8' } });
+
+test('ProductPriceListGet retrieves EUR entries for a date and retains decimal precision', async () => {
+  const load = createERacuniPriceList(config, (_,options)=>{
+    assert.match(options.body, /<method name="ProductPriceListGet">/);
+    assert.match(options.body, /name="productCode" value="00&amp;7"/);
+    assert.match(options.body, /name="priceListCurrency" type="String" value="EUR"/);
+    assert.match(options.body, /name="priceListDate" type="Date" value="2026-12-02"/);
+    return xml('<response status="ok"><PriceListItem><grossPrice>160.01000</grossPrice><retailPrice>200.01250</retailPrice><productPriceListCurrency>EUR</productPriceListCurrency><validFrom>2026-01-01</validFrom></PriceListItem></response>');
+  });
+  assert.deepEqual(await load('00&7','2026-12-02'),{
+    status:200,result:'ready',items:[{grossPrice:'160.01000',retailPrice:'200.01250',productPriceListCurrency:'EUR',validFrom:'2026-01-01'}],
+  });
+});
+
+test('ProductPriceListGet rejects invalid dates, rejects malformed data, and distinguishes missing cjenik from denial', async () => {
+  const load = (body,status) => createERacuniPriceList(config,()=>xml(body,status));
+  assert.deepEqual(await createERacuniPriceList(config,()=>assert.fail('requested invalid date'))('0007','2026-02-29'),
+    {status:422,result:'invalid_date'});
+  const error = description => `<response status="error"><error description="${description}"/></response>`;
+  for (const message of ['H5h@2026-12-02T16:10:32:No price list exists for product 0007.','Use of price list for this product is disabled.']) {
+    assert.deepEqual(await load(error(message),500)('0007','2026-12-02'),{status:200,result:'no_price_list'});
+  }
+  assert.deepEqual(await load(error('Access denied'),500)('0007','2026-12-02'),{status:502,result:'provider_rejected'});
+  assert.deepEqual(await load('<response status="ok"><PriceListItem><productPriceListCurrency>HRK</productPriceListCurrency><grossPrice>1</grossPrice></PriceListItem></response>')('0007','2026-12-02'),
+    {status:502,result:'invalid_response'});
+});
+
+test('ProductImageList keeps supported image and PDF bytes and ignores mislabeled and unsupported files', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=';
+  const pdf = Buffer.from('%PDF-1.7\nSynthetic fixture\n%%EOF').toString('base64');
+  const files = [ ['photo.png',png], ['manual.pdf',pdf], ['fake.png',Buffer.from('<html>').toString('base64')], ['vector.svg',png], ['broken.png',png+'!'] ];
+  const response = '<response status="ok"><Product><Attachments>' + files.map(([name,contents]) =>
+    `<Attachment><fileName>${name}</fileName><contents encoding="BASE64">${contents}</contents></Attachment>`).join('') + '</Attachments></Product></response>';
+  const load = createERacuniMedia(config, (_, options) => {
+    assert.match(options.body, /<method name="ProductImageList">/);
+    assert.match(options.body, /value="0007&amp;&quot;A"/);
+    assert.equal(options.redirect, 'error');
+    return xml(response);
+  });
+  const result = await load('0007&"A');
+  assert.deepEqual(result, { status:200, result:'ready', files:[
+    { fileName:'photo.png', mimeType:'image/png', contents:png },
+    { fileName:'manual.pdf', mimeType:'application/pdf', contents:pdf },
+  ], skipped:3 });
+});
+
+test('ProductImageList differentiates no attachments from malformed XML and refuses invalid product codes', async () => {
+  const load = (body,status) => createERacuniMedia(config, () => xml(body,status));
+  assert.deepEqual(await load('<response status="error"><error description="Product does not have attachments."/></response>',500)('07'),
+    { status:200, result:'ready', files:[], skipped:0 });
+  assert.deepEqual(await load('<!DOCTYPE response><response status="ok"/>')('07'), { status:502, result:'invalid_response' });
+  assert.deepEqual(await createERacuniMedia(config, () => assert.fail('requested invalid code'))('bad\ncode'), { status:422, result:'invalid_code' });
+});
 
 test('the provider check reads one configured SKU and returns only its result', async () => {
   const check = createERacuniCheck(config, async (url, options) => {

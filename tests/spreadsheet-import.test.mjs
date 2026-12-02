@@ -59,6 +59,32 @@ test('product import retains leading zeros, skips duplicate codes, and respects 
   assert.ok(!Object.hasOwn(overwrite.changes, 'name'));
 });
 
+test('e-računi prices are opt-in and an unusable price does not skip the article', () => {
+  const { TractoProductImport } = load('crm-product-import.js');
+  const input = [['01', 'EUR'], ['02', 'HRK'], ['03', 'Missing currency'], ['04', 'Invalid price'], ['05', 'Zero price']];
+  const mapping = { sku: 0, name: 1 };
+  const erp = [
+    { currency: 'EUR', grossPrice: '12.34567', retailPrice: '15.43' },
+    { currency: 'HRK', grossPrice: '99.12' },
+    { grossPrice: '10.99' },
+    { currency: 'EUR', grossPrice: '13.1.5', retailPrice: '13.15' },
+    { currency: 'EUR', grossPrice: '0.00000' },
+  ].map(fields => Object.entries(fields).map(([name,value]) => ({ name,value })));
+  const existing = [{ id: 1, sku: '01', name: 'Existing product', price: 4 }];
+  const preview = (overwrite, useErpPrice) => TractoProductImport.prepare(input, mapping, existing, overwrite, erp, useErpPrice);
+
+  assert.equal(preview(true, false)[0].changes.price, undefined);
+  assert.equal(preview(false, true)[0].changes.price, undefined);
+  const plan = preview(true, true);
+  assert.equal(plan[0].changes.price, 12.34567);
+  for (const index of [1,2,3]) {
+    assert.equal(plan[index].action, 'Dodaj');
+    assert.equal(plan[index].record.price, undefined);
+    assert.equal(plan[index].record.erp, erp[index]);
+  }
+  assert.equal(plan[4].changes.price, 0);
+});
+
 test('an unconfirmed import retains the preview and retry does not queue another batch', async () => {
   const first = Promise.withResolvers();
   const results = [first.promise, Promise.resolve(true)];

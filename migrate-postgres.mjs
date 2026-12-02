@@ -74,7 +74,13 @@ function loadBackup(file) {
       sessionQuery.setReadBigInts(true);
       accountSessions = sessionQuery.all();
     }
-    return { snapshot, users, audit: auditQuery.all(), exports, imports, accountSessions };
+    const media = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_media'").get()
+      ? db.prepare('SELECT id,sku,file_name,mime_type,contents,actor_id,imported_at,position FROM catalog_media').all() : [];
+    const mediaChecks = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_media_checks'").get()
+      ? db.prepare('SELECT id,checked_at FROM catalog_media_checks').all() : [];
+    const priceLists = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_price_lists'").get()
+      ? db.prepare('SELECT id,reference_date,items,actor_id,imported_at FROM catalog_price_lists').all() : [];
+    return { snapshot, users, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, priceLists };
   } finally {
     db.close();
   }
@@ -92,7 +98,7 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-function migrationTables({ snapshot, users, audit, exports, imports, accountSessions }) {
+function migrationTables({ snapshot, users, audit, exports, imports, accountSessions, media, mediaChecks, priceLists }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
     ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id', 'google_subject'], users],
@@ -100,6 +106,9 @@ function migrationTables({ snapshot, users, audit, exports, imports, accountSess
     ['account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions],
     ['crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports],
     ['crm_import_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'kind', 'added', 'updated'], imports],
+    ['catalog_media', ['id', 'sku', 'file_name', 'mime_type', 'contents', 'actor_id', 'imported_at', 'position'], media],
+    ['catalog_media_checks', ['id', 'checked_at'], mediaChecks],
+    ['catalog_price_lists', ['id', 'reference_date', 'items', 'actor_id', 'imported_at'], priceLists],
   ];
 }
 

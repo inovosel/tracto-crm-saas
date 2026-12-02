@@ -75,7 +75,10 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     CREATE TABLE sessions(token TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE snapshot(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,state TEXT NOT NULL);
   `);
-  const state = JSON.stringify({ tracto_demo_leads: JSON.stringify([{ id: 71, name: 'Županija\tA\r\n\\.', sellerId: '2' }]) });
+  const state = JSON.stringify({
+    tracto_demo_leads: JSON.stringify([{ id: 71, name: 'Županija\tA\r\n\\.', sellerId: '2' }]),
+    tracto_crm_products_v1: JSON.stringify([{id:7,sku:'0007',erp:[{name:'productCode',value:'0007'}]}]),
+  });
   db.prepare('INSERT INTO snapshot VALUES (1,23,?)').run(state);
   const storage = createSqliteStorage(db, {
     adminEmail: 'pilot-admin@example.test', adminPassword: 'synthetic admin password',
@@ -88,6 +91,14 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     .run('synthetic-report',actor.id,23,1730000000001,JSON.stringify({kind:'orders',format:'csv',rowCount:3}));
   db.prepare('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)')
     .run('synthetic-import',actor.id,22,1729999999999,'partners',1,2);
+  const mediaId='f'.repeat(64);
+  const pdf='%PDF-1.7\nSynthetic fixture\n%%EOF';
+  db.prepare('INSERT INTO catalog_media(id,sku,file_name,mime_type,contents,actor_id,imported_at,position) VALUES (?,?,?,?,?,?,?,?)')
+    .run(mediaId,'0007','Tehnički list.pdf','application/pdf',Buffer.from(pdf).toString('base64'),actor.id,1730000000000,0);
+  db.prepare('INSERT INTO catalog_media_checks(id,checked_at) VALUES (?,?)').run('0007',1730000000000);
+  const priceList = {date:'2026-12-02',items:[{grossPrice:'9.85123',productPriceListCurrency:'EUR'}],importedAt:1730000000000};
+  db.prepare('INSERT INTO catalog_price_lists(id,reference_date,items,actor_id,imported_at) VALUES (?,?,?,?,?)')
+    .run('0007',priceList.date,JSON.stringify(priceList.items),actor.id,priceList.importedAt);
   const seller = await accounts.addSeller(actor, {
     name: 'Čaša \tSkladište\r\n\\.', email: 'pilot-seller@example.test', password: 'synthetic seller password', salesProfileId: '2',
   });
@@ -129,6 +140,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(a ORDER BY id) FROM tracto.seller_account_audit a')), sourceAudit);
   assert.deepEqual(JSON.parse(psql('SELECT row_to_json(a) FROM tracto.account_session_audit a')), accessEvent);
   assert.equal(psql('SELECT count(*) FROM tracto.sessions'), '0');
+  assert.equal(psql("SELECT checked_at FROM tracto.catalog_media_checks WHERE id='0007'"),'1730000000000');
 
   const checked = migrate(backupFile, '--verify');
   assert.equal(checked.status, 0, checked.stderr || checked.error?.message);
@@ -181,6 +193,11 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   const initial = await (await api('/api/crm/state', admin)).json();
   assert.equal(initial.revision, 23);
   assert.deepEqual(initial.state, JSON.parse(state));
+  assert.deepEqual(await (await api('/api/crm/catalog-price-list?id=7',admin)).json(),{priceList});
+  assert.deepEqual(initial.catalogMedia,[{id:mediaId,sku:'0007',fileName:'Tehnički list.pdf',mimeType:'application/pdf'}]);
+  const downloaded=await api('/api/crm/catalog-media/'+mediaId,admin);
+  assert.match(downloaded.headers.get('content-disposition'),/^attachment;/);
+  assert.equal(await downloaded.text(),pdf);
   const migratedHistory = await (await api('/api/admin/crm-exports', admin)).json();
   assert.deepEqual(migratedHistory.exports, [
     {actorName:'Administrator',occurredAt:1730000000001,kind:'orders',format:'csv',rowCount:3},
@@ -194,6 +211,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.equal((await api(sellerPath, admin, 'PATCH', { active: true })).status, 200);
   const session = await login(seller.email, 'synthetic seller password');
   const sellerState = await (await api('/api/crm/state', session)).json();
+  assert.deepEqual(await (await api('/api/crm/catalog-price-list?id=7',session)).json(),{priceList});
+  assert.equal((await api('/api/crm/catalog-price-list',session,'POST',{id:7,date:'2026-12-02'})).status,403);
   assert.deepEqual(sellerState.account, { name: seller.name, role: 'seller', salesProfileId: '2' });
   assert.equal(sellerState.canManageAccounts, false);
   assert.equal((await api('/api/admin/sellers', session)).status, 403);

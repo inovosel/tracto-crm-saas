@@ -34,6 +34,28 @@ export function createSqliteStorage(database, credentials) {
       CHECK (added + updated BETWEEN 1 AND 10000)
     );
     CREATE INDEX IF NOT EXISTS crm_import_audit_recent ON crm_import_audit(occurred_at DESC,id DESC);
+    CREATE TABLE IF NOT EXISTS catalog_media (
+      id TEXT PRIMARY KEY NOT NULL,
+      sku TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL CHECK (mime_type IN ('image/png','image/jpeg','image/webp','application/pdf')),
+      contents TEXT NOT NULL,
+      actor_id TEXT NOT NULL REFERENCES users(id),
+      imported_at INTEGER NOT NULL,
+      position INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS catalog_media_sku ON catalog_media(sku,imported_at,position,id);
+    CREATE TABLE IF NOT EXISTS catalog_media_checks (
+      id TEXT PRIMARY KEY NOT NULL,
+      checked_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS catalog_price_lists (
+      id TEXT PRIMARY KEY NOT NULL,
+      reference_date TEXT NOT NULL,
+      items TEXT NOT NULL,
+      actor_id TEXT NOT NULL REFERENCES users(id),
+      imported_at INTEGER NOT NULL
+    );
   `);
 
   database.exec('BEGIN IMMEDIATE');

@@ -5,6 +5,16 @@
 - Nove instance mogu krenuti bez demo podataka ili s oglednim prodajnim tokom.
   Superadministrator može ukloniti označene ogledne zapise.
 - Katalog iz e-računa dostupan je u pregledu uvoza i sprema se po šifri artikla.
+- U praznoj Docker instanci potvrđen je uvoz svih 1.073 TRACTO artikala iz
+  `ProductList`. Upute za VPS uključuju ograničenje veličine zahtjeva za proxy.
+- Pregled opcionalnog uvoza ERP cijena prikazuje iznose prije spremanja.
+  Podržani su EUR iznosi s pet decimala. Artikl se uvozi i kad cijena nije valjana.
+- Superadministrator može uvesti slike i PDF privitke s e-računa iz detalja
+  pojedinog artikla. Datoteke se spremaju u bazu uz podatak o uvozu.
+- Skupni uvoz slika i privitaka prikazuje napredak i podržava pauziranje.
+  Sljedeći pokušaj nastavlja s preostalim i neuspjelim artiklima.
+- Detalji artikla prikazuju zadnji spremljeni e-računi cjenik u EUR.
+  Superadministrator može odabrati datum za dohvat cjenika.
 
 - Odspajanje Google računa ima zasebnu potvrdu. Ponovljeno slanje
   obrasca za povezivanje čuva postojeću vezu i sesije.

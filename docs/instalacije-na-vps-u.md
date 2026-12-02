@@ -101,6 +101,13 @@ crm.klijent.example {
 }
 ```
 
+Ako koristiš Nginx, u HTTPS `server` blok za CRM dodaj
+`client_max_body_size 8m;` ili uskladi postojeću postavku. Zadani Nginx
+limit od 1 MiB odbija spremanje većeg kataloga s HTTP 413. Probni uvoz
+TRACTO kataloga poslao je 3.484.178 bajtova na `PUT /api/crm/state`.
+CRM na toj ruti dopušta najviše 7.500.000 bajtova.
+[Nginx dokumentacija za client_max_body_size](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+
 Za lokalno testiranje dviju instanci na istom hostu u istom pregledniku
 koristi odvojene profile ili odvojene nazive hostova. Kolačići se dijele po
 hostu i putanji, pa sami različiti portovi mogu uzrokovati da prijava u

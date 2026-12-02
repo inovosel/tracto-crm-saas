@@ -391,7 +391,7 @@ test('Google account settings links an account that can sign in after logout', a
 
 test('e-računi catalog is committed only after reviewing the import', async t => {
   const page = await signedInPage(t,'hr',1280);
-  const fields = Object.entries({productCode:'000099',name:'Ogledni ERP artikl',status:'inactive',unit:'kom',grossPrice:'9.85',barCode:'090909'})
+  const fields = Object.entries({productCode:'000099',name:'Ogledni ERP artikl',status:'inactive',unit:'kom',currency:'EUR',grossPrice:'9.85123',barCode:'090909'})
     .map(([name,value])=>({name,value}));
   await page.route('**/api/admin/e-racuni/catalog', route =>
     route.fulfill({ json:{result:'ready',products:[fields]} }));
@@ -400,7 +400,16 @@ test('e-računi catalog is committed only after reviewing the import', async t =
   const imports = page.getByRole('heading',{name:'Uvoz i nadopuna proizvoda'});
   await imports.waitFor();
   await page.getByRole('button',{name:'Dohvati iz e-računa'}).click();
-  await page.getByRole('row').filter({hasText:'000099 · Ogledni ERP artikl'}).waitFor();
+  const row=page.getByRole('row').filter({hasText:'000099 · Ogledni ERP artikl'});
+  await row.waitFor();
+  const priceOption=page.getByRole('checkbox',{name:'Primijeni grossPrice na CRM cijenu bez PDV-a'});
+  assert.equal(await priceOption.isChecked(),false);
+  assert.doesNotMatch(await row.innerText(),/9,85123/);
+  await priceOption.focus();
+  await page.keyboard.press('Space');
+  assert.equal(await priceOption.isChecked(),true);
+  assert.equal(await priceOption.evaluate(input=>input===document.activeElement),true);
+  assert.match(await row.innerText(),/9,85123/);
   const catalog = async () => {
     const {state} = await (await page.request.get(origin+'/api/crm/state')).json();
     return JSON.parse(state.tracto_crm_products_v1 || '[]');
@@ -410,8 +419,91 @@ test('e-računi catalog is committed only after reviewing the import', async t =
   await page.getByText('Uvezeno: 1 novih, 0 ažuriranih artikala.',{exact:true}).waitFor();
   const imported = (await catalog()).find(product=>product.sku==='000099');
   assert.equal(imported.cat,'uncategorized');
-  assert.equal(imported.price,null);
+  assert.equal(imported.price,9.85123);
   assert.deepEqual(imported.erp,fields);
+
+  await page.reload();
+  await page.getByRole('searchbox',{name:'Pretraži proizvode'}).fill('000099');
+  const product=page.locator('.product').filter({hasText:'Ogledni ERP artikl'});
+  await product.locator('.product-open').first().click();
+  const dialog=page.getByRole('dialog',{name:'Detalji proizvoda'});
+  await dialog.getByRole('button',{name:'Uvezi slike i privitke iz e-računa'}).click();
+  await dialog.getByText('Dodane datoteke (2).').waitFor();
+  const filename=dialog.getByRole('link',{name:'manual.pdf'});
+  const href=await filename.getAttribute('href');
+  const pdf=await page.request.get(origin+href);
+  assert.equal(pdf.status(),200);
+  assert.match(pdf.headers()['content-disposition'],/^attachment;/);
+  assert.equal((await fetch(origin+href)).status,401);
+  await page.reload();
+  await page.getByRole('searchbox',{name:'Pretraži proizvode'}).fill('000099');
+  assert.match(await product.locator('img').getAttribute('src'),/^\/api\/crm\/catalog-media\//);
+
+  await product.locator('.product-open').first().click();
+  await dialog.getByText('Cjenik e-računa',{exact:true}).click();
+  await dialog.getByText('Cjenik još nije spremljen.').waitFor();
+  await dialog.getByLabel('Datum za dohvat cjenika').fill('2026-12-02');
+  await dialog.getByRole('button',{name:'Uvezi cjenik u EUR'}).click();
+  await dialog.getByText('Cjenik je spremljen.').waitFor();
+  await dialog.getByRole('cell',{name:/16,01001/}).waitFor();
+  const priceEndpoint = origin+'/api/crm/catalog-price-list';
+  assert.equal((await fetch(priceEndpoint+'?id='+imported.id)).status,401);
+  assert.equal((await catalog()).find(row=>row.sku==='000099').price,9.85123);
+  await page.reload();
+  await page.getByRole('searchbox',{name:'Pretraži proizvode'}).fill('000099');
+  await product.locator('.product-open').first().click();
+  await dialog.getByText('Cjenik e-računa',{exact:true}).click();
+  await dialog.getByRole('cell',{name:/16,01001/}).waitFor();
+  await dialog.getByLabel('Datum za dohvat cjenika').fill('2026-12-03');
+  await page.waitForTimeout(1500);
+  await dialog.getByRole('button',{name:'Uvezi cjenik u EUR'}).click();
+  await dialog.getByText('e-računi nemaju cjenik za odabrani datum.').waitFor();
+  await dialog.getByRole('cell',{name:/16,01001/}).waitFor();
+});
+
+test('bulk ERP media import resumes without repeating successful or empty articles', async t => {
+  const page = await signedInPage(t,'hr',1280);
+  const patches = ['000101','000102','000103'].map((sku,index)=>({
+    id:73000+index, sku, name:'Ogledni skupni artikl '+sku, cat:'uncategorized',
+    erp:[{name:'productCode',value:sku}],
+  }));
+  const snapshot = await (await page.request.get(origin+'/api/crm/state')).json();
+  const response = await page.request.put(origin+'/api/crm/state',{
+    headers:{Origin:origin},
+    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_crm_products_v1:JSON.stringify(patches)}},
+  });
+  assert.equal(response.status(),200);
+  await open(page,'crm/products');
+  await page.getByText('Upravljanje katalogom',{exact:true}).click();
+  const endpoint = origin+'/api/admin/e-racuni/catalog-media';
+  assert.equal((await fetch(endpoint)).status,401);
+  const pending = async () => (await (await page.request.get(endpoint)).json()).products;
+  assert.deepEqual(await pending(),patches.map(({id})=>id));
+  const requests = [];
+  page.on('response',res=>{
+    const req=res.request();
+    if(req.url()===endpoint && req.method()==='POST' && res.status()!==429)requests.push(req.postDataJSON().id);
+  });
+  const start = page.getByRole('button',{name:'Pokreni skupni uvoz'});
+  const first = page.waitForResponse(res=>res.url()===endpoint && res.request().method()==='POST' && res.ok());
+  await start.click();
+  await first;
+  await page.getByRole('button',{name:'Pauziraj uvoz'}).click();
+  await page.getByText('Skupni uvoz je pauziran.').waitFor();
+  assert.deepEqual(await pending(),[73001,73002]);
+  assert.deepEqual(requests,[73000]);
+
+  await start.click();
+  await page.getByText('Skupni uvoz je prekinut. Pokušaj ponovno.').waitFor();
+  assert.deepEqual(await pending(),[73002]);
+  assert.deepEqual(requests,[73000,73001,73002]);
+
+  await page.reload();
+  await page.getByText('Upravljanje katalogom',{exact:true}).click();
+  await start.click();
+  await page.getByText('Skupni uvoz je završen.').waitFor();
+  assert.deepEqual(await pending(),[]);
+  assert.deepEqual(requests,[73000,73001,73002,73002]);
 });
 
 test('confirmed demo removal keeps accounts and does not seed demo again', async t => {
