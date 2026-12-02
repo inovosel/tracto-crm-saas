@@ -65,13 +65,13 @@ after(async () => {
   }
 });
 
-async function signedInPage(t, language, width, account = { email, password }) {
+async function signedInPage(t, language, width, account = { email, password }, withTabidoo = true) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
   t.after(() => context.close());
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    if (url.pathname === '/tabidoo-data.js') {
+    if (withTabidoo && url.pathname === '/tabidoo-data.js') {
       return route.fulfill({ contentType: 'application/javascript', body: 'window.TRACTO_TABIDOO=' + JSON.stringify(tabidoo) });
     }
     return route.continue();
@@ -115,6 +115,18 @@ for (const language of ['hr', 'en']) {
     assert.deepEqual(overflow, [], 'A full page overflows horizontally');
   });
 }
+
+test('Partner import has one navigation link with and without Tabidoo data', async t => {
+  for (const withTabidoo of [false,true]) {
+    const page = await signedInPage(t,'hr',1280,undefined,withTabidoo);
+    const link = page.locator('.sidebar').getByRole('link',{name:'Uvoz podataka',exact:true});
+    assert.equal(await page.locator('.sidebar a[href="#crm/import"]').count(),1);
+    await link.click();
+    await page.getByRole('heading',{name:'Nadopuna baze iz datoteke'}).waitFor();
+    assert.equal(await link.getAttribute('aria-current'),'page');
+    assert.equal(await page.getByText('Referentni imenik trenutačno nije dostupan.').count(),0);
+  }
+});
 
 test('Keyboard focus follows navigation and returns after closing a dialog', async t => {
   const page = await signedInPage(t, 'hr', 1280);

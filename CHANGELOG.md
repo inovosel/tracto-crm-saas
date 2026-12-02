@@ -2,6 +2,7 @@
 
 ## U pripremi
 
+- Poveznica **Uvoz podataka** vidljiva je u izborniku i bez Tabidoo imenika.
 - Skupni uvoz prepoznaje odgovor e-računa za artikle bez privitaka.
   Manifest i ikone CRM-a dostupni su pregledniku i bez aktivne sesije.
 

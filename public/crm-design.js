@@ -31,6 +31,7 @@
       <div class="crm-directory-nav">
         <p>${language.span('IMENIK · IZVAN PRODAJNOG LIJEVKA')}</p>
         ${navLink('crm/directory','people','Kontakti / imenik',['crm/directory','crm/contacts'].includes(route))}
+        ${navLink('crm/import','file','Uvoz podataka',route==='crm/import')}
       </div>
     </nav><div class="crm-side-brand"><img src="assets/logos/tracto-official-dark.svg" alt="TRACTO"><small>THE CLEANEST CHOICE</small></div>
   </aside>
@@ -237,8 +238,11 @@
    selectCatalogLanguage();
    closeOverlay();
    const title=t(directoryViews[route]);
-   $('#app').innerHTML=crmShell(ui`<section class="card partner-card-section"><h1>${esc(title)}</h1>
-     <p>Referentni imenik trenutačno nije dostupan.</p><a class="btn soft" href="#crm/contacts">Otvori CRM kontakte</a></section>`);
+   const content=route==='#crm/import'
+     ? ui`<div class="crmheading"><div><h1>${esc(title)}</h1></div></div>`
+     : ui`<section class="card partner-card-section"><h1>${esc(title)}</h1>
+       <p>Referentni imenik trenutačno nije dostupan.</p><a class="btn soft" href="#crm/contacts">Otvori CRM kontakte</a></section>`;
+   $('#app').innerHTML=crmShell(content);
    document.title='TRACTO CRM — '+title;
    window.scrollTo(0,0);
    return;
