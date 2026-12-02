@@ -116,6 +116,29 @@ for (const language of ['hr', 'en']) {
   });
 }
 
+test('Sidebar selection slides in place and respects reduced motion', async t => {
+  const page = await signedInPage(t,'hr',1280);
+  const sidebar = page.locator('.sidebar');
+  await page.evaluate(()=>{
+    window.addEventListener('hashchange',()=>{
+      document.body.dataset.activeNavAnimation =
+        String(document.querySelector('.crm-nav-indicator')?.getAnimations().length || 0);
+    });
+  });
+  const clients = sidebar.getByRole('link',{name:'Kupci',exact:true});
+  await clients.click();
+  await page.waitForFunction(()=>document.body.dataset.activeNavAnimation==='1');
+  assert.equal(await clients.getAttribute('aria-current'),'page');
+  assert.equal(await clients.evaluate(link=>getComputedStyle(link).boxShadow),'none');
+  await page.locator('.crm-nav-indicator').waitFor({state:'detached'});
+
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const settings = sidebar.getByRole('link',{name:'Postavke',exact:true});
+  await settings.click();
+  await page.waitForFunction(()=>document.body.dataset.activeNavAnimation==='0');
+  assert.equal(await settings.getAttribute('aria-current'),'page');
+});
+
 test('Sidebar artwork stays on the visible panel while navigation scrolls', async t => {
   const page = await signedInPage(t,'hr',1280);
   for (const width of [1280,390]) {

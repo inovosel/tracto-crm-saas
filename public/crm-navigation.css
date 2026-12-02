@@ -5,9 +5,29 @@
 .crm-refresh .sidebar .sidelink {
   width: auto;
 }
+.crm-refresh .sidebar nav {
+  position: relative;
+  isolation: isolate;
+}
 .crm-refresh .sidelink[aria-current] {
   font-weight: 700;
-  box-shadow: inset 3px 0 #d4edff;
+}
+.crm-refresh nav[data-crm-nav-sliding] .sidelink.active {
+  background: transparent;
+}
+.crm-nav-indicator {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 7px;
+  background: var(--crm-nav-active-background);
+  transform-origin: top left;
+}
+@media (forced-colors: active) {
+  .crm-refresh .sidelink[aria-current] {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
 }
 
 @media (max-width: 760px) {

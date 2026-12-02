@@ -334,4 +334,14 @@ $('#crm-overlay-dialog').addEventListener('cancel',event=>{
   event.preventDefault();
   closeOverlay();
 });
-window.addEventListener('hashchange',()=>{if(!/^#crm(?:\/|$)/.test(location.hash))history.replaceState(null,'','#crm');catalogPage=1;catalogBrand='all';catalogSub='all';render()});crmRequestRender();
+window.addEventListener('hashchange',()=>{
+ const navigation=window.TractoCrmNavigation;
+ const previous=navigation?.rememberNavigation();
+ if(!/^#crm(?:\/|$)/.test(location.hash))history.replaceState(null,'','#crm');
+ catalogPage=1;
+ catalogBrand='all';
+ catalogSub='all';
+ render();
+ navigation?.restoreNavigation(previous);
+});
+crmRequestRender();

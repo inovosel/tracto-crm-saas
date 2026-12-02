@@ -2,6 +2,7 @@
 
 ## U pripremi
 
+- Aktivna stavka bočnog izbornika koristi pomičnu oznaku bez sjene.
 - Pozadinska slika izbornika ostaje pri dnu vidljivog panela dok se stavke pomiču.
 - Logo, stilovi i gumb za ispis učitavaju se i kada PDF prozor otvori
   statičke datoteke bez sesijskog kolačića.
