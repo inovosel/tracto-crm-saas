@@ -283,6 +283,10 @@ test('A saved quote prints the full offer and converts only accepted items after
     preview.getByRole('button', { name: 'Ispis / PDF' }).click(),
   ]);
   await print.getByRole('heading', { name: 'Informativna ponuda' }).waitFor();
+  await print.waitForFunction(() => {
+    const logo = document.querySelector('.quote-print-header img');
+    return logo?.complete && logo.naturalWidth > 0 && !document.getElementById('quote-print-button').disabled;
+  });
   assert.match(await print.locator('.quote-print-total').textContent(), /46,00/);
   await print.getByText(delivery.address, { exact: true }).waitFor();
   const pdf = await print.pdf({ format: 'A4' });

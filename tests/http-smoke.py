@@ -34,6 +34,12 @@ test('authenticated app', '/crm.html',200,headers=auth,check=lambda h,b:b'TRACTO
 test('module caching disabled','/cloud-crm.js',200,headers=auth,check=lambda h,b:h['Cache-Control']=='private, no-store')
 test('public manifest HEAD','/crm.webmanifest',200,'HEAD',check=lambda h,b:not b and h.get('Content-Length'))
 test('public manifest JSON','/crm.webmanifest',200,check=lambda h,b:json.loads(b)['name']=='TRACTO CRM')
+test('public quote logo','/assets/logos/tracto-official.svg',200,
+     check=lambda h,b:h.get('Content-Type')=='image/svg+xml' and b'<svg' in b)
+test('public quote stylesheet','/crm-sales-documents.css?v=quote-print-1',200,
+     check=lambda h,b:h.get('Content-Type','').startswith('text/css') and b'.quote-print-header' in b)
+test('public quote print control','/crm-quote-print.js?v=1',200,
+     check=lambda h,b:h.get('Content-Type','').startswith('text/javascript') and b'window.print()' in b)
 test('missing asset','/absent.txt',404,headers=auth)
 _, b=test('read snapshot',state,200,headers=auth,check=lambda h,b:json.loads(b)['isAdmin'] is True)
 rev=json.loads(b)['revision']

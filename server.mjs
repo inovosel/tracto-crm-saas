@@ -40,6 +40,7 @@ const themeCss = [
 const publicAssets = new Set([
   '/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png',
   '/crm.webmanifest', '/crm-icon-192.png', '/crm-icon-512.png',
+  '/assets/logos/tracto-official.svg', '/crm-sales-documents.css', '/crm-quote-print.js',
 ]);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const google = createGoogleSso(process.env, origin);

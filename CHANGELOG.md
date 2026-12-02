@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Logo, stilovi i gumb za ispis učitavaju se i kada PDF prozor otvori
+  statičke datoteke bez sesijskog kolačića.
 - Poveznica **Uvoz podataka** vidljiva je u izborniku i bez Tabidoo imenika.
 - Skupni uvoz prepoznaje odgovor e-računa za artikle bez privitaka.
   Manifest i ikone CRM-a dostupni su pregledniku i bez aktivne sesije.
