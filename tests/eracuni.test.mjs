@@ -64,6 +64,15 @@ test('ProductImageList differentiates no attachments from malformed XML and refu
   assert.deepEqual(await createERacuniMedia(config, () => assert.fail('requested invalid code'))('bad\ncode'), { status:422, result:'invalid_code' });
 });
 
+test('ProductImageList recognizes the live no-attachments message without swallowing denied requests', async () => {
+  const load = (description,status=500) => createERacuniMedia(config, () =>
+    xml(`<response status="error"><error description="${description}"/></response>`,status))('0007');
+  const absent = 'H5h@2026-12-02T19:22:19:Artikal: 0007 does not have any attachments.';
+  assert.deepEqual(await load(absent), {status:200,result:'ready',files:[],skipped:0});
+  assert.deepEqual(await load('Access denied: insufficient privileges.'), {status:502,result:'provider_rejected'});
+  assert.deepEqual(await load(absent,403), {status:502,result:'provider_rejected'});
+});
+
 test('the provider check reads one configured SKU and returns only its result', async () => {
   const check = createERacuniCheck(config, async (url, options) => {
     assert.equal(url, 'https://eurofaktura.com/WebServicesHR/API');

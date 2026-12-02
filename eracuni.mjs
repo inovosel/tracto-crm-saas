@@ -293,7 +293,9 @@ async function readAttachments(response) {
       if (name !== 'response') throw new Error('Unexpected XML response');
       status = attributes.status;
     }
-    if (node === 'response/error') absent = /does not have attach(?:e)?ments|no attachments|nema privitaka/iu.test(attributes.description || '');
+    if (node === 'response/error') {
+      absent = /\b(?:does not have (?:any )?attach(?:e)?ments|no attachments|nema privitaka)\b/iu.test(attributes.description || '');
+    }
     if (node === 'response/Product/Attachments/Attachment') {
       if (++attachments > maxAttachments) throw new Error('Too many attachments');
       attachment = { fileName:'', contents:'', encoding:'' };
@@ -350,7 +352,9 @@ export function createERacuniMedia(env, fetchImpl = globalThis.fetch) {
       }
       const { status, files, absent, skipped } = await readAttachments(response);
       if (response.ok && status === 'ok') return { status:200, result:'ready', files, skipped };
-      if (status === 'error' && absent) return { status:200, result:'ready', files:[], skipped:0 };
+      if (status === 'error' && absent && (response.ok || response.status === 500)) {
+        return { status:200, result:'ready', files:[], skipped:0 };
+      }
       return { status:502, result:'provider_rejected' };
     } catch (error) {
       return error?.name === 'TimeoutError' || error instanceof TypeError

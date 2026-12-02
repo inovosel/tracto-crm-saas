@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Skupni uvoz prepoznaje odgovor e-računa za artikle bez privitaka.
+  Manifest i ikone CRM-a dostupni su pregledniku i bez aktivne sesije.
+
 - Nove instance mogu krenuti bez demo podataka ili s oglednim prodajnim tokom.
   Superadministrator može ukloniti označene ogledne zapise.
 - Katalog iz e-računa dostupan je u pregledu uvoza i sprema se po šifri artikla.

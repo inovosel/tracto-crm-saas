@@ -37,7 +37,10 @@ const themeCss = [
   ...Array.from(themePalettes, ([name, colors]) =>
     themeRule(`:root[data-crm-palette="${name}"], [data-palette-preview="${name}"]`, colors)),
 ].join('');
-const publicScripts = new Set(['/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png']);
+const publicAssets = new Set([
+  '/crm-language.js', '/crm-appearance.js', '/assets/logos/google-sign-in.png',
+  '/crm.webmanifest', '/crm-icon-192.png', '/crm-icon-512.png',
+]);
 const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secure=origin.startsWith('https:');
 const google = createGoogleSso(process.env, origin);
 const demoEnabled = (process.env.CRM_DEMO_MODE ?? 'demo').trim() === 'demo';
@@ -308,7 +311,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      return redirect(res,'/login',{'Set-Cookie':cookie('',0)});
    }
  }
- if(!session&&!publicScripts.has(p))return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
+ if(!session&&!publicAssets.has(p))return p.startsWith('/api/')?send(res,401,{error:'Potrebna je prijava.'}):redirect(res,'/login');
  if(p==='/')return redirect(res,'/crm.html#crm');
  if(p==='/api/admin/account-activity'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Povijest računa dostupna je super administratoru.'});

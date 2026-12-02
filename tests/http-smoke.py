@@ -32,7 +32,8 @@ if mode=='restart':
  print('TOTAL',count); sys.exit(0)
 test('authenticated app', '/crm.html',200,headers=auth,check=lambda h,b:b'TRACTO CRM' in b)
 test('module caching disabled','/cloud-crm.js',200,headers=auth,check=lambda h,b:h['Cache-Control']=='private, no-store')
-test('static HEAD','/crm.webmanifest',200,'HEAD',headers=auth,check=lambda h,b:not b and h.get('Content-Length'))
+test('public manifest HEAD','/crm.webmanifest',200,'HEAD',check=lambda h,b:not b and h.get('Content-Length'))
+test('public manifest JSON','/crm.webmanifest',200,check=lambda h,b:json.loads(b)['name']=='TRACTO CRM')
 test('missing asset','/absent.txt',404,headers=auth)
 _, b=test('read snapshot',state,200,headers=auth,check=lambda h,b:json.loads(b)['isAdmin'] is True)
 rev=json.loads(b)['revision']
