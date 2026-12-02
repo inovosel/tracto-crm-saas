@@ -2,6 +2,7 @@
 
 ## U pripremi
 
+- Pozadinska slika izbornika ostaje pri dnu vidljivog panela dok se stavke pomiču.
 - Logo, stilovi i gumb za ispis učitavaju se i kada PDF prozor otvori
   statičke datoteke bez sesijskog kolačića.
 - Poveznica **Uvoz podataka** vidljiva je u izborniku i bez Tabidoo imenika.

@@ -22,6 +22,7 @@
   return ui`<div class="crm crm-refresh" ${language.region()}>
   <a class="crm-skip-link" href="#crm-main" data-crm-skip>${language.span('Preskoči na glavni sadržaj')}</a>
   <aside class="sidebar">
+    <div class="crm-sidebar-scroll">
     <div class="crm-sidebar-header">
       <a class="crm-wordmark" href="#crm" aria-label="TRACTO CRM">TRACTO<span>CRM</span></a>
       <button type="button" class="crm-nav-close" data-crm-nav-close ${language.attr('aria-label','Zatvori izbornik')} autofocus>${language.span('Zatvori')}</button>
@@ -34,6 +35,7 @@
         ${navLink('crm/import','file','Uvoz podataka',route==='crm/import')}
       </div>
     </nav><div class="crm-side-brand"><img src="assets/logos/tracto-official-dark.svg" alt="TRACTO"><small>THE CLEANEST CHOICE</small></div>
+    </div>
   </aside>
   <dialog id="crm-nav-dialog" class="crm-nav-dialog" ${language.attr('aria-label','CRM izbornik')}></dialog>
   <div class="crmarea">

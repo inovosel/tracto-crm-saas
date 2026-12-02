@@ -116,6 +116,32 @@ for (const language of ['hr', 'en']) {
   });
 }
 
+test('Sidebar artwork stays on the visible panel while navigation scrolls', async t => {
+  const page = await signedInPage(t,'hr',1280);
+  for (const width of [1280,390]) {
+    await page.setViewportSize({width,height:480});
+    if (width<760) await page.getByRole('button',{name:'Izbornik',exact:true}).click();
+    const sidebar = page.locator('.sidebar');
+    const position = await sidebar.evaluate(panel=>{
+      const scroller = panel.querySelector('.crm-sidebar-scroll');
+      const lastLink = scroller.querySelector('nav > a:last-child');
+      const artwork = getComputedStyle(panel,'::before');
+      scroller.scrollTop = scroller.scrollHeight;
+      return {
+        artworkAtBottom: artwork.position==='absolute' && artwork.bottom==='0px' &&
+          artwork.backgroundImage.includes('scene-1.jpg'),
+        panelScroll: panel.scrollTop,
+        navigationScroll: scroller.scrollTop,
+        lastLinkVisible: lastLink.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom,
+      };
+    });
+    assert.equal(position.artworkAtBottom,true);
+    assert.equal(position.panelScroll,0);
+    assert.ok(position.navigationScroll>0);
+    assert.equal(position.lastLinkVisible,true);
+  }
+});
+
 test('Partner import has one navigation link with and without Tabidoo data', async t => {
   for (const withTabidoo of [false,true]) {
     const page = await signedInPage(t,'hr',1280,undefined,withTabidoo);
