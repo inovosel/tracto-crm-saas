@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPriceList } from '../eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList } from '../eracuni.mjs';
 
 const config = {
   ERACUNI_API_USERNAME: 'synthetic&user',
@@ -10,6 +10,39 @@ const config = {
 };
 const success = '<response status="ok"><Product><productCode>T&amp;"01</productCode></Product></response>';
 const xml = (value, status = 200) => new Response(value, { status, headers: { 'Content-Type': 'text/xml; charset=utf-8' } });
+
+test('PartnerList returns the full list and only the CRM contact fields', async () => {
+  const partner = `<Partner><documentID>00&amp;7</documentID><companyName>Primjer d.o.o.</companyName>
+    <firstName>Ana</firstName><lastName>Primjer</lastName><personalID>12345678901</personalID>
+    <eMail>invalid,contact@example.com,office@example.com</eMail>
+    <Addresses><Address><type>Delivery</type><street>Adresa dostave 1</street></Address>
+    <Address><type>Primary</type><street>Ilica 1</street><postalCode>10000</postalCode>
+    <city>Zagreb</city><country>HR</country><telephone>0123456</telephone></Address></Addresses>
+    <dateOfBirth>2000-01-01</dateOfBirth><BankAccounts><BankAccount><IBAN>PRIVATE</IBAN></BankAccount></BankAccounts>
+    </Partner>`;
+  const load = createERacuniPartners(config, (_, options) => {
+    assert.match(options.body, /<method name="PartnerList"\/>/);
+    assert.match(options.body, /username="synthetic&amp;user"/);
+    assert.equal(options.redirect, 'error');
+    return xml('<response status="ok">'+partner+'<Partner><documentID>8</documentID><firstName>Ime</firstName><lastName>Prezime</lastName></Partner>'.repeat(1100)+'</response>');
+  });
+  const report = await load();
+  assert.equal(report.status, 200);
+  assert.equal(report.partners.length, 1101);
+  assert.deepEqual(report.partners[0], {
+    eracuniPartnerId:'00&7', name:'Primjer d.o.o.', oib:'12345678901', person:'Ana Primjer',
+    email:'contact@example.com', phone:'0123456', businessAddress:'Ilica 1, 10000 Zagreb', region:'Zagreb', country:'HR',
+  });
+  assert.deepEqual(report.partners[1], {eracuniPartnerId:'8',name:'Ime Prezime'});
+});
+
+test('PartnerList rejects non-lists and provider denial without leaking the response', async () => {
+  const load = (body,status) => createERacuniPartners(config,()=>xml(body,status))();
+  assert.deepEqual(await load('<response status="ok"/>'), { status:200, result:'ready', partners:[] });
+  assert.deepEqual(await load('<response status="ok"><Unexpected/></response>'), { status:502, result:'invalid_response' });
+  assert.deepEqual(await load('<response status="error"><error description="Access denied"/></response>',500),
+    { status:502, result:'provider_rejected' });
+});
 
 test('ProductPriceListGet retrieves EUR entries for a date and retains decimal precision', async () => {
   const load = createERacuniPriceList(config, (_,options)=>{

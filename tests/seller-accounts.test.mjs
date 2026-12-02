@@ -991,17 +991,18 @@ test('demo removal is restricted to super administrators and preserves edited re
   assert.equal((await (await crm.request(api,{cookie:seller})).json()).revision,final.revision);
 });
 
-test('catalog retrieval does not grant a seller access to the integration', async t => {
+test('catalog and partner retrieval are restricted to super administrators', async t => {
   const crm = await isolatedCrm(t, undefined, {ERACUNI_API_TOKEN:''});
   const admin = await crm.login(adminEmail,adminPassword);
-  const endpoint = '/api/admin/e-racuni/catalog';
-  assert.equal((await crm.request(endpoint,{method:'POST'})).status,401);
-  assert.equal((await crm.request(endpoint,{method:'POST',cookie:admin})).status,503);
   const email = 'catalog-access-seller@example.test';
   const created = await crm.request('/api/admin/sellers',{
     method:'POST',cookie:admin,payload:{name:'Synthetic Seller',email,password:sellerPassword},
   });
   assert.equal(created.status,201);
   const seller = await crm.login(email,sellerPassword);
-  assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller})).status,403);
+  for (const endpoint of ['/api/admin/e-racuni/catalog','/api/admin/e-racuni/partners']) {
+    assert.equal((await crm.request(endpoint,{method:'POST'})).status,401);
+    assert.equal((await crm.request(endpoint,{method:'POST',cookie:admin})).status,503);
+    assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller})).status,403);
+  }
 });

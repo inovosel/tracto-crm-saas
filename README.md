@@ -141,6 +141,15 @@ rezultat i vrijeme provjere dostupni su i pri ponovnom otvaranju nacrta
 dok je stranica učitana. **Provjeri preostale šifre** obuhvaća sporne i
 neprovjerene stavke.
 
+## Uvoz partnera iz e-računa
+
+Superadministrator u **Uvoz podataka → Dohvati sve partnere iz e-računa**
+učitava popis preko metode `PartnerList`. Za dohvat se koriste već
+konfigurirane API pristupnice. Novi zapisi zadano idu u kontakte, a cilj
+uvoza može se promijeniti prije potvrde. CRM prikazuje nove, ažurirane i
+preskočene retke te po zadanom popunjava samo prazna polja postojećih
+zapisa. Potvrđeni uvoz bilježi se u povijesti uvoza.
+
 ## Uvoz kataloga iz e-računa
 
 Uz postavljene API vjerodajnice superadministrator može otvoriti

@@ -9,6 +9,14 @@ let mediaUnavailable = true;
 globalThis.fetch = async (input, options) => {
   const url = String(input);
   if (url === 'https://eurofaktura.com/WebServicesHR/API') {
+    if (options.body.includes('<method name="PartnerList"/>')) {
+      const additionalPartners = Array.from({length:100},(_,i)=>
+        `<Partner><documentID>browser-partner-${i+2}</documentID><companyName>Ogledni ERP partner ${i+2}</companyName></Partner>`).join('');
+      return new Response(`<response status="ok"><Partner><documentID>browser-partner</documentID>
+        <companyName>Ogledni ERP partner</companyName><eMail>erp-partner@example.test</eMail>
+        <BankAccounts><BankAccount><IBAN>PRIVATE</IBAN></BankAccount></BankAccounts>
+        </Partner>${additionalPartners}</response>`, {headers:{'Content-Type':'text/xml'}});
+    }
     if (options.body.includes('<method name="ProductPriceListGet">')) {
       assert.match(options.body, /name="productCode" value="000099"/);
       if (options.body.includes('value="2026-12-03"')) {

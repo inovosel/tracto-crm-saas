@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Superadministrator može dohvatiti sve partnere iz e-računa iz **Uvoza
+  podataka**, pregledati podudaranja i potvrditi spremanje u CRM.
 - Aktivna stavka bočnog izbornika koristi pomičnu oznaku bez sjene.
 - Pozadinska slika izbornika ostaje pri dnu vidljivog panela dok se stavke pomiču.
 - Logo, stilovi i gumb za ispis učitavaju se i kada PDF prozor otvori

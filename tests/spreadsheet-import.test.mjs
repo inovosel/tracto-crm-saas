@@ -41,6 +41,40 @@ test('partner import reconciles a formatted OIB without treating it as a conflic
   assert.match(conflict.error, /Različit OIB/);
 });
 
+test('e-računi partner import reconciles repeat imports and uses strong matches over shared email', () => {
+  const { TractoFlexImport } = load('crm-flex-import.js');
+  const existing = [
+    { id: 8, name: 'Linked', eracuniPartnerId: '0008' },
+    { id: 9, name: 'Company', oib: '12345678901', email: 'shared@example.test' },
+    { id: 10, name: 'Another company', oib: '22345678901', email: 'shared@example.test' },
+  ];
+  const partners = [
+    { name: 'Renamed in ERP', eracuniPartnerId: '0008', phone: '123' },
+    { name: 'Company', eracuniPartnerId: '0009', oib: '12345678901', email: 'shared@example.test' },
+    { name: 'Another company', eracuniPartnerId: '0010', oib: '22345678901', email: 'shared@example.test' },
+    { name: 'No address', eracuniPartnerId: '0011' },
+  ];
+  const preview = TractoFlexImport.prepare(partners, null, existing);
+  assert.equal(preview.map(item => item.action).join(','), 'Ažuriraj,Ažuriraj,Ažuriraj,Dodaj');
+  assert.equal(preview[0].target.id, 8);
+  assert.equal(preview[0].changes.phone, '123');
+  assert.equal(preview[0].changes.name, undefined);
+  assert.equal(preview[1].changes.eracuniPartnerId, '0009');
+  const saved = preview.map(item => ({ ...item.target, ...item.changes }));
+  const repeat = TractoFlexImport.prepare(partners, null, saved);
+  assert.ok(repeat.every(item => item.action === 'Bez promjene'));
+});
+
+test('e-računi partner import flags competing matches instead of overwriting the same contact', () => {
+  const { TractoFlexImport } = load('crm-flex-import.js');
+  const existing = [{ id: 9, name: 'Company', email: 'info@example.test' }];
+  const partners = ['0007', '0008'].map(eracuniPartnerId => ({
+    name: 'Company', email: 'info@example.test', eracuniPartnerId,
+  }));
+  const preview = TractoFlexImport.prepare(partners, null, existing);
+  assert.ok(preview.every(item => item.action === 'Preskoči'));
+});
+
 test('product import retains leading zeros, skips duplicate codes, and respects the overwrite option', () => {
   const { TractoProductImport } = load('crm-product-import.js');
   const existing = { id: 3, sku: '0007', name: 'Ogledni artikl', price: 10 };

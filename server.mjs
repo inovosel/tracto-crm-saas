@@ -5,7 +5,7 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 import { demoStatus, removeDemoData } from './demo-data.mjs';
@@ -19,6 +19,7 @@ const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
 const readERacuniCatalog = createERacuniCatalog(process.env);
+const readERacuniPartners = createERacuniPartners(process.env);
 const readERacuniMedia = createERacuniMedia(process.env);
 const readERacuniPriceList = createERacuniPriceList(process.env);
 const eracuniCatalogConfigured = isERacuniCatalogConfigured(process.env);
@@ -383,6 +384,12 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(method!=='POST')return send(res,405,{});
    const {status,result,products}=await readERacuniCatalog();
    return send(res,status,{result,products});
+ }
+ if(p==='/api/admin/e-racuni/partners'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   const {status,result,partners}=await readERacuniPartners();
+   return send(res,status,{result,partners});
  }
  if(p==='/api/crm/catalog-price-list'){
    if(method!=='GET'&&method!=='POST'){res.setHeader('Allow','GET, POST');return send(res,405,{});}

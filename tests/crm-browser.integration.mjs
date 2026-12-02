@@ -171,7 +171,7 @@ test('Partner import has one navigation link with and without Tabidoo data', asy
     const link = page.locator('.sidebar').getByRole('link',{name:'Uvoz podataka',exact:true});
     assert.equal(await page.locator('.sidebar a[href="#crm/import"]').count(),1);
     await link.click();
-    await page.getByRole('heading',{name:'Nadopuna baze iz datoteke'}).waitFor();
+    await page.getByRole('heading',{name:'Uvoz partnera'}).waitFor();
     assert.equal(await link.getAttribute('aria-current'),'page');
     assert.equal(await page.getByText('Referentni imenik trenutačno nije dostupan.').count(),0);
   }
@@ -452,6 +452,35 @@ test('Google account settings links an account that can sign in after logout', a
   await page.locator('.crm-refresh').waitFor();
   await open(page, 'crm/settings');
   await panel.getByRole('link', { name: 'Manage Google sign-in' }).waitFor();
+});
+
+test('e-računi partners are committed only after reviewing the import', async t => {
+  const page = await signedInPage(t,'hr',1280);
+  const endpoint = origin+'/api/admin/e-racuni/partners';
+  assert.equal((await page.request.post(endpoint)).status(), 403);
+  await open(page,'crm/import');
+  const panel = page.locator('[data-flex-import]');
+  const [response] = await Promise.all([
+    page.waitForResponse(endpoint),
+    panel.getByRole('button',{name:'Dohvati sve partnere iz e-računa'}).click(),
+  ]);
+  assert.equal(response.status(),200);
+  const {partners} = await response.json();
+  assert.equal(partners.length,101);
+  assert.deepEqual(partners[0],{name:'Ogledni ERP partner',email:'erp-partner@example.test',eracuniPartnerId:'browser-partner'});
+  await panel.getByText('Ogledni ERP partner',{exact:true}).waitFor();
+  await panel.getByLabel('Redci pregleda').selectOption('1');
+  await panel.getByText('Ogledni ERP partner 101',{exact:true}).waitFor();
+  const savedPartner = async () => {
+    const {state} = await (await page.request.get(origin+'/api/crm/state')).json();
+    return JSON.parse(state.tracto_demo_leads || '[]').find(row=>row.eracuniPartnerId==='browser-partner');
+  };
+  assert.equal(await savedPartner(),undefined);
+  await panel.getByRole('button',{name:'Potvrdi uvoz valjanih redaka'}).click();
+  await panel.getByText('Spremljeno: 101 novih, 0 ažuriranih zapisa.',{exact:true}).waitFor();
+  assert.equal((await savedPartner()).lifecycle,'contact');
+  const history=await (await page.request.get(origin+'/api/admin/crm-imports')).json();
+  assert.ok(history.imports.some(row=>row.kind==='partners'&&row.added===101&&row.updated===0));
 });
 
 test('e-računi catalog is committed only after reviewing the import', async t => {

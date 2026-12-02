@@ -221,12 +221,20 @@ async function readProductList(response) {
 }
 
 export function createERacuniCatalog(env, fetchImpl = globalThis.fetch) {
+  return createERacuniList(env, fetchImpl, 'ProductList', readProductList, 'products');
+}
+
+export function createERacuniPartners(env, fetchImpl = globalThis.fetch) {
+  return createERacuniList(env, fetchImpl, 'PartnerList', readPartnerList, 'partners');
+}
+
+function createERacuniList(env, fetchImpl, method, readList, field) {
   const values = readConfiguration(env, credentialNames);
   if (!values) return async () => ({ status: 503, result: 'not_configured' });
   const [username, secretKey, token] = values;
   const message = `<?xml version="1.0" encoding="utf-8"?>
 <request><login username="${attribute(username)}" secretKey="${attribute(secretKey)}" token="${attribute(token)}"/>
-<method name="ProductList"/></request>`;
+<method name="${method}"/></request>`;
   let pending = false;
   let retryAt = 0;
   return async () => {
@@ -235,19 +243,21 @@ export function createERacuniCatalog(env, fetchImpl = globalThis.fetch) {
     retryAt = Date.now() + 1500;
     try {
       const response = await fetchImpl(endpoint, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(method === 'PartnerList' ? 45000 : 25000),
         headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/xml, text/xml' },
         body: message,
       });
       const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-      if (!response.ok || !response.body || !['application/xml','text/xml'].includes(type)) {
+      const readProviderError = method === 'PartnerList' && response.status === 500;
+      if ((!response.ok && !readProviderError) || !response.body || !['application/xml','text/xml'].includes(type)) {
         await response.body?.cancel().catch(() => {});
         const result = response.status === 401 ? 'credentials_rejected' : response.status === 403 ? 'provider_rejected'
           : response.ok ? 'invalid_response' : 'unavailable';
         return { status: result === 'unavailable' ? 503 : 502, result };
       }
-      const { products, status, credentialsRejected } = await readProductList(response);
-      if (status === 'ok') return { status: 200, result: 'ready', products };
+      const { [field]: records, status, credentialsRejected } = await readList(response);
+      if (response.ok && status === 'ok') return { status: 200, result: 'ready', [field]: records };
+      if (status !== 'error') return { status: 502, result: 'invalid_response' };
       return { status: 502, result: credentialsRejected ? 'credentials_rejected' : 'provider_rejected' };
     } catch (error) {
       return error?.name === 'TimeoutError' || error instanceof TypeError
@@ -257,6 +267,78 @@ export function createERacuniCatalog(env, fetchImpl = globalThis.fetch) {
       pending = false;
     }
   };
+}
+
+const partnerFields = new Set(['documentID', 'companyName', 'firstName', 'lastName', 'personalID', 'vatID', 'taxNumber', 'eMail', 'mobilePhone']);
+const partnerAddressFields = new Set(['type', 'street', 'postalCode', 'city', 'country', 'telephone', 'eMail']);
+const contactFieldLimit = 512;
+
+function mapPartner({ fields, addresses }) {
+  const address = addresses.find(item => item.type === 'Primary')
+    ?? addresses.find(item => item.type === 'Invoicing')
+    ?? {};
+  const fullName = [fields.firstName, fields.lastName].filter(Boolean).join(' ');
+  const email = [fields.eMail, address.eMail].filter(Boolean).join(',').split(/[,;]/)
+    .map(value => value.trim()).find(value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
+  const city = [address.postalCode, address.city].filter(Boolean).join(' ');
+  return Object.fromEntries(Object.entries({
+    eracuniPartnerId: isApiValue(fields.documentID) ? fields.documentID : undefined,
+    name: fields.companyName || fullName,
+    oib: fields.personalID || fields.vatID || fields.taxNumber,
+    person: fields.companyName ? fullName : undefined,
+    email,
+    phone: fields.mobilePhone || address.telephone,
+    businessAddress: [address.street, city].filter(Boolean).join(', '),
+    region: address.city,
+    country: /^[a-z]{2}$/i.test(address.country || '') ? address.country.toUpperCase() : undefined,
+  }).filter(([, value]) => value));
+}
+
+async function readPartnerList(response) {
+  const parser = new SaxesParser();
+  const path = [];
+  const partners = [];
+  let status, credentialsRejected = false, partner, address, value = '';
+  const atAddress = () => path[2] === 'Addresses' && path[3] === 'Address';
+  const acceptsField = () => partner && ((path.length === 3 && partnerFields.has(path[2]))
+    || (path.length === 5 && atAddress() && partnerAddressFields.has(path[4])));
+  parser.on('doctype', () => { throw new Error('Unexpected XML document type'); });
+  parser.on('opentag', ({ name, attributes }) => {
+    if (acceptsField()) throw new Error('Unexpected partner field content');
+    path.push(name);
+    if (path.length > 24) throw new Error('XML response exceeds nesting limit');
+    if (path.length === 1) {
+      if (name !== 'response') throw new Error('Unexpected XML response');
+      status = attributes.status;
+    } else if (path.length === 2 && status === 'ok') {
+      if (name !== 'Partner' || partners.length >= 10000) throw new Error('Unexpected or oversized partner list');
+      partner = { fields: {}, addresses: [] };
+    } else if (path.length === 2 && name === 'error') {
+      credentialsRejected ||= /(?:zaporka|lozinka|incorrect credentials|invalid credentials|incorrect password)/iu.test(attributes.description || '');
+    } else if (partner && path.length === 4 && atAddress()) {
+      address = {};
+    }
+    if (acceptsField()) value = '';
+  });
+  const readField = text => {
+    if (acceptsField()) value = (value + text).slice(0, contactFieldLimit + 1);
+  };
+  parser.on('text', readField);
+  parser.on('cdata', readField);
+  parser.on('closetag', () => {
+    if (acceptsField() && value.length <= contactFieldLimit) {
+      const record = path.length === 3 ? partner.fields : address;
+      record[path.at(-1)] = value.trim();
+    }
+    if (partner && path.length === 4 && atAddress()) partner.addresses.push(address);
+    if (partner && path.length === 2) {
+      partners.push(mapPartner(partner));
+      partner = undefined;
+    }
+    path.pop();
+  });
+  await parseXml(response, parser, 24 * 1024 * 1024);
+  return { partners, status, credentialsRejected };
 }
 
 const mediaLimit = 16 * 1024 * 1024;
