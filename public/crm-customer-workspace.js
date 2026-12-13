@@ -157,13 +157,12 @@
     };
     function signal(item) {
       const state=TractoCustomerInsights.reorderStatus(item,now,r.purchaseCadence);
-      const estimate=state==='seasonal'||state==='unknown'?'—':date(item.next);
-      return `<span><span class="cx-signal" data-reorder="${state}">${labels[state]}</span>
-        <small>${estimate}</small></span>`;
+      const label=esc(labels[state]);
+      return `<span class="cx-signal" data-reorder="${state}" role="img" aria-label="${label}" title="${label}"></span>`;
     }
     const items=data.products.map(x=>`<details class="cx-item"><summary><span class="cx-product">${thumbnail(x)}<span>${esc(x.name)}<small>${esc([x.sku,x.category].filter(Boolean).join(' · '))}</small></span></span>
-      <span>${days(x.average)}<small>${tr('Prosječni ciklus','Average cycle')}</small></span>
-      ${signal(x)}</summary>
+      <span><span class="cx-cycle">${days(x.average)}${signal(x)}</span><small>${tr('Prosječni ciklus','Average cycle')}</small></span>
+      <span>${forecast(r,x)}<small>${tr('Procjena ponavljanja','Next estimate')}</small></span></summary>
       ${table([t('Datum'),billed?tr('Račun','Invoice'):t('Narudžba'),t('Količina'),tr('Jedinična cijena','Unit price')],x.history.map(line=>[date(line.date),esc(line.order),number(line.qty)+' '+esc(line.unit),money(line.price)]))}</details>`).join('');
     return block(tr('Ponavljanje kupnje','Repeat purchases'),stats(metric(billed?tr('Zadnji račun','Last invoice'):tr('Zadnja narudžba','Last order'),date(data.cycle.last)),
       metric(tr('Prosječni ciklus','Average cycle'),days(data.cycle.average)),metric(tr('Procjena sljedeće narudžbe','Next order estimate'),forecast(r,data.cycle)))+

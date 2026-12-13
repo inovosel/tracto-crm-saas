@@ -748,7 +748,12 @@ test('Customer workspace keeps ownership, activities, costs and quality records 
     await page.locator('[data-cx-select]').selectOption(key);
     await page.locator('#cx-'+key).getByText(label).first().waitFor();
     if (key==='purchases') {
-      await page.locator('.cx-item [data-reorder=unknown]').first().waitFor();
+      const row=page.locator('.cx-item summary').first();
+      const signal=row.locator('.cx-cycle [data-reorder=unknown]');
+      await signal.waitFor();
+      assert.equal(await signal.getAttribute('aria-label'),'Bez procjene');
+      assert.equal(await signal.textContent(),'');
+      assert.equal(await row.locator(':scope > span').count(),3);
       const photo=page.locator('.cx-thumb img').first();
       await photo.scrollIntoViewIfNeeded();
       await photo.evaluate(img=>img.decode());

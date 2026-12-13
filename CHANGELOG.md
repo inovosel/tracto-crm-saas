@@ -2,7 +2,7 @@
 
 ## U pripremi
 
-- Semafor u Ponavljanju kupnje označava procjenu zaliha po artiklu, skoru narudžbu ili kašnjenje. Sezonske kupnje i artikli bez dovoljno povijesti imaju neutralnu oznaku.
+- Semafor uz broj dana u stupcu Prosječni ciklus označava procjenu zaliha po artiklu, skoru narudžbu ili kašnjenje. Sezonske kupnje i artikli bez dovoljno povijesti imaju neutralnu oznaku.
 
 - U odjeljku Ponavljanje kupnje uz naziv artikla prikazuje se fotografija iz kataloga ili ikona ako slika nedostaje.
 
