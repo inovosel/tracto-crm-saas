@@ -25,7 +25,7 @@
         const key=sku?'sku:'+sku:'id:'+(item.id??item.name);
         const category=product?.subcategory||item.category||product?.cat||'';
         const brand=product?.brand||item.brand||'';
-        const row=items.get(key)||{name:item.name||product?.name||sku,sku,brand,category,history:[]};
+        const row=items.get(key)||{name:item.name||product?.name||sku,sku,brand,category,productId:product?.id,history:[]};
         row.history.push({day,date,unit:item.unit||'',qty:Number(item.qty),price:Number(item.price),order:order.id});
         items.set(key,row);
         const group=[brand,category].filter(Boolean).join(' · ');

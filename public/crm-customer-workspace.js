@@ -136,8 +136,18 @@
     if (r.purchaseCadence==='seasonal') return tr('Sezonski','Seasonal');
     return c.next?date(c.next)+(c.next<today()?' · '+tr('provjeri','check'):''):'—';
   }
+  function thumbnail(item) {
+    const product=findProduct(item.productId);
+    const src=catalogPhoto(product||{sku:item.sku});
+    return `<span class="cx-thumb" aria-hidden="true">${icon('box')}${src?
+      `<img src="${esc(src)}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>`;
+  }
+  document.addEventListener('error',event=>{
+    if (event.target.matches?.('.cx-thumb img')) event.target.remove();
+  },true);
+
   function purchases(r,data,billed) {
-    const items=data.products.map(x=>`<details class="cx-item"><summary><span>${esc(x.name)}<small>${esc([x.sku,x.category].filter(Boolean).join(' · '))}</small></span>
+    const items=data.products.map(x=>`<details class="cx-item"><summary><span class="cx-product">${thumbnail(x)}<span>${esc(x.name)}<small>${esc([x.sku,x.category].filter(Boolean).join(' · '))}</small></span></span>
       <span>${days(x.average)}<small>${tr('Prosječni ciklus','Average cycle')}</small></span>
       <span>${forecast(r,x)}<small>${tr('Procjena ponavljanja','Next estimate')}</small></span></summary>
       ${table([t('Datum'),billed?tr('Račun','Invoice'):t('Narudžba'),t('Količina'),tr('Jedinična cijena','Unit price')],x.history.map(line=>[date(line.date),esc(line.order),number(line.qty)+' '+esc(line.unit),money(line.price)]))}</details>`).join('');

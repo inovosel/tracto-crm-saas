@@ -702,9 +702,13 @@ test('Customer workspace keeps ownership, activities, costs and quality records 
   await page.evaluate(()=>window.crmStore.flush());
   const snapshot=await (await page.request.get(origin+'/api/crm/state')).json();
   const records=JSON.parse(snapshot.state.tracto_demo_leads||'[]');
+  const products=JSON.parse(snapshot.state.tracto_crm_products_v1||'[]');
+  products.push({id:9900102,name:'Test proizvod',sku:'CLEAN',img:'test-clean.svg',cat:'uncategorized'});
+  await page.route(origin+'/assets/test-clean.svg',route=>route.fulfill({contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15"/></svg>'}));
   const customer={id:9900101,name:'Test kupac',lifecycle:'customer',status:'Kupac',history:[],phone:'0123456',eracuniPartnerId:'fixture',sellerId:'1'};
   const saved=await page.request.put(origin+'/api/crm/state',{headers:{Origin:origin},
-    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_demo_leads:JSON.stringify([...records,customer])}}});
+    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_crm_products_v1:JSON.stringify(products),tracto_demo_leads:JSON.stringify([...records,customer])}}});
   assert.equal(saved.status(),200);
   const unknown=await page.request.post(origin+'/api/crm/customer-invoices',{
     headers:{Origin:origin},data:{id:'missing',buyerDocumentID:'fixture'}
@@ -743,6 +747,14 @@ test('Customer workspace keeps ownership, activities, costs and quality records 
   for (const [key,label] of Object.entries({summary:'35%',profile:'Test osoba',purchases:'Test proizvod',activity:'Ponovno nazovi',documents:'Ugovor A',finance:'INV-TEST',quality:'Rezultat uzorka',strategy:'Proizvod Y'})) {
     await page.locator('[data-cx-select]').selectOption(key);
     await page.locator('#cx-'+key).getByText(label).first().waitFor();
+    if (key==='purchases') {
+      const photo=page.locator('.cx-thumb img').first();
+      await photo.scrollIntoViewIfNeeded();
+      await photo.evaluate(img=>img.decode());
+      assert.equal(await photo.getAttribute('src'),'assets/test-clean.svg');
+      await photo.click();
+      await page.locator('.cx-item[open] table').first().waitFor();
+    }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
   }
   await open(page,'crm/calendar');

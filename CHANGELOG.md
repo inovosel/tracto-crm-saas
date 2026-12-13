@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- U odjeljku Ponavljanje kupnje uz naziv artikla prikazuje se fotografija iz kataloga ili ikona ako slika nedostaje.
+
 - Kartica kupca okuplja prodajni pregled, uređivanje i dodjelu, povijest kupnji i procjene, dokumente, zadatke i sastanke, uzorke, reklamacije, konkurenciju i plan razvoja.
 - Za povezane kupce dodan je dohvat izdanih računa iz e-računa, pregled potraživanja i kašnjenja te izračun marže i profitabilnosti nakon dopune troškova.
 
