@@ -137,21 +137,32 @@ async function importCatalogMedia(db,actor,sku,files) {
 }
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
-<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=google-link-action-1"></script>
-<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{background:white;padding:40px;border-radius:24px;width:min(360px,75vw);box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 14px/20px 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}</style></head>
+<script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=login-errors-1"></script>
+<style>body{margin:0;font:16px system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{box-sizing:border-box;background:white;padding:clamp(20px,7vw,40px);border-radius:24px;width:min(440px,calc(100% - 24px));box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 14px/20px 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}.login-error{margin:0 0 16px;padding:12px 14px;border:1px solid #efb4b4;border-radius:8px;background:#fff3f2;color:#912018;font-size:.95rem;line-height:1.45}</style></head>
 <body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
 const googleSignIn = google ? `<form method="post" action="/auth/google/start">
   <button type="submit" class="auth-secondary"><img src="/assets/logos/google-sign-in.png" width="20" height="20" alt=""><span data-crm-text="Prijavi se Google računom">Prijavi se Google računom</span></button>
 </form>` : '';
-const login = authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
+function loginPage(error='', email='') {
+  const escapedEmail = email.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  return authPage(`<p data-crm-text="Pristup privatnom CRM prostoru.">Pristup privatnom CRM prostoru.</p>
 <form method="post" action="/login" id="crm-login-form">
-  <label><span data-crm-text="E-mail">E-mail</span><input name="email" type="email" required autocomplete="username"></label>
-  <label><span data-crm-text="Lozinka">Lozinka</span><input name="password" type="password" required autocomplete="current-password"></label>
+  ${error ? `<p id="login-error" class="login-error" role="alert" data-crm-text="${error}">${error}</p>` : ''}
+  <label><span data-crm-text="E-mail">E-mail</span><input name="email" type="email" required autocomplete="username" value="${escapedEmail}"></label>
+  <label><span data-crm-text="Lozinka">Lozinka</span><input name="password" type="password" required autocomplete="current-password" ${error ? 'aria-describedby="login-error" autofocus' : ''}></label>
   <button data-crm-text="Prijavi se">Prijavi se</button>
 </form>
 ${googleSignIn}
 <label for="crm-language" data-crm-text="Jezik sučelja">Jezik sučelja</label>
 <select id="crm-language" name="language" form="crm-login-form"><option value="hr" lang="hr">Hrvatski</option><option value="en" lang="en">English</option></select>`);
+}
+
+function loginFailure(req,res,status,message,email='',apiMessage=message) {
+  if (!req.headers.accept?.includes('text/html')) return send(res,status,{error:apiMessage});
+  res.writeHead(status,{'Content-Type':'text/html; charset=utf-8'});
+  res.end(loginPage(message,email));
+}
+
 const logout = authPage(`<form method="post" action="/logout"><button data-crm-text="Potvrdi odjavu">Potvrdi odjavu</button></form>`);
 const googleSettingsPath = '/auth/google/settings';
 const settingsLink = '<a class="auth-back" href="/crm.html#crm/settings" data-crm-text="Natrag na postavke">Natrag na postavke</a>';
@@ -280,24 +291,28 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    res.writeHead(200,{'Content-Type':mime['.css'],'Content-Length':Buffer.byteLength(themeCss)});
    return res.end(method==='HEAD' ? undefined : themeCss);
  }
- if(writeMethods.has(method)){if(req.headers.origin!==origin)return send(res,403,{error:'Nedopušten izvor zahtjeva.'});}
+ if(writeMethods.has(method) && req.headers.origin!==origin){
+   if(p==='/login' && method==='POST')return loginFailure(req,res,403,'Otvori prijavu na službenoj adresi CRM-a i pokušaj ponovno.','','Nedopušten izvor zahtjeva.');
+   return send(res,403,{error:'Nedopušten izvor zahtjeva.'});
+ }
  const session=await getSession(token);
  if (p.startsWith('/auth/google/')) {
    return await handleGoogle(req, res, u, session, token ? digest(token) : null);
  }
- if(p==='/login'&&method==='GET'){if(session)return redirect(res,'/crm.html#crm');res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(login);}
+ if(p==='/login'&&method==='GET'){if(session)return redirect(res,'/crm.html#crm');res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(loginPage());}
  if(p==='/login'&&method==='POST'){
    const ip=req.socket.remoteAddress;
-   if(!allowLoginAttempt(ip))return send(res,429,{error:'Pokušaj ponovno za 10 minuta.'});
+   if(!allowLoginAttempt(ip))return loginFailure(req,res,429,'Previše pokušaja prijave. Pokušaj ponovno za 10 minuta.');
    const form=new URLSearchParams(await body(req,8192));
    const email=(form.get('email')||'').trim().toLowerCase();
    const signedIn=await storage.transaction(async db=>{
      const user=await accounts.forLogin(email,db);
      return passwordMatches(form.get('password')||'',user) ? startSession(db,user) : null;
    });
-   if(!signedIn)return send(res,401,{error:form.get('language')==='en'
+   if(!signedIn)return loginFailure(req,res,401,'Pogrešan e-mail ili lozinka. Provjeri podatke i pokušaj ponovno.',
+     email,form.get('language')==='en'
      ? 'Incorrect email or password. Return to /login.'
-     : 'Pogrešan e-mail ili lozinka. Vrati se na /login.'});
+     : 'Pogrešan e-mail ili lozinka. Vrati se na /login.');
    attempts.delete(ip);
    return redirect(res,'/crm.html#crm',{'Set-Cookie':cookie(signedIn,86400)});
  }
@@ -575,4 +590,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  }
  if(p.startsWith('/api/'))return send(res,503,{error:'Integracija nije povezana u samostalnoj testnoj verziji.'});
  if(!['GET','HEAD'].includes(method))return send(res,405,{});const file=path.resolve(root,'.'+decodeURIComponent(p));if(!file.startsWith(root+path.sep))return send(res,404,{});let st;try{st=statSync(file);}catch{return send(res,404,{});}if(!st.isFile())return send(res,404,{});res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Content-Length':st.size});if(method==='HEAD')return res.end();createReadStream(file).pipe(res);
- }catch(e){if(!res.headersSent)send(res,e.status|| (e instanceof SyntaxError?400:500),{error:e instanceof AccountRequestError?e.message:'Zahtjev nije obrađen.'});else res.destroy();}}).listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TRACTO CRM: '+origin));
+ }catch(e){
+   if(!res.headersSent && req.url==='/login' && req.method==='POST' && req.headers.accept?.includes('text/html')){
+     return loginFailure(req,res,e.status||500,e.status===413?'Podaci za prijavu su predugi.':'Prijava trenutačno nije dostupna. Pokušaj ponovno.');
+   }
+   if(!res.headersSent)send(res,e.status|| (e instanceof SyntaxError?400:500),{error:e instanceof AccountRequestError?e.message:'Zahtjev nije obrađen.'});else res.destroy();}}).listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('TRACTO CRM: '+origin));

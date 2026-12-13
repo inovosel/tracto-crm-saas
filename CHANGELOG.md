@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Neuspješna prijava u pregledniku prikazuje poruku na obrascu i kod pogrešne lozinke zadržava e-mail.
+
 - Superadministrator može proširiti i smanjiti prodajni tim, uključujući
   profile bez računa. Dashboard, izvještaji, dodjele i uvoz koriste
   promjenjiv popis prodavatelja. SQLite i PostgreSQL pri pokretanju

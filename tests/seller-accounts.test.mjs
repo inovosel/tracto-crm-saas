@@ -847,6 +847,30 @@ test('the login and logout screens can load their language controls without expo
   assert.match((await failure.json()).error, /Incorrect email or password/);
 });
 
+test('browser login errors keep the form, escape the email and never reflect the password', async t => {
+  const crm = await isolatedCrm(t);
+  const {url} = await crm.request('/login');
+  const submit = (origin = new URL(url).origin) => fetch(url, {
+    method:'POST', headers:{Origin:origin,Accept:'text/html,application/xhtml+xml'},
+    body:new URLSearchParams({email:'a"><script>@example.test',password:'wrong-secret'}),
+  });
+  const denied = await submit('https://other.example.test');
+  assert.equal(denied.status,403);
+  assert.match(await denied.text(),/id="crm-login-form"/);
+  const failure = await submit();
+  assert.equal(failure.status,401);
+  assert.match(failure.headers.get('content-type'),/^text\/html/);
+  const html = await failure.text();
+  assert.match(html,/role="alert"/);
+  assert.match(html,/Pogrešan e-mail ili lozinka/);
+  assert.match(html,/value="a&quot;&gt;&lt;script&gt;@example.test"/);
+  assert.doesNotMatch(html,/wrong-secret/);
+  for(let i=1;i<10;i++) await (await submit()).text();
+  const limited=await submit();
+  assert.equal(limited.status,429);
+  assert.match(await limited.text(),/10 minuta/);
+});
+
 test('Google sign-in requires explicit account linking and preserves CRM role and session rules', async t => {
   const crm = await isolatedCrm(t, undefined, {
     GOOGLE_OAUTH_CLIENT_ID: 'synthetic-google-client',
