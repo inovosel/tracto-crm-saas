@@ -91,6 +91,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     .run('synthetic-report',actor.id,23,1730000000001,JSON.stringify({kind:'orders',format:'csv',rowCount:3}));
   db.prepare('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)')
     .run('synthetic-import',actor.id,22,1729999999999,'partners',1,2);
+  db.prepare('INSERT INTO activity_reads VALUES(?,?,?)').run(actor.id,'synthetic',2);
   const autoId='e'.repeat(64);
   db.prepare('INSERT INTO catalog_auto_images VALUES(?,?,?,?,?,?,?,1)')
     .run('0010',autoId,'image.png','image/png','YWJj',1730000000000,0);
@@ -145,6 +146,7 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.deepEqual(JSON.parse(psql('SELECT json_agg(a ORDER BY id) FROM tracto.seller_account_audit a')), sourceAudit);
   assert.deepEqual(JSON.parse(psql('SELECT row_to_json(a) FROM tracto.account_session_audit a')), accessEvent);
   assert.equal(psql('SELECT count(*) FROM tracto.sessions'), '0');
+  assert.equal(psql('SELECT occurrences FROM tracto.activity_reads'),'2');
   assert.equal(psql("SELECT checked_at FROM tracto.catalog_media_checks WHERE id='0007'"),'1730000000000');
 
   const checked = migrate(backupFile, '--verify');

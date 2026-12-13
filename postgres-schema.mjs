@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS tracto.crm_import_audit (
   CHECK (added + updated BETWEEN 1 AND 10000)
 );
 CREATE INDEX IF NOT EXISTS crm_import_audit_recent ON tracto.crm_import_audit(occurred_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS tracto.activity_reads (
+  account_id text PRIMARY KEY NOT NULL REFERENCES tracto.users(id) ON DELETE CASCADE,
+  marker text NOT NULL,
+  occurrences integer NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tracto.catalog_media (
   id text PRIMARY KEY,
   sku text NOT NULL,

@@ -74,6 +74,8 @@ function loadBackup(file) {
       sessionQuery.setReadBigInts(true);
       accountSessions = sessionQuery.all();
     }
+    const activityReads = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='activity_reads'").get()
+      ? db.prepare('SELECT account_id,marker,occurrences FROM activity_reads').all() : [];
     const media = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_media'").get()
       ? db.prepare('SELECT id,sku,file_name,mime_type,contents,actor_id,imported_at,position FROM catalog_media').all() : [];
     const mediaChecks = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_media_checks'").get()
@@ -84,7 +86,7 @@ function loadBackup(file) {
       ? db.prepare('SELECT id,reference_date,items,actor_id,imported_at FROM catalog_price_lists').all() : [];
     const profiles = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sales_profiles'").get()
       ? db.prepare('SELECT id,active FROM sales_profiles ORDER BY id').all() : [];
-    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, autoImages, priceLists };
+    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists };
   } finally {
     db.close();
   }
@@ -102,7 +104,7 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, media, mediaChecks, autoImages, priceLists }) {
+function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
     ['sales_profiles', ['id','active'], profiles],
@@ -111,6 +113,7 @@ function migrationTables({ snapshot, users, profiles, audit, exports, imports, a
     ['account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions],
     ['crm_export_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'report'], exports],
     ['crm_import_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'kind', 'added', 'updated'], imports],
+    ['activity_reads', ['account_id','marker','occurrences'], activityReads],
     ['catalog_media', ['id', 'sku', 'file_name', 'mime_type', 'contents', 'actor_id', 'imported_at', 'position'], media],
     ['catalog_media_checks', ['id', 'checked_at'], mediaChecks],
     ['catalog_auto_images', ['sku','id','file_name','mime_type','contents','checked_at','retry_at','from_invoice'], autoImages],

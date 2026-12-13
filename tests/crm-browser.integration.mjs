@@ -840,3 +840,42 @@ test('manual ERP link retains product content and identity through reload', asyn
   await page.selectOption('#crm-catalog-source','local');
   assert.equal(await product.count(),0);
 });
+
+test('activity bell clears on open, survives reload and shows only subsequent activities',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  const stateUrl=origin+'/api/crm/state';
+  const save=async rows=>{
+    const {revision,state}=await (await page.request.get(stateUrl)).json();
+    const response=await page.request.put(stateUrl,{headers:{Origin:origin},
+      data:{revision,state:{...state,tracto_demo_activities:JSON.stringify(rows)}}});
+    assert.equal(response.status(),200);
+    await page.reload();
+    await page.locator('.crm-notifications').waitFor();
+  };
+  const rows=Array.from({length:31},(_,i)=>({text:'Activity '+i,date:'2026-12-14'}));
+  await save(rows);
+  const badge=page.locator('.crm-notifications b');
+  assert.equal(await badge.innerText(),'31');
+  const read=()=>page.waitForResponse(r=>r.url().endsWith('/api/crm/activities/read'));
+  const ack=read();
+  await page.locator('.crm-notifications').click();
+  assert.equal((await ack).status(),200);
+  assert.equal(await badge.count(),0);
+  await page.locator('[data-older-activities]').click();
+  assert.equal(await page.locator('.timeline-item').filter({hasText:'Activity 30'}).count(),1);
+  await page.reload();
+  await page.locator('.crm-notifications').waitFor();
+  assert.equal(await badge.count(),0);
+  await save([rows[0],...rows]);
+  assert.equal(await badge.innerText(),'1');
+  await open(page,'crm/sales');
+  await page.route('**/api/crm/activities/read',route=>route.fulfill({status:503,json:{}}),{times:1});
+  await page.locator('.crm-notifications').click();
+  await page.getByText('Status čitanja nije spremljen. Osvježi stranicu i pokušaj ponovno.',{exact:true}).waitFor();
+  assert.equal(await badge.innerText(),'1');
+  await page.keyboard.press('Escape');
+  const second=read();
+  await page.locator('[data-crm-ui="notifications"]:not(.crm-notifications)').first().click();
+  assert.equal((await second).status(),200);
+  assert.equal(await badge.count(),0);
+});

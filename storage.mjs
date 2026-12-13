@@ -34,6 +34,11 @@ export function createSqliteStorage(database, credentials) {
       CHECK (added + updated BETWEEN 1 AND 10000)
     );
     CREATE INDEX IF NOT EXISTS crm_import_audit_recent ON crm_import_audit(occurred_at DESC,id DESC);
+    CREATE TABLE IF NOT EXISTS activity_reads (
+      account_id text PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      marker text NOT NULL,
+      occurrences integer NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS catalog_media (
       id TEXT PRIMARY KEY NOT NULL,
       sku TEXT NOT NULL,

@@ -97,6 +97,24 @@ function send(res,status,data){res.writeHead(status,{'Content-Type':'application
 function redirect(res,to,headers={}){res.writeHead(303,{Location:to,...headers});res.end();}
 async function body(req,max){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>max)throw Object.assign(Error('Prevelik zahtjev'),{status:413});parts.push(c);}return Buffer.concat(parts).toString();}
 
+function activityList(state){
+  try{
+    const rows=JSON.parse(state.tracto_demo_activities||'[]');
+    return Array.isArray(rows)?rows:[];
+  }catch{return []}
+}
+
+// Legacy activities are newest first and have no IDs. Distinguish identical
+// entries by counting occurrences from the oldest end of the history.
+function readActivityCount(rows,seen){
+  if(!seen)return 0;
+  let remaining=seen.occurrences;
+  for(let i=rows.length-1;i>=0;i--){
+    if(digest(JSON.stringify(rows[i]))===seen.marker&&--remaining===0)return rows.length-i;
+  }
+  return 0;
+}
+
 async function savedCatalogProducts(db) {
   const {state} = await db.get('SELECT state FROM snapshot WHERE id=1');
   const products = JSON.parse(JSON.parse(state).tracto_crm_products_v1 || '[]');
@@ -585,6 +603,25 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    });
    return send(res,result.status,{removed:result.removed});
  }
+ if(p==='/api/crm/activities/read'){
+   if(method!=='POST')return send(res,405,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const {revision,count}=JSON.parse(await body(req,512))||{};
+   if(!Number.isSafeInteger(revision)||!Number.isSafeInteger(count)||count<1)return send(res,400,{});
+   const result=await storage.transaction(async db=>{
+     const row=await db.get('SELECT state FROM snapshot WHERE id=1 AND revision=?',revision);
+     if(!row)return 409;
+     const rows=activityList(JSON.parse(row.state));
+     if(rows.length!==count)return 409;
+     const first=JSON.stringify(rows[0]);
+     const occurrences=rows.reduce((n,item)=>n+Number(JSON.stringify(item)===first),0);
+     await db.run(`INSERT INTO activity_reads(account_id,marker,occurrences) VALUES(?,?,?)
+       ON CONFLICT(account_id) DO UPDATE SET marker=excluded.marker,occurrences=excluded.occurrences`,
+       session.id,digest(first),occurrences);
+     return 200;
+   });
+   return send(res,result,{});
+ }
  if(p==='/api/crm/state'){
    if(method==='GET'){
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
@@ -592,7 +629,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const state=JSON.parse(row.state);
      const catalogMedia=await storage.all(`SELECT ${mediaColumns} FROM catalog_media ${mediaSort}`);
      catalogMedia.push(...await automaticImages(storage));
-     return send(res,200,{autoImages:Boolean(imageWorker),revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
+     const seen=await storage.get('SELECT marker,occurrences FROM activity_reads WHERE account_id=?',session.id);
+     const readActivities=readActivityCount(activityList(state),seen);
+     return send(res,200,{readActivities,autoImages:Boolean(imageWorker),revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
        canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),salesProfiles:await accounts.salesProfiles(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});

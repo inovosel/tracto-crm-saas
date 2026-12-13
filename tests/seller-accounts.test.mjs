@@ -1122,3 +1122,25 @@ test('admin can link, change and release only their own profile without losing p
       ['profile_linked','profile_changed','profile_unlinked']);
   } finally { db.close(); }
 });
+
+test('activity read status is per account and cannot mark unseen revisions as read',async t=>{
+  const crm=await isolatedCrm(t);
+  const admin=await crm.login(adminEmail,adminPassword);
+  const email='reader@example.test';
+  const created=await crm.request('/api/admin/sellers',{cookie:admin,method:'POST',
+    payload:{name:'Reader',email,password:sellerPassword}});
+  assert.equal(created.status,201);
+  const seller=await crm.login(email,sellerPassword);
+  const get=async cookie=>(await crm.request('/api/crm/state',{cookie})).json();
+  const original=await get(admin);
+  const state={...original.state,tracto_demo_activities:JSON.stringify([{text:'First',date:'today'}])};
+  assert.equal((await crm.request('/api/crm/state',{method:'PUT',cookie:admin,payload:{revision:original.revision,state}})).status,200);
+  const revision=original.revision+1;
+  const read=(cookie,rev)=>crm.request('/api/crm/activities/read',{method:'POST',cookie,payload:{revision:rev,count:1}});
+  assert.equal((await read(undefined,revision)).status,401);
+  assert.equal((await read(seller,revision-1)).status,409);
+  assert.equal((await read(seller,revision)).status,200);
+  assert.equal((await get(seller)).readActivities,1);
+  assert.equal((await get(admin)).readActivities,0);
+  assert.equal((await get(admin)).revision,revision);
+});

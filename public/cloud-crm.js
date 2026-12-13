@@ -31,6 +31,14 @@
       window.crmStore.setItem(key,next);
       pendingImports.push({kind,added,updated});
     },
+    async markActivitiesRead(count) {
+      if ((pending||inFlight)&&!await window.crmStore.flush()) return false;
+      const response=await fetch('/api/crm/activities/read',{
+        method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+        body:JSON.stringify({revision,count}),signal:AbortSignal.timeout(10000)
+      });
+      return response.ok;
+    },
     async flush() {
       while (pending || inFlight) {
         if (!await save()) return false;
@@ -324,6 +332,7 @@
       if (!result.ok) throw new Error(bootText('CRM se trenutačno ne može učitati.'));
       const loaded = await result.json();
       ({state,revision}=loaded);
+      window.crmReadActivities=loaded.readActivities||0;
       window.crmIsAdmin=loaded.isAdmin===true;
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
       window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;

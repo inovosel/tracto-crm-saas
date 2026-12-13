@@ -11,6 +11,54 @@
  const language=window.TractoCrmLanguage;
  const accountName=()=>window.crmAccount?.name || language.text('Korisnik');
  const accountRole=()=>window.crmAccount?.role==='super_admin' ? 'Super administrator' : 'Prodavatelj';
+ let readCount=window.crmReadActivities||0;
+ let marking=0;
+ function activityBell(){
+   const unread=Math.max(0,activities.length-readCount);
+   const label=t('Pregled aktivnosti')+(unread?' · '+unread+' '+(language.current()==='en'?'unread':'nepročitanih'):'');
+   return `<button type="button" class="crm-notifications" data-crm-ui="notifications" aria-label="${esc(label)}">${icon('bell')}${unread?`<b aria-hidden="true">${unread>99?'99+':unread}</b>`:''}</button>`;
+ }
+ function refreshBell(){
+   const bell=document.querySelector('.crm-notifications');
+   if(!bell)return;
+   const template=document.createElement('template');
+   template.innerHTML=activityBell();
+   const fresh=template.content.firstElementChild;
+   bell.setAttribute('aria-label',fresh.getAttribute('aria-label'));
+   bell.replaceChildren(...fresh.childNodes);
+ }
+ async function acknowledgeActivities(){
+   const count=activities.length;
+   if(count<=readCount)return;
+   const previous=readCount;
+   const attempt=++marking;
+   readCount=count;
+   // Keep the click target attached for the sales alerts listener.
+   setTimeout(refreshBell,0);
+   try{
+     if(await crmStore.markActivitiesRead(count))return;
+   }catch{}
+   if(attempt!==marking)return;
+   readCount=previous;
+   refreshBell();
+   window.TractoNotifications.show(language.current()==='en'?
+     'Could not save read status. Refresh the page and try again.':
+     'Status čitanja nije spremljen. Osvježi stranicu i pokušaj ponovno.','error');
+ }
+ function showActivities(){
+   const rows=activities.slice();
+   const entries=start=>rows.slice(start,start+30).map(x=>`<div class="timeline-item">${esc(x.text)}<small>${esc(x.date)}</small></div>`).join('');
+   const more=rows.length>30?`<button type="button" class="btn soft" data-older-activities>${language.current()==='en'?'Show older activities':'Prikaži starije aktivnosti'}</button>`:'';
+   openOverlay(t('Pregled aktivnosti'),rows.length?entries(0)+more:ui`<p class="empty">Još nema spremljenih aktivnosti. Zabilježite poziv ili izradite probnu narudžbu.</p>`);
+   const button=document.querySelector('[data-older-activities]');
+   let offset=30;
+   button?.addEventListener('click',()=>{
+     button.insertAdjacentHTML('beforebegin',entries(offset));
+     offset+=30;
+     if(offset>=rows.length)button.remove();
+   });
+   void acknowledgeActivities();
+ }
  function navigation(route) {
   const profile=window.crmAccount?.salesProfileId;
   const day=profile ? 'crm/sales/'+encodeURIComponent(profile) : '';
@@ -86,7 +134,7 @@
       <button type="button" class="crm-global-search-trigger" data-crm-global-search-open
         aria-haspopup="dialog" aria-controls="crm-global-search" aria-keyshortcuts="Control+K Meta+K">
         ${icon('search')}${language.span('Pretraži CRM')}<kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
-      </button><div class="crm-toolbar"><label class="sr-only" for="crm-region">${language.span('Regija nadzorne ploče')}</label><select id="crm-region" ${language.attr('aria-label','Županija / regija')} ${(route.startsWith('crm/sales')||['crm/leads','crm/clients','crm/calls','crm/directory','crm/contacts','crm/branches','crm/activities','crm/calendar'].includes(route))?'':'hidden'}><option value="all" data-crm-text="Sve županije i regije">${language.text('Sve županije i regije')}</option>${TractoRegions.options(region)}</select><span class="crm-date">${icon('calendar')} ${new Intl.DateTimeFormat('hr-HR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}</span><button class="crm-notifications" data-crm-ui="notifications" ${language.attr('aria-label','Pregled aktivnosti')}>${icon('bell')}${activities.length?ui`<b>${Math.min(activities.length,99)}</b>`:''}</button><button type="button" class="crm-profile" data-crm-ui="profile" ${language.attr('aria-label','Korisnički račun')}><span class="avatar" aria-hidden="true">${esc(accountName().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase())}</span><span><strong>${esc(accountName())}</strong><small>${language.span(accountRole())}</small></span><span>⌄</span></button></div></header>
+      </button><div class="crm-toolbar"><label class="sr-only" for="crm-region">${language.span('Regija nadzorne ploče')}</label><select id="crm-region" ${language.attr('aria-label','Županija / regija')} ${(route.startsWith('crm/sales')||['crm/leads','crm/clients','crm/calls','crm/directory','crm/contacts','crm/branches','crm/activities','crm/calendar'].includes(route))?'':'hidden'}><option value="all" data-crm-text="Sve županije i regije">${language.text('Sve županije i regije')}</option>${TractoRegions.options(region)}</select><span class="crm-date">${icon('calendar')} ${new Intl.DateTimeFormat('hr-HR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}</span>${activityBell()}<button type="button" class="crm-profile" data-crm-ui="profile" ${language.attr('aria-label','Korisnički račun')}><span class="avatar" aria-hidden="true">${esc(accountName().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase())}</span><span><strong>${esc(accountName())}</strong><small>${language.span(accountRole())}</small></span><span>⌄</span></button></div></header>
     <main id="crm-main" class="crmcontent" tabindex="-1">${content}</main>
   </div>
  </div>`;
@@ -309,7 +357,7 @@
  }
  document.addEventListener('change',e=>{if(e.target.id==='crm-region'){region=e.target.value;window.crmRegionFilter=region;render()}if(e.target.matches('#crm-dashboard-filter select')){priority=e.target.value;query=$('#crm-dashboard-filter input').value;render()}});
  document.addEventListener('submit',e=>{if(e.target.id!=='crm-dashboard-filter')return;e.preventDefault();const data=new FormData(e.target);query=data.get('q');priority=data.get('priority');render()});
- document.addEventListener('click',e=>{const cp=e.target.closest('[data-contact-priority]');if(cp){contactPriority=contactPriority===cp.dataset.contactPriority?'all':cp.dataset.contactPriority;render()}const r=e.target.closest('[data-crm-region]'),a=e.target.closest('[data-crm-ui]');if(r){region=r.dataset.crmRegion;window.crmRegionFilter=region;render()}if(a?.dataset.crmUi==='notifications')openOverlay(t('Aktivnosti u probnom CRM-u'),activities.length?activities.slice(0,30).map(x=>ui`<div class="timeline-item">${esc(x.text)}<small>${esc(x.date)}</small></div>`).join(''):ui`<p class="empty">Još nema spremljenih aktivnosti. Zabilježite poziv ili izradite probnu narudžbu.</p>`);if(a?.dataset.crmUi==='profile')openOverlay(t('Korisnički račun'),ui`<p><strong>${esc(accountName())}</strong></p><p class="note">${accountRole()}</p>${salesProfileLink()}<a class="btn soft full" href="#crm/settings">Otvori postavke</a>${window.TractoExports?.accountActions()||''}${accountBuildInfo()}<a class="btn soft full" href="/logout?return_to=%2Flogin" target="_top">Odjava</a>`)});
+ document.addEventListener('click',e=>{const cp=e.target.closest('[data-contact-priority]');if(cp){contactPriority=contactPriority===cp.dataset.contactPriority?'all':cp.dataset.contactPriority;render()}const r=e.target.closest('[data-crm-region]'),a=e.target.closest('[data-crm-ui]');if(r){region=r.dataset.crmRegion;window.crmRegionFilter=region;render()}if(a?.dataset.crmUi==='notifications')showActivities();if(a?.dataset.crmUi==='profile')openOverlay(t('Korisnički račun'),ui`<p><strong>${esc(accountName())}</strong></p><p class="note">${accountRole()}</p>${salesProfileLink()}<a class="btn soft full" href="#crm/settings">Otvori postavke</a>${window.TractoExports?.accountActions()||''}${accountBuildInfo()}<a class="btn soft full" href="/logout?return_to=%2Flogin" target="_top">Odjava</a>`)});
  document.addEventListener('click',event=>{const button=event.target.closest('[data-open-segment-base]');if(!button)return;const context=segmentContexts.get(button.dataset.openSegmentBase);if(!context)return;const seller=context.seller||{id:'all',name:'Svi prodavatelji'};const panel=document.getElementById('crm-wide-segment-base');if(!panel)return;const opening=panel.hidden;if(opening){panel.innerHTML=ui`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn soft small" data-open-segment-base="${esc(button.dataset.openSegmentBase)}">Zatvori bazu segmenata</button></div>${window.crmSellerSegmentPanel?.(seller,context.list)||ui`<p>Baza trenutačno nije dostupna.</p>`}`;}panel.hidden=!opening;document.querySelectorAll('.crm-donut-layout').forEach(layout=>{const toggle=layout.closest('section')?.querySelector('[data-open-segment-base]');if(toggle)toggle.setAttribute('aria-expanded',String(opening))});if(opening)panel.scrollIntoView({behavior:'smooth',block:'start'});else document.querySelector('.crm-donut-layout')?.closest('section')?.scrollIntoView({behavior:'smooth',block:'center'})});
  crmRequestRender();
 })();
