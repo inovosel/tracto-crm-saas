@@ -10,6 +10,16 @@
     return {last:last==null?null:iso(last),average,next:average?iso(last+average*ms):null,count:dates.length};
   }
 
+  function reorderStatus(item,today,cadence) {
+    if (cadence==='seasonal') return 'seasonal';
+    if (!item.next || !(item.average>0)) return 'unknown';
+    const remaining=(Date.parse(item.next)-Date.parse(today))/ms;
+    if (!Number.isFinite(remaining)) return 'unknown';
+    const warningDays=Math.min(7,Math.ceil(item.average/5));
+    if (remaining<0) return 'late';
+    return remaining<=warningDays?'soon':'covered';
+  }
+
   function analyze(entries,journal,today,lookup) {
     const year=today.slice(0,4);
     const months=Array(12).fill(0);
@@ -60,5 +70,5 @@
     return {months,total:months.reduce((a,b)=>a+b),products,groups:[...groups].sort((a,b)=>b[1]-a[1]),
       cycle:cycle(entries.filter(x=>iso(x.day)<=today).map(x=>x.day)),finance};
   }
-  window.TractoCustomerInsights={analyze,cycle};
+  window.TractoCustomerInsights={analyze,cycle,reorderStatus};
 })();

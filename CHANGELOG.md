@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Semafor u Ponavljanju kupnje označava procjenu zaliha po artiklu, skoru narudžbu ili kašnjenje. Sezonske kupnje i artikli bez dovoljno povijesti imaju neutralnu oznaku.
+
 - U odjeljku Ponavljanje kupnje uz naziv artikla prikazuje se fotografija iz kataloga ili ikona ako slika nedostaje.
 
 - Kartica kupca okuplja prodajni pregled, uređivanje i dodjelu, povijest kupnji i procjene, dokumente, zadatke i sastanke, uzorke, reklamacije, konkurenciju i plan razvoja.

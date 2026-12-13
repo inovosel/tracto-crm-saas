@@ -53,3 +53,16 @@ test('purchase estimates count distinct dates and missing costs do not imply zer
   assert.equal(finance.result,2500);
   assert.equal(finance.margin,0.4);
 });
+
+test('reorder signals follow individual cycles, including due day and seasonal exceptions',()=>{
+  const {reorderStatus}=window.TractoCustomerInsights;
+  const item={average:10,next:'2026-03-02'};
+  assert.equal(reorderStatus(item,'2026-02-27'),'covered');
+  assert.equal(reorderStatus(item,'2026-02-28'),'soon');
+  assert.equal(reorderStatus(item,'2026-03-02'),'soon');
+  assert.equal(reorderStatus(item,'2026-03-03'),'late');
+  assert.equal(reorderStatus(item,'2026-03-03','seasonal'),'seasonal');
+  assert.equal(reorderStatus({next:null,average:null},'2026-03-03'),'unknown');
+  assert.equal(reorderStatus({...item,average:90},'2026-02-22'),'covered');
+  assert.equal(reorderStatus({...item,average:90},'2026-02-23'),'soon');
+});

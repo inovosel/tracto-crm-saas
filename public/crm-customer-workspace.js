@@ -147,13 +147,27 @@
   },true);
 
   function purchases(r,data,billed) {
+    const now=today();
+    const labels={
+      covered:tr('Dovoljno zaliha','Stock likely sufficient'),
+      soon:tr('Uskoro','Due soon'),
+      late:tr('Kasni','Overdue'),
+      seasonal:tr('Sezonski','Seasonal'),
+      unknown:tr('Bez procjene','No estimate')
+    };
+    function signal(item) {
+      const state=TractoCustomerInsights.reorderStatus(item,now,r.purchaseCadence);
+      const estimate=state==='seasonal'||state==='unknown'?'—':date(item.next);
+      return `<span><span class="cx-signal" data-reorder="${state}">${labels[state]}</span>
+        <small>${estimate}</small></span>`;
+    }
     const items=data.products.map(x=>`<details class="cx-item"><summary><span class="cx-product">${thumbnail(x)}<span>${esc(x.name)}<small>${esc([x.sku,x.category].filter(Boolean).join(' · '))}</small></span></span>
       <span>${days(x.average)}<small>${tr('Prosječni ciklus','Average cycle')}</small></span>
-      <span>${forecast(r,x)}<small>${tr('Procjena ponavljanja','Next estimate')}</small></span></summary>
+      ${signal(x)}</summary>
       ${table([t('Datum'),billed?tr('Račun','Invoice'):t('Narudžba'),t('Količina'),tr('Jedinična cijena','Unit price')],x.history.map(line=>[date(line.date),esc(line.order),number(line.qty)+' '+esc(line.unit),money(line.price)]))}</details>`).join('');
     return block(tr('Ponavljanje kupnje','Repeat purchases'),stats(metric(billed?tr('Zadnji račun','Last invoice'):tr('Zadnja narudžba','Last order'),date(data.cycle.last)),
       metric(tr('Prosječni ciklus','Average cycle'),days(data.cycle.average)),metric(tr('Procjena sljedeće narudžbe','Next order estimate'),forecast(r,data.cycle)))+
-      note(tr('Procjena koristi prosječni razmak između različitih datuma kupnje. Potrebna su barem dva datuma. Otvori artikl za cijene i količine.','Estimates use the average gap between distinct purchase dates. At least two dates are required. Open an item for prices and quantities.'))+items)+
+      note(tr('Semafor procjenjuje zalihe prema ritmu kupnje od najmanje dva različita datuma. Žuto označava zadnjih 20 % ciklusa (najviše 7 dana), crveno da je očekivani datum prošao. Otvori artikl za cijene i količine.','Stock is estimated from at least two purchase dates. Yellow marks the final 20% of the cycle (up to 7 days). Red means the expected date has passed. Open an item for prices and quantities.'))+items)+
       block(tr('Kupnje po kategorijama','Purchases by category'),table([t('Kategorija'),tr('Vrijednost stavki','Line value')],data.groups.map(([group,total])=>[esc(group||tr('Bez kategorije','Unclassified')),currency(total)])));
   }
   function overview(r,data,list,billed) {

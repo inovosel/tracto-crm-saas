@@ -748,6 +748,7 @@ test('Customer workspace keeps ownership, activities, costs and quality records 
     await page.locator('[data-cx-select]').selectOption(key);
     await page.locator('#cx-'+key).getByText(label).first().waitFor();
     if (key==='purchases') {
+      await page.locator('.cx-item [data-reorder=unknown]').first().waitFor();
       const photo=page.locator('.cx-thumb img').first();
       await photo.scrollIntoViewIfNeeded();
       await photo.evaluate(img=>img.decode());

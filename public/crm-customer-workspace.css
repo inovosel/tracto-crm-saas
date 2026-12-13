@@ -82,3 +82,9 @@
 .cx-thumb {position:relative;display:grid;place-items:center;flex:none;width:46px;height:46px;overflow:hidden;border:1px solid #dfe7ed;border-radius:8px;color:#75899b;background:#f4f7fa}
 .cx-thumb .icon {width:21px;height:21px}
 .cx-thumb img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:white;padding:2px}
+.cx-signal {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 8px;border-radius:6px;background:#edf1f5;color:#46596d;font-size:12px;line-height:1.3}
+.cx-signal::before {content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--signal,#74869a)}
+.cx-signal[data-reorder=covered] {--signal:#138049;background:#e4f6ec;color:#115e38}
+.cx-signal[data-reorder=soon] {--signal:#d59c00;background:#fff3c2;color:#705000}
+.cx-signal[data-reorder=late] {--signal:#ce3131;background:#ffebeb;color:#992424}
+.cx-signal+small {margin-top:4px;font-variant-numeric:tabular-nums}
