@@ -112,6 +112,7 @@
     'Katalog iz e-računa nije dohvaćen.': 'The e-računi catalog could not be loaded.',
     'Dohvat kataloga je u tijeku. Pokušaj ponovno.': 'Catalog loading is in progress. Try again.',
     'Pregledaj artikle iz e-računa i potvrdi uvoz.': 'Review the e-računi products and confirm the import.',
+    'Zamijeni i ručno uređene poslovne podatke': 'Also replace manually edited business fields',
     'Zamijeni postojeća polja kataloga': 'Overwrite existing catalog fields',
     'Primijeni grossPrice na CRM cijenu bez PDV-a': 'Apply grossPrice to the CRM price excluding VAT',
     'Provjeri da grossPrice odgovara tvojoj cijeni bez PDV-a. Primjenjuju se samo valjani iznosi u EUR. Ostala polja artikla se i dalje uvoze.': 'Check that grossPrice matches your price excluding VAT. Only valid EUR amounts are applied. Other product fields are still imported.',

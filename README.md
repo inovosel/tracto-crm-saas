@@ -198,10 +198,26 @@ zapisa. Potvrđeni uvoz bilježi se u povijesti uvoza.
 Uz postavljene API vjerodajnice superadministrator može otvoriti
 **Proizvodi → Upravljanje katalogom → Dohvati iz e-računa**.
 CRM poziva `ProductList` bez filtera i prikazuje pregled prije potvrde.
-Artikle povezuje prema šifri, zadržava vodeće nule i u istom uvozu
-bilježi dodane i ažurirane artikle. Novi ERP artikli pojavljuju se u
-skupini **Bez programa**. U detaljima artikla dostupna su sva polja
-iz odgovora `ProductList`.
+Osvježavanje se pokreće ručno. Podatke sprema tek **Potvrdi uvoz valjanih
+redaka** i to za sve stranice pregleda, uključujući retke izvan filtra.
+
+- CRM traži postojeću vezu prema `documentID`, zatim šifru s očuvanim
+  vodećim nulama i na kraju jednoznačan EAN s valjanom kontrolnom znamenkom.
+  Dvosmislene retke preskače. Pod **Uredi vezu** možeš povezati slobodnu
+  varijantu drugačije šifre ili preskočiti redak. Stara šifra ostaje dostupna
+  za pretraživanje i povezivanje povijesnih računa s proizvodom.
+- e-računi daju šifru, naziv, brend, jedinicu mjere i ostala dostupna ERP
+  polja, uključujući nabavnu cijenu. Ručne izmjene poslovnih podataka
+  zaštićene su prema zadanim postavkama. Lokalni ID, slike, opisi i
+  kategorije ostaju sačuvani. Ako ERP artikl već postoji zasebno, **Uredi vezu**
+  omogućuje kopiranje sadržaja sa slobodnog artikla uz očuvanje izvornika.
+- Novi artikli bez veze ulaze u skupinu **Bez programa**. Stari artikli
+  ostaju dostupni. Filtar izvora razdvaja povezane i nepovezane varijante.
+- `WarehouseGetArticleStockQuantity` dohvaća zajedničku zalihu svih skladišta.
+  Ako dohvat ne uspije, ostaje prethodno stanje. Ako u primljenom popisu
+  nema šifre, količina je nepoznata. Vrijeme uz zalihu označava kad je
+  prikazana vrijednost spremljena. Semafor kupca i dalje procjenjuje ciklus
+  kupnje na temelju njegove povijesti.
 
 Polje `grossPrice` ostaje u ERP podacima. Nakon što potvrdiš da odgovara
 tvojoj cijeni bez PDV-a, u pregledu možeš odabrati njegovu primjenu na CRM

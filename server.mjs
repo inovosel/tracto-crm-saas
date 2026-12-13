@@ -5,7 +5,7 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniInvoices, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { createERacuniStock, createERacuniInvoices, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 import { demoStatus, removeDemoData } from './demo-data.mjs';
@@ -18,6 +18,7 @@ const accounts = createAccounts(storage);
 const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
+const readERacuniStock = createERacuniStock(process.env);
 const readERacuniCatalog = createERacuniCatalog(process.env);
 const readInvoices = createERacuniInvoices(process.env);
 const readERacuniPartners = createERacuniPartners(process.env);
@@ -399,7 +400,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
    if(method!=='POST')return send(res,405,{});
    const {status,result,products}=await readERacuniCatalog();
-   return send(res,status,{result,products});
+   const stock=status===200 ? await readERacuniStock() : null;
+   return send(res,status,{result,products,stock});
  }
  if(p==='/api/crm/customer-invoices'){
    if(method!=='POST')return send(res,405,{});

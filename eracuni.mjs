@@ -620,3 +620,37 @@ export function createERacuniInvoices(env,fetchImpl=globalThis.fetch) {
     return request;
   };
 }
+
+export function createERacuniStock(env,fetchImpl=globalThis.fetch) {
+  const config=readConfiguration(env,credentialNames);
+  return async ()=>{
+    if (!config) return null;
+    const [username,secretKey,token]=config;
+    try {
+      const response=await fetchImpl(endpoint,{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({username,secretKey,token,method:'WarehouseGetArticleStockQuantity',
+          parameters:{queryType:'cumulativeForAllWarehouses'}})
+      });
+      if (!response.ok) return null;
+      let size=0;
+      const chunks=[];
+      for await (const chunk of response.body) {
+        size+=chunk.length;
+        if(size>catalogLimit) return null;
+        chunks.push(chunk);
+      }
+      const payload=JSON.parse(Buffer.concat(chunks).toString()).response;
+      if(payload?.status!=='ok'||!Array.isArray(payload.result)||payload.result.length>=maxProducts) return null;
+      const quantities=new Map();
+      for (const {StockQuantityInfo:item} of payload.result) {
+        const sku=item?.productCode?.trim().toUpperCase();
+        if (!isApiValue(sku)||quantities.has(sku)||!(/^-?\d+(\.\d+)?$/).test(String(item.quantityOnStock))||
+            !Number.isFinite(Number(item.quantityOnStock))) return null;
+        quantities.set(sku,Number(item.quantityOnStock));
+      }
+      return {at:new Date().toISOString(),quantities:[...quantities]};
+    } catch { return null; }
+  };
+}

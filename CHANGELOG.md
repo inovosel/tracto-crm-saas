@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Katalog koristi e-račune kao primarni izvor poslovnih podataka i ukupne zalihe. Pregled prije potvrde omogućuje pretraživanje, ručno povezivanje varijanti i zaštitu ručnih izmjena. Zadržani su lokalne fotografije, opisi, kategorije i veze s ranijim šiframa.
+
 - Semafor uz broj dana u stupcu Prosječni ciklus označava procjenu zaliha po artiklu, skoru narudžbu ili kašnjenje. Sezonske kupnje i artikli bez dovoljno povijesti imaju neutralnu oznaku.
 
 - U odjeljku Ponavljanje kupnje uz naziv artikla prikazuje se fotografija iz kataloga ili ikona ako slika nedostaje.

@@ -25,16 +25,23 @@ function crmCatalogTaxonomyLabel(label) {
   return crmCatalogEnglish() ? crmCatalogTaxonomy.get(label) ?? label : label;
 }
 
-const crmCatalogInitial = { category:'all', q:'', brand:'all', subcategory:'all', page:1 };
+const crmCatalogInitial = { source:'all', category:'all', q:'', brand:'all', subcategory:'all', page:1 };
 const crmCatalogState = { ...crmCatalogInitial };
 const crmCatalogPageSize = 20;
 const crmCatalogSearchDelay = 250;
 let crmCatalogSearchTimer;
 let crmCatalogManagementOpen = false;
 
+function catalogSourceRows() {
+  const hasErp=p=>p.erp?.length||p.variants?.some(v=>v.erp?.length);
+  if(crmCatalogState.source==='all')return [...products.filter(hasErp),...products.filter(p=>!hasErp(p))];
+  return [...catalogIndex.values()].filter(p=>Boolean(p.erp?.length)===(crmCatalogState.source==='erp'))
+    .map(p=>({...p,variants:[]}));
+}
 function crmCatalogResults() {
   const {category,q,brand,subcategory} = crmCatalogState;
-  const pool = products.filter(product=>category==='all'||product.cat===category);
+  const sourceRows=catalogSourceRows();
+  const pool = sourceRows.filter(product=>category==='all'||product.cat===category);
   const brands = [...new Set(pool.map(product=>product.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const subcategories = [...new Set(pool.map(product=>product.subcategory).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const query = q.trim().toLowerCase();
@@ -46,8 +53,8 @@ function crmCatalogResults() {
   const pages = Math.max(1,Math.ceil(matches.length/crmCatalogPageSize));
   const page = Math.min(crmCatalogState.page,pages);
   const count = crmCatalogEnglish()
-    ? `${matches.length} of ${products.length} ${products.length===1?'product':'products'}`
-    : `${matches.length} proizvoda od ${products.length}`;
+    ? `${matches.length} of ${sourceRows.length} ${products.length===1?'product':'products'}`
+    : `${matches.length} proizvoda od ${sourceRows.length}`;
   return {
     brands, subcategories, page, pages, matches,
     status:count+(pages>1?` · ${crmCatalogPagination(page,pages)}`: ''),
@@ -67,6 +74,7 @@ function renderCrmCatalog() {
   const {category,q,brand,subcategory} = crmCatalogState;
   const results = crmCatalogResults();
   crmCatalogState.page = results.page;
+  const sourceRows=catalogSourceRows();
   const categoryButton = (id,name,count) =>
     crmCatalogHtml`<button type="button" class="filter ${category===id?'active':''}" data-crm-catalog-category="${esc(id)}" aria-pressed="${category===id}">${esc(crmCatalogText(name))}${count==null?'':crmCatalogHtml` <small>${count}</small>`}</button>`;
 
@@ -85,10 +93,18 @@ function renderCrmCatalog() {
           <label for="crm-catalog-subcategory">Podkategorija</label>
           <select id="crm-catalog-subcategory" name="subcategory">${crmCatalogOptions('Sve podkategorije',results.subcategories,subcategory,crmCatalogTaxonomyLabel)}</select>
         </div>
+        <div class="crm-catalog-field">
+          <label for="crm-catalog-source">${crmCatalogEnglish()?'Source':'Izvor artikala'}</label>
+          <select id="crm-catalog-source" name="source">
+            <option value="all">${crmCatalogEnglish()?'All products':'Svi proizvodi'}</option>
+            <option value="erp" ${crmCatalogState.source==='erp'?'selected':''}>${crmCatalogEnglish()?'Linked to e-računi':'Povezani s e-računima'}</option>
+            <option value="local" ${crmCatalogState.source==='local'?'selected':''}>${crmCatalogEnglish()?'Not linked':'Nepovezani'}</option>
+          </select>
+        </div>
       </form>
       <div class="filters" role="group" aria-label="Kategorije proizvoda">
         ${categoryButton('all','Svi proizvodi')}
-        ${catalogCategories().map(entry=>categoryButton(entry.id,entry.name,products.filter(product=>product.cat===entry.id).length)).join('')}
+        ${catalogCategories().map(entry=>categoryButton(entry.id,entry.name,sourceRows.filter(product=>product.cat===entry.id).length)).join('')}
       </div>
     </div>
     ${window.crmIsAdmin?crmCatalogHtml`<details class="card crm-catalog-management" ${crmCatalogManagementOpen?'open':''}>
@@ -113,10 +129,15 @@ function updateCrmCatalog(root, refreshOptions) {
   const results = crmCatalogResults();
   crmCatalogState.page = results.page;
   if(refreshOptions) {
-    const {brand,subcategory} = root.querySelector('form').elements;
+    const {brand,subcategory,source} = root.querySelector('form').elements;
+    source.value=crmCatalogState.source;
+    const sourceRows=catalogSourceRows();
     brand.innerHTML = crmCatalogOptions('Svi brendovi',results.brands,crmCatalogState.brand);
     subcategory.innerHTML = crmCatalogOptions('Sve podkategorije',results.subcategories,crmCatalogState.subcategory,crmCatalogTaxonomyLabel);
     for(const button of root.querySelectorAll('[data-crm-catalog-category]')) {
+      const key=button.dataset.crmCatalogCategory;
+      const count=button.querySelector('small');
+      if(count)count.textContent=key==='all'?sourceRows.length:sourceRows.filter(p=>p.cat===key).length;
       const selected = button.dataset.crmCatalogCategory===crmCatalogState.category;
       button.classList.toggle('active',selected);
       button.setAttribute('aria-pressed',String(selected));
@@ -132,7 +153,12 @@ function updateCrmCatalog(root, refreshOptions) {
 
 function applyCrmCatalogFilters(form) {
   cancelCrmCatalogSearch();
-  const {q,brand,subcategory} = form.elements;
+  const {q,brand,subcategory,source} = form.elements;
+  if(source.value!==crmCatalogState.source){
+    Object.assign(crmCatalogState,{source:source.value,q:q.value,brand:'all',subcategory:'all',page:1});
+    updateCrmCatalog(form.closest('.crm-catalog'),true);
+    return;
+  }
   Object.assign(crmCatalogState,{q:q.value,brand:brand.value,subcategory:subcategory.value,page:1});
   updateCrmCatalog(form.closest('.crm-catalog'),false);
 }

@@ -151,3 +151,74 @@ test('an unconfirmed import retains the preview and retry does not queue another
   assert.equal(accepted[0].added, 1);
   assert.equal(accepted[0].updated, 2);
 });
+
+const erpFields=values=>Object.entries(values).map(([name,value])=>({name,value}));
+
+test('ERP sync keeps catalogue content and CRM identity, tracks stock and respects manual overrides',()=>{
+  const {syncPlan}=load('crm-product-import.js').TractoProductImport;
+  const local={id:3,sku:'004',name:'Old',brand:'Old',price:13,img:'web.webp',description:'Original',cat:'parts',subcategory:'Pumps'};
+  const erp=erpFields({documentID:'A',productCode:'004',name:'New',brand:'Brand',unit:'kom',description:'ERP',grossPrice:'15.09',currency:'EUR',purchasePrice:'9'});
+  const opts={prices:true,stock:{at:'2026-12-13',quantities:[['004',0]]}};
+  const [first]=syncPlan([erp],[local],opts);
+  assert.equal(first.target,local);
+  assert.equal(first.via,'SKU');
+  const result={...local,...first.changes};
+  for(const field of ['img','description','cat','subcategory','id'])assert.equal(result[field],local[field]);
+  assert.equal(result.name,'New');
+  assert.equal(result.price,15.09);
+  assert.equal(result.erpStock,0);
+  assert.equal(syncPlan([erp],[result],opts)[0].action,'Bez promjene');
+  const edited={...result,price:8,name:'Custom'};
+  const [again]=syncPlan([erp],[edited],opts);
+  assert.equal(again.changes.name,undefined);
+  assert.equal(again.changes.price,undefined);
+  assert.equal(syncPlan([erp],[edited],{...opts,replaceManual:true})[0].changes.price,15.09);
+  const [renamed]=syncPlan([erpFields({documentID:'A',productCode:'099',name:'Renamed'})],[result]);
+  assert.equal(renamed.via,'ID');
+  assert.equal(renamed.changes.sku,'099');
+  assert.equal(renamed.changes.previousSkus[0],'004');
+});
+
+test('ERP matching uses valid GTINs and prevents ambiguous or competing links',()=>{
+  const {syncPlan}=load('crm-product-import.js').TractoProductImport;
+  const web={id:9,sku:'OLD',ean:'4006381333931',img:'original.jpg'};
+  const a=erpFields({productCode:'NEW',barCode:web.ean,name:'ERP'});
+  const b=erpFields({productCode:'B',name:'B'});
+  assert.equal(syncPlan([a],[web])[0].via,'EAN');
+  assert.equal(syncPlan([a],[{...web,ean:'4006381333932'}])[0].action,'Dodaj');
+  const candidate={...web,id:12,sku:'NEXT'};
+  assert.equal(syncPlan([a],[web,candidate])[0].action,'Preskoči');
+  assert.equal(syncPlan([a],[web,candidate],{links:new Map([[0,'9']])})[0].target.id,9);
+  assert.ok(syncPlan([a,b],[web],{links:new Map([[1,'9']])}).every(x=>x.action==='Preskoči'));
+  assert.ok(syncPlan([a,a],[web]).every(x=>x.action==='Preskoči'));
+  const erp={id:55,sku:'B',erp:b};
+  const [copy]=syncPlan([b],[web,erp],{links:new Map([[0,'9']])});
+  assert.equal(copy.target.id,55);
+  assert.equal(copy.changes.img,'original.jpg');
+  assert.equal(copy.changes.catalogEnrichmentId,9);
+});
+
+test('linking a variant never replaces the parent or assigns ERP metadata to siblings',()=>{
+  const parent={id:1,sku:'ABC',img:'web.jpg',variants:[{id:1,sku:'ABC'},{id:2,sku:'ABC'},{id:3,sku:'C'}]};
+  const patches=[{id:2,sku:'ABC',erp:erpFields({productCode:'ABC'}),name:'Variant'}];
+  const ctx=load('crm-product-import.js',{baseProducts:[parent],readStore:()=>patches});
+  assert.equal(parent.id,1);
+  assert.equal(ctx.catalogIndex.get(2).img,'web.jpg');
+  assert.equal(ctx.catalogIndex.get(2).name,'Variant');
+  patches.push({id:1,sku:'AAA',erp:erpFields({productCode:'AAA'}),erpStock:5});
+  ctx.TractoProductImport.apply();
+  assert.equal(ctx.catalogIndex.get(3).erp,undefined);
+  assert.equal(ctx.catalogIndex.get(3).erpStock,undefined);
+});
+
+test('explicitly resolved duplicate codes stay linked by ERP ID without taking over a different SKU',()=>{
+  const {syncPlan}=load('crm-product-import.js').TractoProductImport;
+  const erp=erpFields({documentID:'123',productCode:'AA',name:'ERP'});
+  const catalog=[{id:1,sku:'AA'},{id:2,sku:'AA'},{id:3,sku:'BB'}];
+  assert.equal(syncPlan([erp],catalog)[0].action,'Preskoči');
+  const [picked]=syncPlan([erp],catalog,{links:new Map([[0,'2']])});
+  Object.assign(catalog[1],picked.changes);
+  assert.equal(syncPlan([erp],catalog)[0].action,'Bez promjene');
+  const renamed=erpFields({documentID:'123',productCode:'BB',name:'ERP'});
+  assert.equal(syncPlan([renamed],catalog)[0].action,'Preskoči');
+});

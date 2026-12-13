@@ -768,3 +768,40 @@ test('Customer workspace keeps ownership, activities, costs and quality records 
   await open(page,'crm/calls');
   await page.getByText('Ponovno nazovi').first().waitFor();
 });
+
+test('manual ERP link retains product content and identity through reload', async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  const fields=Object.entries({documentID:'123456789',productCode:'ERP-TRY',name:'Test ERP',currency:'EUR',purchasePrice:'2'})
+    .map(([name,value])=>({name,value}));
+  await page.route('**/api/admin/e-racuni/catalog',route=>route.fulfill({json:{
+    result:'ready',products:[fields],stock:{at:'2026-12-13T00:00:00Z',quantities:[['ERP-TRY',5]]}
+  }}));
+  await open(page,'crm/products');
+  const content=()=>page.evaluate(()=>{
+    const {id,img,cat,description}=findProduct(38902);
+    return {id,img,cat,description};
+  });
+  const before=await content();
+  await page.getByText('Upravljanje katalogom',{exact:true}).click();
+  await page.locator('[data-product-import-eracuni]').click();
+  await page.locator('[data-sync-edit="0"]').click();
+  await page.locator('[data-sync-search]').fill('TLAMGC11');
+  await page.locator('[data-link="38902"]').click();
+  await page.locator('[data-product-import-commit]').click();
+  await page.getByText('Uvezeno: 0 novih, 1 ažuriranih artikala.',{exact:true}).waitFor();
+  await page.reload();
+  await page.waitForFunction(()=>typeof findProduct==='function'&&findProduct(38902)?.sku==='ERP-TRY');
+  assert.deepEqual(await content(),before);
+  assert.equal(await page.evaluate(()=>findProduct(38902).erpStock),5);
+  assert.deepEqual(await page.evaluate(()=>findProduct(38902).previousSkus),['TLAMGC11']);
+  await page.selectOption('#crm-catalog-source','erp');
+  await page.fill('#crm-catalog-query','TLAMGC11');
+  const product=page.locator('.product').filter({hasText:'Test ERP'});
+  await product.locator('.product-open').first().click();
+  const dialog=page.getByRole('dialog',{name:'Detalji proizvoda'});
+  assert.match(await dialog.innerText(),/Zaliha 5/);
+  assert.doesNotMatch(await dialog.innerText(),/Javna snimka/);
+  await page.keyboard.press('Escape');
+  await page.selectOption('#crm-catalog-source','local');
+  assert.equal(await product.count(),0);
+});

@@ -228,6 +228,10 @@
       order:{id:x.title,items:x.items||[]}})):crm;
     const bySku=new Map();
     if (billed) for(const product of catalogIndex.values()) {
+      for(const old of product.previousSkus||[]){
+        const key=String(old).trim().toUpperCase();
+        if(!bySku.has(key))bySku.set(key,product);
+      }
       if(product.sku) bySku.set(String(product.sku).trim().toUpperCase(),product);
     }
     const data=TractoCustomerInsights.analyze(entries,bills,today(),billed?(_,sku)=>bySku.get(sku.trim().toUpperCase()):findProduct);

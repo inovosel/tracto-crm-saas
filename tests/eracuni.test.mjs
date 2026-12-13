@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList } from '../eracuni.mjs';
+import { createERacuniStock, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList } from '../eracuni.mjs';
 
 const config = {
   ERACUNI_API_USERNAME: 'synthetic&user',
@@ -226,4 +226,20 @@ test('ProductList rejects malformed catalogs without returning a partial import'
     const catalog = createERacuniCatalog(config, () => xml(body));
     assert.deepEqual(await catalog(), { status: 502, result: 'invalid_response' });
   }
+});
+
+test('warehouse totals keep zero, negative stock and leading zeroes, rejecting incomplete or ambiguous results', async ()=>{
+  const read=(rows)=>createERacuniStock(config,async (_url,request)=>{
+    const {method,parameters}=JSON.parse(request.body);
+    assert.equal(method,'WarehouseGetArticleStockQuantity');
+    assert.equal(parameters.queryType,'cumulativeForAllWarehouses');
+    return Response.json({response:{status:'ok',result:rows.map(([productCode,quantityOnStock])=>({
+      StockQuantityInfo:{productCode,quantityOnStock}
+    }))}});
+  })();
+  const result=await read([['0001',0],['item','-2.5']]);
+  assert.deepEqual(result.quantities,[['0001',0],['ITEM',-2.5]]);
+  assert.equal(await read([['a','4'],['A','6']]),null);
+  assert.equal(await read([['a','']]),null);
+  assert.equal(await createERacuniStock(config,async()=>new Response('',{status:503}))(),null);
 });
