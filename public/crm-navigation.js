@@ -54,6 +54,17 @@
     };
   }
 
+  // Keep the summary in view when the previous accordion section closes.
+  function revealInSidebar(item) {
+    const scroller = item?.closest('.crm-sidebar-scroll');
+    if (!scroller?.isConnected) return;
+    const panel = scroller.getBoundingClientRect();
+    const top = panel.top + (mobile.matches ? scroller.querySelector('.crm-sidebar-header').offsetHeight : 0);
+    const box = item.getBoundingClientRect();
+    if (box.top < top || box.height > panel.bottom-top) scroller.scrollTop += box.top-top;
+    else if (box.bottom > panel.bottom) scroller.scrollTop += box.bottom-panel.bottom;
+  }
+
   function focusPage() {
     const route = location.hash;
     if (!/^#crm(?:\/|$)/.test(route)) return;
@@ -74,6 +85,11 @@
       document.getElementById('crm-main').focus();
       return;
     }
+    const summary = event.target.closest('.crm-nav-group > summary');
+    if (summary) {
+      requestAnimationFrame(()=>revealInSidebar(summary.parentElement));
+      return;
+    }
     const trigger = event.target.closest('[data-crm-nav-open]');
     if(trigger) {
       const layout = trigger.closest('.crm-refresh');
@@ -83,6 +99,7 @@
       dialog.append(sidebar);
       trigger.focus({preventScroll:true});
       dialog.showModal();
+      revealInSidebar(sidebar.querySelector('[aria-current="page"]'));
       trigger.setAttribute('aria-expanded','true');
       dialog.addEventListener('close',()=>{
         if(dialog.open||!layout.isConnected) return;

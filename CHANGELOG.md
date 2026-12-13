@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Bočni izbornik ima šest izravnih prečaca, dodatni prečac za povezani prodajni profil te sklopive grupe Prodaja, Baze i kontakti i Karte. Adrese stranica ostaju iste.
+
 - Super administrator može povezati svoj račun s prodajnim profilom, promijeniti ga ili odspojiti. SQLite i PostgreSQL automatski nadograđuju ograničenje profila uz očuvanje postojećih veza.
 
 - Administracija je podijeljena na Tim, Plan i rezultate, Prodajna pravila, Upitnike, Novosti o proizvodima, e-račune i Povijest. Na manjim ekranima odjeljak se bira iz padajućeg izbornika.

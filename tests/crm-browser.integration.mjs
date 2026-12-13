@@ -170,6 +170,9 @@ test('Partner import has one navigation link with and without Tabidoo data', asy
     const page = await signedInPage(t,'hr',1280,undefined,withTabidoo);
     const link = page.locator('.sidebar').getByRole('link',{name:'Uvoz podataka',exact:true});
     assert.equal(await page.locator('.sidebar a[href="#crm/import"]').count(),1);
+    const directory=page.locator('[data-nav-group="directory"]');
+    await directory.locator('summary').click();
+    assert.equal(await directory.locator('a[href="#crm/branches"], a[href="#crm/activities"]').count(),withTabidoo?2:0);
     await link.click();
     await page.getByRole('heading',{name:'Uvoz partnera'}).waitFor();
     assert.equal(await link.getAttribute('aria-current'),'page');
@@ -192,6 +195,7 @@ test('Keyboard focus follows navigation and returns after closing a dialog', asy
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Izbornik', exact: true }).press('Enter');
+  await page.locator('[data-nav-group="sales"] summary').press('Enter');
   await page.getByRole('dialog', { name: 'CRM izbornik' }).getByRole('link', { name: 'Prodaja i narudžbe', exact: true }).press('Enter');
   await focusHeading('#crm/orders');
   const create = page.locator('#crm-main [data-action=neworder]').first();
@@ -659,6 +663,7 @@ test('admin links an existing profile and retains team management on mobile',asy
   await submit.click();
   const day=page.locator('#seller-accounts-panel a[href="#crm/sales/1"]');
   await day.waitFor();
+  assert.equal(await page.locator('.sidebar a[href="#crm/sales/1"]').count(),1);
   await page.reload();
   await day.waitFor();
   assert.equal(await profile.inputValue(),'1');
@@ -667,4 +672,27 @@ test('admin links an existing profile and retains team management on mobile',asy
   await submit.click();
   await day.waitFor({state:'detached'});
   await page.locator('[data-profile-toggle="1"]').waitFor();
+});
+
+test('Sidebar groups preserve routes, reveal the active page and keep one group open', async t=>{
+  const page=await signedInPage(t,'en',1280);
+  await open(page,'crm');
+  const nav=page.locator('.sidebar nav');
+  const targets=await nav.locator('a').evaluateAll(links=>links.map(a=>a.hash.slice(1)).sort());
+  assert.deepEqual(targets,routes.filter(r=>!['crm/sales/4','crm/contacts'].includes(r)).sort());
+  assert.equal(await nav.locator('details[open]').count(),0);
+  await nav.locator('[data-nav-group="sales"] summary').press('Enter');
+  await nav.locator('[data-nav-group="maps"] summary').press('Space');
+  assert.equal(await nav.locator('details[open]').count(),1);
+  await nav.locator('a[href="#crm/map"]').click();
+  await nav.locator('[data-nav-group="maps"][open] a[aria-current="page"]').waitFor();
+  await page.reload();
+  await nav.locator('[data-nav-group="maps"][open] a[aria-current="page"]').waitFor();
+  await page.setViewportSize({width:390,height:540});
+  await page.locator('[data-crm-nav-open]').click();
+  await nav.locator('[data-nav-group="directory"] summary').click();
+  await page.waitForFunction(()=>{
+    const group=document.querySelector('[data-nav-group="directory"][open]');
+    return group && group.getBoundingClientRect().bottom<=innerHeight+1;
+  });
 });

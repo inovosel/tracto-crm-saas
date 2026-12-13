@@ -99,7 +99,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 3px;
-    background: #102439;
+    background: var(--crm-theme-nav-top, #102439);
   }
   .crm-nav-dialog .crm-wordmark {
     padding: 4px 0;
@@ -123,9 +123,6 @@
   }
   .crm-refresh .crm-nav-dialog .sidelink :is(.navtext, .sidenum) {
     display: inline-block !important;
-  }
-  .crm-nav-dialog .crm-directory-nav p {
-    display: block;
   }
 }
 
@@ -197,4 +194,57 @@
 [data-crm-keyboard-scroll]:focus-visible {
   outline: 2px solid var(--crm-theme-focus,#3379bd);
   outline-offset: -2px;
+}
+
+/* Daily shortcuts, expandable work areas, account settings. */
+.crm-refresh .sidebar nav { flex-shrink: 0; }
+.crm-refresh .crm-sidebar-scroll { scrollbar-width: thin; scrollbar-color: #ffffff55 transparent; }
+.crm-nav-groups {
+  margin: 10px 0;
+  padding: 9px 0;
+  border-block: 1px solid #ffffff26;
+}
+.crm-refresh .sidebar nav :is(.sidelink, summary) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 2px 0;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.crm-refresh .sidebar nav :is(.sidelink:not(.active),summary) { color: #d3dfe9; }
+.crm-refresh .sidebar nav :is(.sidelink:not(.active),summary):hover { background: #ffffff12; color: white; }
+.crm-refresh .sidebar nav :focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.crm-refresh .sidebar nav .icon { width: 18px; height: 18px; flex: none; }
+.crm-refresh .sidebar .sidenum { font-size: 11px; font-variant-numeric: tabular-nums; }
+.crm-nav-group summary { list-style: none; }
+.crm-nav-group summary::-webkit-details-marker { display:none; }
+.crm-nav-group summary::after {
+  content: '';
+  margin-left: auto;
+  margin-right: 3px;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.crm-nav-group[open] summary::after { transform: rotate(45deg); }
+.crm-refresh .sidebar .crm-nav-group:is([open],:has(.active)) summary { color:white; font-weight: 650; }
+.crm-nav-group:not([open]):has(.active) summary { background: #ffffff18; }
+.crm-nav-group > div { border-left: 1px solid #ffffff38; margin: 0 0 6px 18px; padding-left: 7px; }
+.crm-refresh .sidebar nav .crm-nav-group .sidelink { min-height: 36px; margin: 2px 0; padding: 7px 9px; }
+.crm-refresh .sidebar nav .crm-nav-group .sidelink .icon { display: none; }
+@media (min-width:761px) and (max-width:980px) {
+  .crm-refresh .sidebar nav :is(.sidelink,summary) { font-size: 12px; padding-inline: 6px; gap: 7px; }
+}
+@media (max-width:760px) {
+  .crm-refresh .sidebar nav :is(.sidelink,summary),
+  .crm-refresh .sidebar nav .crm-nav-group .sidelink { min-height: 44px; font-size: 15px; }
+  .crm-refresh .crm-nav-dialog .crm-sidebar-scroll { scroll-padding-top: 60px; }
 }

@@ -8,6 +8,18 @@ Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. 
 3. U mapi projekta pokreni `docker compose up -d --build` ili bez Dockera `node --env-file=.env server.mjs` za SQLite.
 4. Otvori http://localhost:8080 i prijavi se. Lozinka se pohranjuje kao scrypt hash; varijable služe za stvaranje prvog računa, ne mijenjaju postojeću lozinku.
 
+## Bočni izbornik
+
+Na vrhu su TRACTO dashboard, Zadaci i pozivi, Kalendar, Potencijalni kupci,
+Kupci i Ponude kupcima. Povezani prodajni profil dodaje prečac **Moj prodajni dan**.
+
+- **Prodaja** okuplja dashboard prodaje, kvalifikaciju, upite za ponudu, prodaju i narudžbe, proizvode i marketing.
+- **Baze i kontakti** sadrže imenik, opću bazu, potencijalne distributere i uvoz podataka. Uz Tabidoo se pojavljuju i poslovnice i aktivnosti.
+- **Karte** otvaraju kartu kontakata i kartu tržišta.
+
+Odjeljak s trenutačnom stranicom otvara se automatski. Postavke i Admin
+ostaju ispod odjeljaka, ovisno o ovlastima.
+
 ## Računi prodavatelja
 
 Prvi račun je super administrator. Nakon prijave otvori **Admin → Tim → Računi
@@ -153,7 +165,7 @@ neprovjerene stavke.
 
 ## Uvoz partnera iz e-računa
 
-Superadministrator u **Uvoz podataka → Dohvati sve partnere iz e-računa**
+Superadministrator u **Baze i kontakti → Uvoz podataka → Dohvati sve partnere iz e-računa**
 učitava popis preko metode `PartnerList`. Za dohvat se koriste već
 konfigurirane API pristupnice. Novi zapisi zadano idu u kontakte, a cilj
 uvoza može se promijeniti prije potvrde. CRM prikazuje nove, ažurirane i

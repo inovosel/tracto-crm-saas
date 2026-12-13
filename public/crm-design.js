@@ -11,14 +11,60 @@
  const language=window.TractoCrmLanguage;
  const accountName=()=>window.crmAccount?.name || language.text('Korisnik');
  const accountRole=()=>window.crmAccount?.role==='super_admin' ? 'Super administrator' : 'Prodavatelj';
- const nav=[['crm','grid','TRACTO dashboard'],['crm/sales','chart','Dashboard prodaje'],['crm/leads','people','Potencijalni kupci'],['crm/general-base','people','Opća baza'],['crm/general-base/distributors','people','Potencijalni distributeri'],['crm/clients','user','Kupci'],['crm/map','target','Karta kontakata'],['crm/market-map','chart','Karta tržišta'],['crm/calendar','calendar','Kalendar'],['crm/calls','check','Zadaci i pozivi'],['crm/qualification','target','Kvalifikacija'],['crm/requests','file','Upiti za ponudu'],['crm/orders','cart','Prodaja i narudžbe'],['crm/quotes','file','Ponude kupcima'],['crm/campaigns','chart','Marketing'],['crm/products','box','Proizvodi'],['crm/settings','settings','Postavke']];
+ function navigation(route) {
+  const profile=window.crmAccount?.salesProfileId;
+  const day=profile ? 'crm/sales/'+encodeURIComponent(profile) : '';
+  const tabidoo=Boolean(window.TRACTO_TABIDOO);
+  const current=route==='crm/contacts' ? 'crm/directory'
+    : route.startsWith('crm/sales/') && route!==day ? 'crm/sales' : route;
+  const links=items=>items.map(([target,iconName,label])=>navLink(target,iconName,label,current===target)).join('');
+  const quick=[
+    ['crm','grid','TRACTO dashboard'],
+    ...(day ? [[day,'clock','Moj prodajni dan']] : []),
+    ['crm/calls','check','Zadaci i pozivi'],
+    ['crm/calendar','calendar','Kalendar'],
+    ['crm/leads','people','Potencijalni kupci'],
+    ['crm/clients','user','Kupci'],
+    ['crm/quotes','file','Ponude kupcima'],
+  ];
+  const groups=[
+    ['sales','chart','Prodaja',[
+      ['crm/sales','chart','Dashboard prodaje'],
+      ['crm/qualification','target','Kvalifikacija'],
+      ['crm/requests','file','Upiti za ponudu'],
+      ['crm/orders','cart','Prodaja i narudžbe'],
+      ['crm/products','box','Proizvodi'],
+      ['crm/campaigns','chart','Marketing'],
+    ]],
+    ['directory','people','Baze i kontakti',[
+      ['crm/directory','people','Kontakti / imenik'],
+      ...(tabidoo ? [['crm/branches','box','Poslovnice'],['crm/activities','clock','Aktivnosti']] : []),
+      ['crm/general-base','people','Opća baza'],
+      ['crm/general-base/distributors','people','Potencijalni distributeri'],
+      ['crm/import','file','Uvoz podataka'],
+    ]],
+    ['maps','target','Karte',[
+      ['crm/map','target','Karta kontakata'],
+      ['crm/market-map','chart','Karta tržišta'],
+    ]],
+  ];
+  return ui`${links(quick)}
+    <div class="crm-nav-groups">
+      ${groups.map(([key,symbol,label,items])=>ui`<details name="crm-sections" class="crm-nav-group" data-nav-group="${key}"
+          ${items.some(([target])=>target===current)?'open':''}>
+        <summary>${icon(symbol)}${language.span(label)}</summary>
+        <div>${links(items)}</div>
+      </details>`).join('')}
+    </div>
+    ${navLink('crm/settings','settings','Postavke',current==='crm/settings')}
+    ${window.crmIsAdmin ? navLink('crm/admin','gear','Admin',current==='crm/admin') : ''}`;
+ }
  function navLink(target,iconName,label,active) {
   const count=target==='crm/calls' ? ui`<span class="sidenum">${leads.map(crmContactRecord).filter(lead=>!lead.done).length}</span>` : '';
   return ui`<a href="#${target}" class="sidelink ${active?'active':''}" ${language.attr('title',label)} ${active?'aria-current="page"':''}>${icon(iconName)}<span class="navtext">${language.span(label)}</span>${count}</a>`;
  }
  crmShell=function(content){
   const route=location.hash.slice(1);
-  const entries=window.crmIsAdmin ? [...nav,['crm/admin','gear','Admin']] : nav;
   return ui`<div class="crm crm-refresh" ${language.region()}>
   <a class="crm-skip-link" href="#crm-main" data-crm-skip>${language.span('Preskoči na glavni sadržaj')}</a>
   <aside class="sidebar">
@@ -28,12 +74,7 @@
       <button type="button" class="crm-nav-close" data-crm-nav-close ${language.attr('aria-label','Zatvori izbornik')} autofocus>${language.span('Zatvori')}</button>
     </div>
     <nav ${language.attr('aria-label','CRM izbornik')}>
-      ${entries.map(([target,iconName,label])=>navLink(target,iconName,label,route===target||target==='crm/sales'&&route.startsWith('crm/sales/'))).join('')}
-      <div class="crm-directory-nav">
-        <p>${language.span('IMENIK · IZVAN PRODAJNOG LIJEVKA')}</p>
-        ${navLink('crm/directory','people','Kontakti / imenik',['crm/directory','crm/contacts'].includes(route))}
-        ${navLink('crm/import','file','Uvoz podataka',route==='crm/import')}
-      </div>
+      ${navigation(route)}
     </nav><div class="crm-side-brand"><img src="assets/logos/tracto-official-dark.svg" alt="TRACTO"><small>THE CLEANEST CHOICE</small></div>
     </div>
   </aside>
