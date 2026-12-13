@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- U pregledu proizvoda dodan je tablični prikaz s filtrima i sortiranjem u zaglavljima, izborom vidljivih stupaca te premještanjem povlačenjem ili tipkama. Kartice i tablica dijele izbor broja proizvoda po stranici.
+
 - Na uskim mobilnim ekranima povećan je bočni razmak uz postavke i omogućeno prelamanje naziva unutar gumba.
 
 - Postavke su podijeljene na Moj račun, Pravila kontakta, e-račune i CRM podatke. Promjena cjeline čuva unesene rokove. Administrator ima prečace za uvoz partnera i upravljanje katalogom. Na manjim zaslonima izbornik je iznad sadržaja.

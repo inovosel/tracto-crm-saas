@@ -1,0 +1,87 @@
+.crm-catalog {
+  --ct-ink:#193451;
+  --ct-muted:#52677b;
+  --ct-line:#d8e2ed;
+  --ct-accent:var(--crm-theme-primary,#114e8a);
+  --ct-tint:var(--crm-theme-surface,#eef5fb);
+}
+.ct-toolbar,.ct-switch,.ct-chips,.ct-toolbar label,.ct-pair,.ct-title {display:flex;align-items:center;gap:8px}
+.ct-toolbar,.ct-chips {flex-wrap:wrap;margin:0 0 12px;color:var(--ct-ink)}
+.ct-toolbar label {margin-left:auto;font-size:14px;font-weight:600}
+.ct-toolbar select,.ct-menu input:not([type=checkbox]),.ct-menu select {
+  min-width:0;background-color:white;color:var(--ct-ink);font:inherit;
+  min-height:42px;padding:8px 11px;border:1px solid var(--ct-line);border-radius:8px
+}
+.ct-toolbar select,.ct-menu select {padding-right:36px}
+.ct-toolbar button,.ct-menu button,.ct-chips button,.ct-action button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:42px;padding:8px 13px;border:1px solid var(--ct-line);border-radius:8px;
+  line-height:1.35;font-family:inherit;font-weight:600;font-size:14px;color:var(--ct-ink);background:white;cursor:pointer
+}
+.ct-switch {gap:0;border:1px solid var(--ct-line);padding:3px;border-radius:10px;background:white}
+.ct-switch button {border:none;min-height:36px;border-radius:7px}
+.ct-toolbar button:hover,.ct-menu button:enabled:hover,.ct-action button:hover {background:var(--ct-tint);color:var(--ct-accent)}
+.ct-switch button[aria-pressed=true],.ct-menu button[aria-pressed=true],.ct-menu button.ct-primary {color:white;background:var(--ct-accent);border-color:transparent}
+.ct-chips button {min-height:32px;padding:6px 10px;overflow-wrap:anywhere;max-width:100%;font-size:13px;border-radius:16px}
+.ct-scroll {min-width:0;max-width:100%;overflow:auto;background:white;border:1px solid var(--ct-line);border-radius:12px;max-height:min(72vh,880px);scroll-padding-top:55px}
+.crm-catalog .ct-grid {width:100%;min-width:0;table-layout:auto;border-collapse:separate;border-spacing:0;text-align:left;background:white}
+.crm-catalog .ct-grid :is(th,td) {padding:11px 14px;vertical-align:middle;border:0;border-bottom:1px solid #e6edf3;font-size:14px;color:var(--ct-ink);line-height:1.4;white-space:nowrap;text-transform:none;letter-spacing:normal}
+.crm-catalog .ct-grid th {position:sticky;top:0;z-index:1;background:#f4f7fb;padding:0;cursor:grab}
+.crm-catalog .ct-grid th.ct-target {box-shadow:inset 3px 0 var(--ct-accent);background:var(--ct-tint)}
+.ct-grid th button {width:100%;display:flex;align-items:center;gap:6px;text-align:left;padding:13px 14px;min-height:48px;color:var(--ct-muted);border:0;background:none;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ct-grid th button svg {flex:none;margin-left:auto}
+.ct-grid th button:hover,.ct-grid th[aria-sort] button,.ct-grid th button.ct-filtered {color:var(--ct-accent);background:var(--ct-tint)}
+.crm-catalog .ct-grid th button:focus-visible {outline-offset:-3px}
+.crm-catalog .ct-grid tr:last-child td {border:0}
+.ct-grid tbody tr:hover,.ct-grid tbody tr:focus-within {background:#f7fafc}
+.crm-catalog .ct-grid :is(.ct-name,.ct-subcategory,.ct-category,.ct-brand) {white-space:normal;overflow-wrap:anywhere;min-width:130px}
+.crm-catalog .ct-grid .ct-name {min-width:235px;width:34%}
+.crm-catalog .ct-grid .ct-num {text-align:right;font-variant-numeric:tabular-nums}
+.ct-open {display:flex;align-items:center;gap:12px;text-align:left;color:var(--ct-accent);background:transparent;border:0;padding:0;font:inherit;font-weight:650;cursor:pointer}
+.ct-open:hover span:last-child {text-decoration:underline}
+.ct-open small {display:block;margin-top:3px;color:var(--ct-muted);font-size:12px;font-weight:500}
+.ct-photo {display:grid;place-items:center;flex:none;width:44px;height:44px;background:white;color:#7a8b9b;border-radius:7px;border:1px solid #e6edf3;overflow:hidden}
+.ct-photo img {width:100%;height:100%;object-fit:contain;min-height:0}
+.ct-grid .ct-action {width:54px}
+.ct-action button {min-width:36px;min-height:36px;font-size:20px;padding:0;color:var(--ct-accent)}
+dialog.ct-menu {
+  position:fixed;inset:auto;margin:0;padding:16px;width:min(340px,calc(100% - 24px));
+  max-width:none;max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;
+  color:var(--ct-ink);background:white;border:1px solid var(--ct-line);border-radius:14px;
+  box-shadow:0 10px 32px #102f4924;font-size:14px
+}
+.ct-menu::backdrop {background:#0d24351c}
+.ct-menu .ct-title {justify-content:space-between;margin-bottom:12px}
+.ct-menu .ct-title h2 {margin:0;font-size:17px}
+.ct-menu .ct-title button {min-height:34px;width:34px;font-size:22px;border:none}
+.ct-menu .ct-pair {margin-top:8px}
+.ct-menu .ct-pair > * {flex:1;min-width:0}
+.ct-menu button:disabled {opacity:.45;cursor:default}
+.ct-menu [hidden] {display:none!important}
+.ct-menu [data-ct-sort="0"] {width:100%;margin-top:8px}
+.ct-menu [data-ct-filter] {margin:14px 0;padding:14px 0;border-block:1px solid var(--ct-line)}
+.ct-menu [data-ct-filter] label {display:grid;gap:6px;font-weight:650}
+.ct-menu :is(select,input:not([type=checkbox])) {width:100%;font-size:16px;font-weight:400}
+.ct-list label {display:flex;align-items:center;gap:12px;min-height:40px;cursor:pointer}
+.ct-list input {accent-color:var(--ct-accent);width:18px;height:18px}
+.ct-menu p {font-size:13px;line-height:1.5;color:var(--ct-muted);margin:10px 0 14px}
+@media (max-width:610px) {
+  .ct-toolbar label {margin:0 0 0 auto}
+  .ct-switch {width:100%}
+  .ct-switch button {flex:1;min-height:40px}
+  .ct-toolbar button,.ct-menu button {font-size:13px;padding:8px}
+  .ct-toolbar label {font-size:13px}
+  .ct-toolbar select {max-width:86px}
+  .ct-menu .ct-list label {min-height:44px}
+  .crm-catalog .ct-grid td {padding:9px}
+  .crm-catalog .ct-grid .ct-name {min-width:210px}
+}
+.crm-catalog-results-head > [data-crm-catalog-status] {margin-right:auto}
+.crm-catalog-results-head > .crm-sheet-export {margin:0;min-width:0}
+.crm-catalog-results-head > .crm-sheet-export[open] {flex-basis:100%}
+.crm-catalog-results-head > .crm-sheet-export summary {display:list-item;box-sizing:border-box;font-size:13px;line-height:22px}
+.crm-catalog-results-head > [data-crm-catalog-reset] {font-size:13px}
+@media (max-width:560px){
+  .crm-catalog-results-head > [data-crm-catalog-status] {flex-basis:100%}
+  .crm-catalog-results-head > [data-crm-catalog-reset] {margin-right:auto}
+}

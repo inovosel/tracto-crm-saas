@@ -193,6 +193,24 @@ uvoza može se promijeniti prije potvrde. CRM prikazuje nove, ažurirane i
 preskočene retke te po zadanom popunjava samo prazna polja postojećih
 zapisa. Potvrđeni uvoz bilježi se u povijesti uvoza.
 
+## Prikaz proizvoda
+
+Na stranici **Proizvodi** odaberi **Kartice** ili **Tablica**. U oba prikaza
+možeš prikazati 10, 20, 50 ili 100 proizvoda po stranici. Pretraga, filtri
+i sortiranje vrijede za sve stranice. Izvoz i dalje uključuje sve filtrirane
+artikle i njihove varijante, neovisno o vidljivim stupcima.
+
+U tablici klikni naziv stupca za sortiranje, filtriranje ili skrivanje.
+Tekst možeš filtrirati po dijelu naziva, početku ili točnoj vrijednosti.
+Brojčani stupci podržavaju i raspon. Oznaka „—” kod zalihe znači da
+količina nije poznata. Aktivni filtri ostaju vidljivi iznad rezultata i kad
+sakriješ stupac. Pojedini filtar ili sortiranje ukloni klikom na njegovu oznaku.
+
+Povuci zaglavlje na drugo mjesto ili u izborniku stupca odaberi **Ulijevo**
+ili **Udesno**. Gumb **Stupci** omogućuje vraćanje skrivenih stupaca i
+zadanog rasporeda. Preglednik pamti prikaz, raspored, vidljivost stupaca,
+sortiranje i broj redaka. Tekst pretrage i vrijednosti filtara ne spremaju se.
+
 ## Uvoz kataloga iz e-računa
 
 Uz postavljene API vjerodajnice superadministrator može otvoriti

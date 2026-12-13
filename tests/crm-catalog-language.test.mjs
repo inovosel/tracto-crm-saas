@@ -84,3 +84,30 @@ test('English subcategory labels reuse the bundled taxonomy without changing the
   assert.equal(runInContext("crmCatalogTaxonomyLabel('Šampon za četke')",ctx),'Shampoo for Rollovers and Tunnels');
   assert.equal(runInContext("crmCatalogState.subcategory='Lužnata aktivna pjena'; crmCatalogResults().matches[0].name",ctx),'Pjena');
 });
+
+test('table preferences validate saved columns, sort stock numerically and keep missing values last',()=>{
+  const preferences={view:'table',size:10,order:['stock','stock','invalid','sku'],visible:['stock','sku','bad'],sort:{id:'stock',dir:1}};
+  const ctx=loadEnglish(['crm-spreadsheets','crm-catalog','crm-catalog-table'],{
+    localStorage:{getItem:key=>key==='tracto_catalog_layout_v1'?JSON.stringify(preferences):'en'},
+    products:[null,10,2,0].map((erpStock,id)=>({id,erpStock,name:'Test',sku:'00'+id})),
+    catalogMatches:()=>true,catalogCategories:()=>[],productCard:()=>assert.fail('expected a table'),
+  });
+  const result=runInContext('renderCrmCatalog()',ctx);
+  assert.match(result,/Product view/);
+  assert.match(result,/Per page/);
+  assert.match(result,/aria-sort="ascending"/);
+  assert.equal((result.match(/data-ct-head="stock"/g)||[]).length,1);
+  assert.doesNotMatch(result,/data-ct-head="(?:invalid|bad|name)"/);
+  assert.deepEqual(Array.from(runInContext('crmCatalogResults().matches',ctx),p=>p.erpStock),[0,2,10,null]);
+});
+
+test('invalid saved layout falls back to default cards and 20 items per page',()=>{
+  const ctx=loadEnglish(['crm-spreadsheets','crm-catalog','crm-catalog-table'],{
+    localStorage:{getItem:key=>key==='tracto_catalog_layout_v1'?'{"size":0,"view":"invalid","visible":[]}':'en'},
+    products:Array.from({length:21},(_,id)=>({id,name:'Product'})),
+    catalogMatches:()=>true,catalogCategories:()=>[],productCard:()=>'<article></article>',
+  });
+  const result=runInContext('renderCrmCatalog()',ctx);
+  assert.equal((result.match(/<article>/g)||[]).length,20);
+  assert.match(result,/Page 1 \/ 2/);
+});

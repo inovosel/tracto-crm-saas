@@ -57,9 +57,16 @@
   }
 
   function updatePhoto(id) {
-    const image = document.querySelector(`.product-open[data-id="${id}"] img`);
+    const button=document.querySelector(`.product-open[data-id="${id}"]`);
+    let image=button?.querySelector('img');
     const product = findProduct(id);
     const source = product && catalogPhoto(product);
+    if(!image&&source&&button?.querySelector('.ct-photo')){
+      image=new Image(44,44);
+      image.alt='';
+      image.loading='lazy';
+      button.querySelector('.ct-photo').replaceChildren(image);
+    }
     if (image && source && image.getAttribute('src') !== source) {
       image.src = source;
       image.style.removeProperty('display');

@@ -27,7 +27,7 @@ function crmCatalogTaxonomyLabel(label) {
 
 const crmCatalogInitial = { source:'all', category:'all', q:'', brand:'all', subcategory:'all', page:1 };
 const crmCatalogState = { ...crmCatalogInitial };
-const crmCatalogPageSize = 20;
+
 const crmCatalogSearchDelay = 250;
 let crmCatalogSearchTimer;
 let crmCatalogManagementOpen = false;
@@ -45,21 +45,26 @@ function crmCatalogResults() {
   const brands = [...new Set(pool.map(product=>product.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const subcategories = [...new Set(pool.map(product=>product.subcategory).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const query = q.trim().toLowerCase();
-  const matches = pool.filter(product=>
+  const candidates = pool.filter(product=>
     (brand==='all'||product.brand===brand)
     && (subcategory==='all'||product.subcategory===subcategory)
     && catalogMatches(product,query)
   );
-  const pages = Math.max(1,Math.ceil(matches.length/crmCatalogPageSize));
+  const grid=window.TractoCatalogTable;
+  const matches=grid?grid.apply(candidates):candidates;
+  const size=grid?.size()||20;
+  const pages = Math.max(1,Math.ceil(matches.length/size));
   const page = Math.min(crmCatalogState.page,pages);
+  const rows=matches.slice((page-1)*size,page*size);
   const count = crmCatalogEnglish()
-    ? `${matches.length} of ${sourceRows.length} ${products.length===1?'product':'products'}`
+    ? `${matches.length} of ${sourceRows.length} ${sourceRows.length===1?'product':'products'}`
     : `${matches.length} proizvoda od ${sourceRows.length}`;
   return {
     brands, subcategories, page, pages, matches,
     status:count+(pages>1?` · ${crmCatalogPagination(page,pages)}`: ''),
-    cards:matches.length
-      ? matches.slice((page-1)*crmCatalogPageSize,page*crmCatalogPageSize).map(productCard).join('')
+    layout:grid?.isTable()?'ct-scroll tablewrap':'products',
+    cards:grid?.isTable()?grid.table(rows):matches.length
+      ? rows.map(productCard).join('')
       : crmCatalogHtml`<p class="empty">Nema proizvoda za odabrane filtre.</p>`,
   };
 }
@@ -114,9 +119,11 @@ function renderCrmCatalog() {
     <div class="crm-catalog-results-head" tabindex="-1">
       <p role="status" aria-atomic="true" data-crm-catalog-status>${results.status}</p>
       <button type="button" class="btn soft small" data-crm-catalog-reset>Poništi filtre</button>
+      ${window.TractoSpreadsheets.exportPanel('Izvoz artikala','Datoteka uključuje sve filtrirane artikle i njihove varijante.', true)}
     </div>
-    ${window.TractoSpreadsheets.exportPanel('Izvoz artikala','Datoteka uključuje sve filtrirane artikle i njihove varijante.', true)}
-    <div class="products">${results.cards}</div>
+    <div data-catalog-display>${window.TractoCatalogTable?.toolbar()||''}</div>
+    <div class="${results.layout}" data-catalog-rows>${results.cards}</div>
+    <dialog class="ct-menu" aria-labelledby="ct-menu-title"></dialog>
     <div class="pagination" ${results.pages===1?'hidden':''}>
       <button type="button" class="filter" data-crm-catalog-step="-1" ${results.page===1?'disabled':''}>← Prethodna</button>
       <span data-crm-catalog-pagination>${crmCatalogPagination(results.page,results.pages)}</span>
@@ -125,7 +132,7 @@ function renderCrmCatalog() {
   </div>`;
 }
 
-function updateCrmCatalog(root, refreshOptions) {
+function updateCrmCatalog(root, refreshOptions, keepScroll=false) {
   const results = crmCatalogResults();
   crmCatalogState.page = results.page;
   if(refreshOptions) {
@@ -144,7 +151,16 @@ function updateCrmCatalog(root, refreshOptions) {
     }
   }
   root.querySelector('[data-crm-catalog-status]').textContent = results.status;
-  root.querySelector('.products').innerHTML = results.cards;
+  const container=root.querySelector('[data-catalog-rows]');
+  container.className=results.layout;
+  container.innerHTML=results.cards;
+  if(!keepScroll)container.scrollTop=0;
+  const display=root.querySelector('[data-catalog-display]');
+  const tools=window.TractoCatalogTable?.toolbar()||'';
+  if(display.renderedTools!==tools){
+    display.innerHTML=tools;
+    display.renderedTools=tools;
+  }
   root.querySelector('.pagination').hidden = results.pages===1;
   root.querySelector('[data-crm-catalog-pagination]').textContent = crmCatalogPagination(results.page,results.pages);
   root.querySelector('[data-crm-catalog-step="-1"]').disabled = results.page===1;
@@ -205,6 +221,7 @@ document.addEventListener('click',event=>{
   const root = control.closest('.crm-catalog');
   const query = root.querySelector('#crm-catalog-query');
   if(control.hasAttribute('data-crm-catalog-reset')) {
+    window.TractoCatalogTable?.clearFilters();
     Object.assign(crmCatalogState,crmCatalogInitial);
     query.value = '';
     updateCrmCatalog(root,true);
