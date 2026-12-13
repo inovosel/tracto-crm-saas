@@ -543,3 +543,80 @@ export function createERacuniPriceList(env,fetchImpl = globalThis.fetch) {
     }
   };
 }
+
+function invoiceRows(rows,partnerId) {
+  const validDate=s=>isERacuniPriceListDate(s);
+  const decimal=value=>{
+    if (!/^-?\d+(\.\d+)?$/.test(String(value)) || !Number.isFinite(+value)) throw Error('Invalid invoice amount');
+    return +value;
+  };
+  const ids=new Set();
+  return rows.map(x=>{
+    if (String(x.buyerDocumentID)!==partnerId || x.status!=='IssuedInvoice' ||
+        !x.documentID || ids.has(x.documentID) || !validDate(x.date) || !validDate(x.paymentDueDate)) throw Error('Invalid invoice');
+    ids.add(x.documentID);
+    if (x.documentCurrency!=='EUR') throw Error('currency');
+    const amount=decimal(x.documentAmount);
+    const balance=decimal(x.amountLeftToBePaid);
+    const payments=(x.PaymentRecords||[]).map(p=>p.paymentDate).filter(validDate).sort();
+    const items=(x.Items||[]).flatMap(item=>{
+      if (!item.productCode || !(item.quantity>0) || !(item.amount>0)) return [];
+      const qty=decimal(item.quantity);
+      return [{sku:String(item.productCode),name:String(item.productName||item.productCode),
+        qty,price:decimal(item.amount)/qty,unit:String(item.unit||'')}];
+    });
+    return {kind:'invoice',items,id:String(x.documentID),title:String(x.number||x.documentID),date:x.date,
+      due:x.paymentDueDate,amount,paid:Math.round((amount-balance)*100)/100,net:decimal(x.totalNetAmount),
+      paidOn:balance===0?payments.at(-1):undefined};
+  });
+}
+
+export function createERacuniInvoices(env,fetchImpl=globalThis.fetch) {
+  const config=readConfiguration(env,credentialNames);
+  const pending=new Map();
+  async function load(partnerId) {
+    const [username,secretKey,token]=config;
+    const signal=AbortSignal.timeout(30000);
+    let requests=0;
+    async function read(range={}) {
+      if (++requests>24) throw Error('limit');
+      const response=await fetchImpl(endpoint,{method:'POST',redirect:'error',signal,
+        headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({username,secretKey,token,method:'SalesInvoiceList',
+          parameters:{buyerDocumentID:partnerId,status:'IssuedInvoice',...range}})});
+      if (![200,500].includes(response.status)) throw Error('unavailable');
+      const chunks=[];
+      let size=0;
+      for await (const chunk of response.body) {
+        size+=chunk.length;
+        if(size>24*1024*1024) throw Error('limit');
+        chunks.push(chunk);
+      }
+      const result=JSON.parse(Buffer.concat(chunks).toString()).response;
+      if (result?.status==='error' && /#noDocumentsFound\b/.test(result.description)) return [];
+      if(!response.ok || result?.status!=='ok' || !Array.isArray(result.result)) throw Error('provider');
+      if(result.result.length<500) return result.result;
+      // Split saturated periods, never return an incomplete balance.
+      const start=Date.parse(range.dateFrom||'1900-01-01'), end=Date.parse(range.dateTo||'2100-12-31');
+      if(start>=end) throw Error('limit');
+      const mid=Math.floor((start+end)/172800000)*86400000;
+      const iso=n=>new Date(n).toISOString().slice(0,10);
+      return [...await read({dateFrom:iso(start),dateTo:iso(mid)}),
+        ...await read({dateFrom:iso(mid+86400000),dateTo:iso(end)})];
+    }
+    try {
+      return {status:200,invoices:invoiceRows(await read(),partnerId)};
+    } catch (error) {
+      return {status:502,result:['currency','limit'].includes(error.message)?error.message:'unavailable'};
+    }
+  }
+  return async partnerId=>{
+    if (!config) return {status:503,result:'not_configured'};
+    if (typeof partnerId!=='string'||!isApiValue(partnerId)) return {status:422,result:'not_linked'};
+    if (pending.has(partnerId)) return pending.get(partnerId);
+    if (pending.size>=3) return {status:429,result:'busy'};
+    const request=load(partnerId).finally(()=>pending.delete(partnerId));
+    pending.set(partnerId,request);
+    return request;
+  };
+}

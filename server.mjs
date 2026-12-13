@@ -5,7 +5,7 @@ import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { createERacuniInvoices, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 import { demoStatus, removeDemoData } from './demo-data.mjs';
@@ -19,6 +19,7 @@ const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
 const checkERacuni = createERacuniCheck(process.env);
 const eracuniConfigured = isERacuniConfigured(process.env);
 const readERacuniCatalog = createERacuniCatalog(process.env);
+const readInvoices = createERacuniInvoices(process.env);
 const readERacuniPartners = createERacuniPartners(process.env);
 const readERacuniMedia = createERacuniMedia(process.env);
 const readERacuniPriceList = createERacuniPriceList(process.env);
@@ -399,6 +400,18 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(method!=='POST')return send(res,405,{});
    const {status,result,products}=await readERacuniCatalog();
    return send(res,status,{result,products});
+ }
+ if(p==='/api/crm/customer-invoices'){
+   if(method!=='POST')return send(res,405,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const {id}=JSON.parse(await body(req,1024))??{};
+   const row=await storage.get('SELECT state FROM snapshot WHERE id=1');
+   const records=JSON.parse(JSON.parse(row.state).tracto_demo_leads || '[]');
+   const customer=records.find(r=>String(r.id)===id && (r.status==='Kupac'||r.lifecycle==='customer'));
+   if(!customer?.eracuniPartnerId)return send(res,404,{result:'not_linked'});
+   const {status,...data}=await readInvoices(customer.eracuniPartnerId);
+   res.setHeader('Cache-Control','private, no-store');
+   return send(res,status,data);
  }
  if(p==='/api/admin/e-racuni/partners'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});

@@ -9,6 +9,16 @@ let mediaUnavailable = true;
 globalThis.fetch = async (input, options) => {
   const url = String(input);
   if (url === 'https://eurofaktura.com/WebServicesHR/API') {
+    if (options.body.includes('SalesInvoiceList')) {
+      const {parameters}=JSON.parse(options.body);
+      assert.deepEqual(parameters,{buyerDocumentID:'fixture',status:'IssuedInvoice'});
+      const date=new Date().toISOString().slice(0,10);
+      return Response.json({response:{status:'ok',result:[{
+        documentID:'inv-1',buyerDocumentID:'fixture',number:'INV-TEST',status:'IssuedInvoice',date,
+        documentAmount:125,amountLeftToBePaid:100,totalNetAmount:100,documentCurrency:'EUR',paymentDueDate:date,
+        Items:[{productCode:'CLEAN',productName:'Test proizvod',amount:100,quantity:2}]
+      }]}});
+    }
     if (options.body.includes('<method name="PartnerList"/>')) {
       const additionalPartners = Array.from({length:100},(_,i)=>
         `<Partner><documentID>browser-partner-${i+2}</documentID><companyName>Ogledni ERP partner ${i+2}</companyName></Partner>`).join('');

@@ -20,6 +20,27 @@ Kupci i Ponude kupcima. Povezani prodajni profil dodaje prečac **Moj prodajni d
 Odjeljak s trenutačnom stranicom otvara se automatski. Postavke i Admin
 ostaju ispod odjeljaka, ovisno o ovlastima.
 
+## Kartica kupca
+
+Otvori **Kupci** i klikni naziv kupca. Ime prodavatelja otvara podatke i dodjelu odgovorne osobe.
+Sastanci i zadaci sa statusom Planirano pojavljuju se u kalendaru i na stranici Zadaci i pozivi.
+Ugovori, reklamacije i uzorci evidentiraju se kao zapisi sa statusom. E-mail otvara Gmail.
+
+### Izvori prodaje i financije
+
+Za kupca povezanog uvozom partnera CRM na otvaranju kartice čita izdane račune preko
+[SalesInvoiceList](https://e-racuni.hr/rhr/ApiDocumentation) po identifikatoru partnera.
+Pristup imaju prijavljeni prodavatelji i administrator. Potrebna je ovlast čitanja izlaznih računa
+za API korisnika. Poslužitelj šalje pregledniku samo podatke potrebne za karticu. Dohvat ne
+mijenja ERP. Podaci s računa ostaju u memoriji kartice, a uneseni troškovi u CRM-u.
+
+- Pregled i Kupnje koriste CRM narudžbe ili izdane račune. Ako nema narudžbi, polazište su dostupni računi. Iznosi se ne zbrajaju između izvora.
+- Procjena koristi prosjek razmaka različitih datuma, zasebno po kupcu i artiklu. Za sezonske kupce datum se ne procjenjuje. Cijena na računu temelji se na iznosu stavke bez PDV-a nakon popusta po jedinici.
+- Preostali potencijal je zbroj potencijala iz godišnjih planova programa umanjen za prodaju te godine, najmanje nula. Bez tih iznosa koristi se godišnji plan kupca.
+- Financije prikazuju otvorene iznose izdanih računa u EUR, bez zasebnih odobrenja i drugih knjiženja glavne knjige. Kašnjenje je prosjek dana nakon dospijeća za potpuno plaćene račune s poznatim datumom naplate. Ranije plaćanje računa se kao nula dana.
+- Bruto dobit računa se iz godišnjeg prihoda bez PDV-a i ručno evidentirane nabavne vrijednosti. Profitabilnost dodatno uključuje izravne troškove. Prazan iznos predstavlja nepoznat trošak. Izračun se prikazuje samo uz potpune podatke.
+- Pri 500 rezultata upit se dijeli po datumima. Ako se cjeloviti podaci ne mogu dohvatiti ili postoji druga valuta, zbirni se iznosi ne prikazuju.
+
 ## Računi prodavatelja
 
 Prvi račun je super administrator. Nakon prijave otvori **Admin → Tim → Računi

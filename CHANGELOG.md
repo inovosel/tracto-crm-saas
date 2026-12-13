@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Kartica kupca okuplja prodajni pregled, uređivanje i dodjelu, povijest kupnji i procjene, dokumente, zadatke i sastanke, uzorke, reklamacije, konkurenciju i plan razvoja.
+- Za povezane kupce dodan je dohvat izdanih računa iz e-računa, pregled potraživanja i kašnjenja te izračun marže i profitabilnosti nakon dopune troškova.
+
 - Bočni izbornik ima šest izravnih prečaca, dodatni prečac za povezani prodajni profil te sklopive grupe Prodaja, Baze i kontakti i Karte. Adrese stranica ostaju iste.
 
 - Super administrator može povezati svoj račun s prodajnim profilom, promijeniti ga ili odspojiti. SQLite i PostgreSQL automatski nadograđuju ograničenje profila uz očuvanje postojećih veza.

@@ -414,7 +414,7 @@
           <h2>Osnovni podaci</h2>
           ${fields([
             ['Kontakt osoba', record.person], ['Telefon', record.phone], ['E-mail', record.email],
-            ['OIB', source?.OIB], ['Adresa dostave', record.deliveryAddress], ['Adresa poduzeća', businessAddress], ['Adresa poslovnice', record.branchAddress], ['Mjesto', record.region]
+            ['OIB', record.oib || source?.OIB], ['Adresa dostave', record.deliveryAddress], ['Adresa poduzeća', businessAddress], ['Adresa poslovnice', record.branchAddress], ['Mjesto', record.region]
           ])}
           <button type="button" class="btn soft small partner-basic-edit" data-action="detail" data-id="${record.id}">Dodatni podaci i uređivanje</button>
         </section>

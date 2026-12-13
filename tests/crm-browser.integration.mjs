@@ -696,3 +696,57 @@ test('Sidebar groups preserve routes, reveal the active page and keep one group 
     return group && group.getBoundingClientRect().bottom<=innerHeight+1;
   });
 });
+
+test('Customer workspace keeps ownership, activities, costs and quality records across reloads',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  await page.evaluate(()=>window.crmStore.flush());
+  const snapshot=await (await page.request.get(origin+'/api/crm/state')).json();
+  const records=JSON.parse(snapshot.state.tracto_demo_leads||'[]');
+  const customer={id:9900101,name:'Test kupac',lifecycle:'customer',status:'Kupac',history:[],phone:'0123456',eracuniPartnerId:'fixture',sellerId:'1'};
+  const saved=await page.request.put(origin+'/api/crm/state',{headers:{Origin:origin},
+    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_demo_leads:JSON.stringify([...records,customer])}}});
+  assert.equal(saved.status(),200);
+  const unknown=await page.request.post(origin+'/api/crm/customer-invoices',{
+    headers:{Origin:origin},data:{id:'missing',buyerDocumentID:'fixture'}
+  });
+  assert.equal(unknown.status(),404);
+  await page.reload();
+  await page.goto(origin+'/crm.html#crm/partner/'+customer.id);
+  const tab=key=>page.locator('[data-cx-tab="'+key+'"]').click();
+  const save=async(kind,fields)=>{
+    await page.locator('[data-cx-edit="'+kind+'"]:visible').first().click();
+    const form=page.locator('[data-cx-form="'+kind+'"]');
+    for (const [name,value] of Object.entries(fields)) await form.locator('[name="'+name+'"]').fill(value);
+    await form.locator('[type=submit]').click();
+    await form.waitFor({state:'detached'});
+  };
+  await save('profile',{person:'Test osoba',name:'Test izmjena'});
+  await page.locator('#team-assign-record select').selectOption('2');
+  await page.locator('#team-assign-record button').click();
+  await page.locator('.cx-owner').filter({hasText:'2'}).waitFor();
+  await save('task',{title:'Ponovno nazovi'});
+  await save('meeting',{title:'Dogovor o cijenama'});
+  await tab('quality');
+  await save('test',{title:'Uzorak X',qty:'2',note:'Rezultat uzorka'});
+  await save('complaint',{title:'Oštećenje'});
+  await tab('strategy');
+  await save('competitor',{title:'Konkurent A',category:'Program',replacement:'Proizvod Y'});
+  await save('plan',{title:'Plan A',category:'Program',target:'500'});
+  await tab('documents');
+  await save('contract',{title:'Ugovor A'});
+  await tab('finance');
+  await save('invoice',{cost:'65',expense:'15'});
+  await page.reload();
+  await page.locator('#cx-summary').getByText('35%',{exact:true}).waitFor();
+  assert.equal(await page.locator('h1').first().textContent(),'Test izmjena');
+  await page.setViewportSize({width:320,height:844});
+  for (const [key,label] of Object.entries({summary:'35%',profile:'Test osoba',purchases:'Test proizvod',activity:'Ponovno nazovi',documents:'Ugovor A',finance:'INV-TEST',quality:'Rezultat uzorka',strategy:'Proizvod Y'})) {
+    await page.locator('[data-cx-select]').selectOption(key);
+    await page.locator('#cx-'+key).getByText(label).first().waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
+  }
+  await open(page,'crm/calendar');
+  await page.getByText('Dogovor o cijenama').first().waitFor();
+  await open(page,'crm/calls');
+  await page.getByText('Ponovno nazovi').first().waitFor();
+});

@@ -170,9 +170,11 @@
     const docs = crmBuyerDocuments(record.id);
     const open = (doc,kind,label) => ui`<button type="button" class="companylink" data-sales-doc="${kind}" data-id="${esc(doc.id)}">${esc(t(label))}</button>`;
     const docStatus = doc => doc.remote ? 'Nacrt u e-računima' : doc.attempted ? 'Prijenos za provjeru' : 'Lokalni nacrt';
+    const quoteStatus = quote => quote.declinedAt ? 'Ponuda odbijena' : quote.convertedAt ? 'Ponuda prihvaćena'
+      : quote.sentAt ? 'Ponuda poslana' : 'Ponuda · nacrt';
     const rows = docs.map(doc => ui`<tr><td>${doc.quoteOnly?'—':open(doc,'order',esc('CRM-NK-'+doc.id.slice(0,8).toUpperCase()))}</td>
-      <td>${displayDate(doc.date)}</td><td>${money(doc.items.reduce((sum,item)=>sum+Math.round(item.quantity*item.netPrice*100),0)/100)}</td><td>${esc(t(doc.quoteOnly?(doc.quote?.sentAt?'Ponuda poslana':'Ponuda · nacrt'):docStatus(doc)))}</td>
-      <td>${open(doc,doc.quote?'quote':'create-quote',doc.quote?'Otvori ponudu':'Izradi ponudu')}</td></tr>`);
+      <td>${displayDate(doc.date)}</td><td>${money(doc.items.reduce((sum,item)=>sum+Math.round(item.quantity*item.netPrice*100),0)/100)}</td><td>${esc(t(doc.quoteOnly?quoteStatus(doc.quote||{}):docStatus(doc)))}</td>
+      <td>${open(doc,doc.quote?'quote':'create-quote',doc.quote?'Otvori ponudu':'Izradi ponudu')}${doc.quote&&!doc.quoteOnly?ui`<small class="companysub">${esc(t(quoteStatus(doc.quote)))}</small>`:''}</td></tr>`);
     const history = [...orderHistory(record)].sort((a,b)=>(day(b.createdAt||b.date)??0)-(day(a.createdAt||a.date)??0));
     return ui`<section class="card partner-card-section partner-sales-panel"><h2>Narudžbe i dokumenti</h2>
       <h3>Evidentirane narudžbe</h3>
@@ -182,7 +184,7 @@
         <td>${esc(order.status||'Evidentirano u CRM-u')}</td></tr>`),'Nema povezanih evidentiranih narudžbi.')}
       <h3>Narudžbe kupca i povezane ponude</h3>
       ${table(['Narudžba kupca','Datum','Iznos bez PDV-a','Status','Ponuda'],rows,'Nema povezanih nacrta narudžbi ili ponuda.')}
-      <p class="note">Računi iz e-računa trenutačno nisu dostupni na kartici.</p>
+      ${crmStage(record)==='customer'?'':ui`<p class="note">Računi iz e-računa trenutačno nisu dostupni na kartici.</p>`}
     </section>`;
   }
 
