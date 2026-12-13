@@ -2,6 +2,18 @@
   const key = 'tracto_crm_language';
   const choices = ['hr','en'];
   const english = {
+    'Administracija': 'Administration',
+    'Odjeljak administracije': 'Administration section',
+    'Tim': 'Team',
+    'Plan i rezultati': 'Plans and results',
+    'Prodajna pravila': 'Sales rules',
+    'Upitnici': 'Questionnaires',
+    'Novosti o proizvodima': 'Product news',
+    'Povijest': 'History',
+    '← TRACTO dashboard': '← TRACTO dashboard',
+    'Ovi profili mogu imati prodajne ciljeve i kupce. Za prijavu im poveži korisnički račun.': 'These profiles can have sales targets and customers. Link an account to enable sign-in.',
+    'Nema slobodnih profila.': 'There are no unlinked profiles.',
+    'Odustani': 'Cancel',
     'Dodaj profil bez računa': 'Add profile without account',
     'Novi prodajni profil': 'New sales profile',
     'Profili bez računa': 'Profiles without accounts',

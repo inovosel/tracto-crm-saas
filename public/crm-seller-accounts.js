@@ -38,23 +38,40 @@
 
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
-    return `<section class="card partner-card-section" ${language.region()}>
-      <details id="${panelId}">
-        <summary><strong>${language.span('Računi prodavatelja')}</strong></summary>
+    return `<section class="card partner-card-section admin-roster" id="${panelId}" ${language.region()}>
+      <div class="admin-section-head">
+        <h2>${language.span('Računi prodavatelja')}</h2>
+        <button type="button" class="btn blue" data-seller-new aria-expanded="false" aria-controls="admin-new-account">
+          <span aria-hidden="true">+</span> ${language.span('Dodaj prodavatelja')}
+        </button>
+      </div>
+      <div id="admin-new-account" hidden>
         <p class="note">${language.span('Ovi računi imaju pristup poslovnim podacima i CRM funkcijama.')}</p>
         <form method="post" action="/api/admin/sellers" data-seller-account-form>
           ${fields()}
           <p role="alert" class="note"></p>
-          <button type="submit" class="btn blue small">${language.span('Dodaj prodavatelja')}</button>
+          <div class="admin-actions">
+            <button type="submit" class="btn blue small">${language.span('Spremi račun')}</button>
+            <button type="button" class="btn soft small" data-seller-cancel>${language.span('Odustani')}</button>
+          </div>
         </form>
-        <p data-seller-account-status role="status" class="note"></p>
-        <button type="button" data-seller-accounts-reload class="btn soft small">${language.span('Osvježi popis računa')}</button>
-        <div data-seller-account-list></div>
-        <div data-unlinked-profiles></div>
+      </div>
+      <p data-seller-account-status role="status" class="note"></p>
+      <div data-seller-account-list></div>
+      <button type="button" data-seller-accounts-reload class="admin-text-action">${language.span('Osvježi popis računa')}</button>
+      <div class="admin-section-head">
+        <h2>${language.span('Profili bez računa')}</h2>
         <button type="button" class="btn soft small" data-profile-add>${language.span('Dodaj profil bez računa')}</button>
-      </details>
-      <details data-account-activity>
-        <summary><strong>${language.span('Povijest korisničkih računa')}</strong></summary>
+      </div>
+      <p class="note">${language.span('Ovi profili mogu imati prodajne ciljeve i kupce. Za prijavu im poveži korisnički račun.')}</p>
+      <div data-unlinked-profiles></div>
+    </section>`;
+  }
+
+  function activityPanel() {
+    if (window.crmCanManageAccounts !== true) return '';
+    return `<section class="card partner-card-section" data-account-activity ${language.region()}>
+        <h2>${language.span('Povijest korisničkih računa')}</h2>
         <p class="note">${language.span('Prijave, odjave i promjene računa. Datumi i vrijeme koriste vremensku zonu Europe/Zagreb.')}</p>
         <form data-account-activity-filters>
           <fieldset class="crm-import-fields" ${language.attr('aria-label','Filtri povijesti računa')}>
@@ -76,7 +93,6 @@
           <tbody></tbody>
         </table></div>
         <div hidden><button type="button" data-account-activity-more class="btn soft small">${language.span('Učitaj starije događaje')}</button></div>
-      </details>
     </section>`;
   }
 
@@ -93,16 +109,24 @@
     return result;
   }
 
+  function memberRow(name,description,active,action) {
+    const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+    return `<li class="admin-member">
+      <span class="admin-initials" aria-hidden="true">${esc(initials)}</span>
+      <div class="admin-person"><strong>${esc(name)}</strong><small>${esc(description)}</small></div>
+      <span class="admin-state" data-active="${active}">${language.span(active?'Aktivan':'Deaktiviran')}</span>
+      ${action}
+    </li>`;
+  }
+
   function displayList(section, sellers) {
-    section.querySelector('[data-seller-account-list]').innerHTML = sellers.length
-      ? `<div class="tablewrap"><table>
-        <thead><tr><th scope="col">${language.span('Ime')}</th><th scope="col">${language.span('E-mail')}</th><th scope="col">${language.span('Prodajni profil')}</th><th scope="col">${language.span('Status')}</th><th scope="col">${language.span('Radnja')}</th></tr></thead>
-        <tbody>${sellers.map(seller => `<tr><td>${esc(seller.name)}</td><td>${esc(seller.email)}</td>
-          <td>${esc(seller.salesProfileId ? seller.name+' (#'+seller.salesProfileId+')' : '—')}</td>
-          <td>${language.span(seller.active ? 'Aktivan' : 'Deaktiviran')}</td>
-          <td><button type="button" class="btn soft small" data-seller-account-edit="${esc(seller.id)}"
-            aria-label="${esc(language.text('Uredi račun:'))} ${esc(seller.name)}">${language.span('Uredi')}</button></td></tr>`).join('')}</tbody></table></div>`
-      : `<p>${language.span('Još nema računa prodavatelja.')}</p>`;
+    const list=section.querySelector('[data-seller-account-list]');
+    list.innerHTML = sellers.length ? `<ul class="admin-members">${sellers.map(seller=>{
+      const profile=seller.salesProfileId ? language.text('Prodajni profil')+' #'+seller.salesProfileId : language.text('Bez prodajnog profila');
+      return memberRow(seller.name,seller.email+' · '+profile,seller.active,
+        `<button type="button" class="btn soft small" data-seller-account-edit="${esc(seller.id)}"
+          aria-label="${esc(language.text('Uredi račun:'))} ${esc(seller.name)}">${language.span('Uredi')}</button>`);
+    }).join('')}</ul>` : `<p>${language.span('Još nema računa prodavatelja.')}</p>`;
   }
 
   async function load(section) {
@@ -123,17 +147,19 @@
       window.crmSellerNames = Object.fromEntries(sellers.filter(seller => seller.salesProfileId)
         .map(seller => [seller.salesProfileId,seller.name]));
       if (changed && location.hash==='#crm/admin') {
-        const expanded=section.open;
         crmRequestRender();
-        const panel=document.getElementById(panelId);
-        if (panel) panel.open=expanded;
         return;
       }
       displayList(section, sellers);
       const unlinked=profiles.filter(profile=>!profile.linked);
       section.querySelector('[data-unlinked-profiles]').innerHTML=unlinked.length
-        ? `<h3>${language.span('Profili bez računa')}</h3><div class="buttons">${unlinked.map(({id,active})=>
-          `<button type="button" class="btn soft small" data-profile-toggle="${id}" data-active="${active}">${language.span(active?'Ukloni iz tima':'Vrati u tim')} · ${esc(window.crmSellerName(id))} (#${id})</button>`).join('')}</div>` : '';
+        ? `<ul class="admin-members">${unlinked.map(({id,active})=>{
+          const name=window.crmSellerName(id);
+          const action=active?'Ukloni iz tima':'Vrati u tim';
+          return memberRow(name,language.text('Prodajni profil')+' #'+id,active,
+            `<button type="button" class="btn soft small" data-profile-toggle="${id}" data-active="${active}"
+              aria-label="${esc(language.text(action))} · ${esc(name)} (#${id})">${language.span(action)}</button>`);
+        }).join('')}</ul>` : `<p>${language.span('Nema slobodnih profila.')}</p>`;
       for (const label of document.querySelectorAll('.crm-admin [data-admin-seller-name]')) {
         label.textContent = window.crmSellerName(label.dataset.adminSellerName);
       }
@@ -210,12 +236,27 @@
     }
   }
 
-  document.addEventListener('toggle', event => {
-    const section = event.target;
-    if (section.id === panelId && section.open && !lists.has(section) && !loads.has(section)) void load(section);
-  }, true);
+  function showNewAccount(section,show,reset=true) {
+    const button=section.querySelector('[data-seller-new]');
+    const editor=section.querySelector('#admin-new-account');
+    editor.hidden=!show;
+    button.setAttribute('aria-expanded',String(show));
+    if (show) editor.querySelector('input').focus();
+    else {
+      if (reset) {
+        editor.querySelector('form').reset();
+        language.setText(editor.querySelector('[role=alert]'),'');
+      }
+      button.focus();
+    }
+  }
 
   document.addEventListener('click', event => {
+    const create=event.target.closest('[data-seller-new],[data-seller-cancel]');
+    if (create) {
+      showNewAccount(create.closest('#'+panelId),create.getAttribute('aria-expanded')==='false',create.hasAttribute('data-seller-cancel'));
+      return;
+    }
     const activityButton = event.target.closest('[data-account-activity-more]');
     if (activityButton) return void loadActivity(activityButton.closest('[data-account-activity]'),true);
     const toggle=event.target.closest('[data-profile-toggle], [data-profile-add]');
@@ -296,7 +337,7 @@
       });
       if (form.isConnected) {
         if (id) closeOverlay();
-        else form.reset();
+        else showNewAccount(form.closest('#'+panelId),false);
       }
       void loadAccounts();
       toast(language.text(id ? 'Račun prodavatelja je spremljen.' : 'Račun prodavatelja je dodan.'));
@@ -309,5 +350,5 @@
     }
   });
 
-  window.TractoSellerAccounts = { panel, load: loadAccounts };
+  window.TractoSellerAccounts = { panel, activityPanel, load: loadAccounts };
 })();

@@ -258,7 +258,7 @@
     return heading(t("Kvalifikacija kupca"),t("Odaberi program, skupinu i djelatnost kupca pa otvori odgovarajući upitnik."),'newlead',t("Novi potencijalni kupac"))+
       ui`<div class="settingsgrid crm-qualification-layout"><section class="card">
         <h2>Upitnik za kupca</h2>
-        ${window.crmIsAdmin?ui`<p><a href="#crm/admin">Uredi upitnike u Adminu →</a></p>`:''}
+        ${window.crmIsAdmin?ui`<p><a href="#crm/admin" data-admin-jump="questions">Uredi upitnike u Adminu →</a></p>`:''}
         <form id="qualification">
           <label class="field">Kupac ili potencijalni kupac<select name="lead" required>
             ${option('','Odaberi kupca')}${activeRecords().map(record=>option(String(record.id),record.name,selectedBuyer)).join('')}

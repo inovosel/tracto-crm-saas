@@ -227,31 +227,53 @@ test('Keyboard can scroll a wide table and skips the scroll area when it fits', 
   });
 });
 
+test('admin sections fit mobile screens and retain unsaved form input when switching', async t=>{
+  const page=await signedInPage(t,'hr',390);
+  await open(page,'crm/admin');
+  const sections=page.locator('[data-admin-select]');
+  await page.locator('[data-seller-new]').click();
+  await page.locator('#admin-new-account input[name=name]').fill('Probno ime');
+  await page.locator('[data-seller-new]').click();
+  await page.locator('[data-seller-new]').click();
+  for(const key of ['plans','rules','questions','news','erp','history','team']){
+    await sections.selectOption(key);
+    await page.locator('#admin-view-'+key).waitFor();
+    assert.equal(await page.locator('[role=tabpanel]:visible').count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
+  }
+  assert.equal(await page.locator('#admin-new-account input[name=name]').inputValue(),'Probno ime');
+});
+
 test('Super administrator manages seller access while both roles can open business records', async t => {
   const account = { email: 'browser-seller@example.test', password: randomBytes(24).toString('hex') };
   const admin = await signedInPage(t, 'en', 1280);
   await open(admin, 'crm/directory');
   await admin.getByText('Ogledna tvrtka', { exact: true }).waitFor();
   await open(admin, 'crm/admin');
-  await admin.getByText('Seller accounts', { exact: true }).click();
+  await admin.getByRole('heading',{name:'Seller accounts'}).waitFor();
+  const team=admin.getByRole('tab',{name:'Team',exact:true});
+  await team.press('ArrowRight');
+  await admin.locator('#team-week').waitFor();
+  await team.click();
 
   const add = admin.locator('#seller-accounts-panel form');
-  const fourth=admin.locator('[data-admin-seller-name="4"]');
+  const fourth=admin.locator('[data-profile-toggle="4"][data-active="true"]');
   const toggle=admin.locator('[data-profile-toggle="4"]');
   await toggle.click();
   await fourth.waitFor({state:'detached'});
   await toggle.click();
   await fourth.waitFor();
+  await admin.getByRole('button',{name:'Add seller',exact:true}).click();
   assert.equal(await add.locator('[name=salesProfileId]').inputValue(),'new');
   await add.getByLabel('Full name').fill('Browser Seller');
   await add.getByLabel('Email', { exact: true }).fill(account.email);
   await add.getByLabel('Initial password').fill(account.password);
-  await add.getByRole('button', { name: 'Add seller' }).click();
+  await add.getByRole('button', { name: 'Save account' }).click();
   const edit = admin.getByRole('button', { name: 'Edit account: Browser Seller' });
   await edit.waitFor();
   const fifth=admin.locator('[data-admin-seller-name="5"]');
-  await fifth.waitFor();
-  assert.equal(await fifth.innerText(),'Browser Seller');
+  await fifth.waitFor({state:'attached'});
+  assert.equal(await fifth.textContent(),'Browser Seller');
 
   const seller = await signedInPage(t, 'en', 1280, account);
   await open(seller, 'crm/directory');

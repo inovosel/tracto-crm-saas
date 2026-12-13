@@ -10,7 +10,7 @@ Izvorni statički CRM iz dostavljenog ZIP-a, Node.js 22 server i vlastita baza. 
 
 ## Računi prodavatelja
 
-Prvi račun je super administrator. Nakon prijave otvori **Admin → Računi
+Prvi račun je super administrator. Nakon prijave otvori **Admin → Tim → Računi
 prodavatelja**. Ondje možeš dodati račun, urediti ime, e-mail ili lozinku te
 deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
 istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
@@ -49,7 +49,7 @@ trenutačnoj pretrazi i filtrima. Svaka varijanta ima svoj redak.
 Excel čuva šifre kao tekst i cijene kao brojeve. CSV koristi UTF-8 i
 točku sa zarezom kao razdjelnik. Pri ponovnom uvozu pregledaj predložene
 promjene u odjeljku **Upravljanje katalogom**.
-U **Admin → Povijest izvoza** super administrator vidi potvrđene izvoze
+U **Admin → Povijest → Povijest izvoza** super administrator vidi potvrđene izvoze
 kataloga s formatom i brojem izvezenih redaka varijanti.
 
 ## Izvoz partnera u Excel i CSV
@@ -233,7 +233,7 @@ evidentira na serveru.
 
 ## Povijest uvoza
 
-U **Admin → Povijest uvoza** super administrator vidi do 50 posljednjih
+U **Admin → Povijest → Povijest uvoza** super administrator vidi do 50 posljednjih
 potvrđenih uvoza artikala i partnera. Uz račun i vrijeme prikazuju se vrsta
 uvoza, broj dodanih i ažuriranih redaka iz potvrđenog pregleda te nova
 revizija baze. Evidencija sadrži metapodatke bez naziva datoteke i sadržaja

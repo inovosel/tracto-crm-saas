@@ -13,7 +13,7 @@ function panelFor(window, language = 'hr') {
     window, esc: value => String(value ?? ''), document: { addEventListener() {} },
     localStorage: { getItem: () => language },
   });
-  return window.TractoSellerAccounts.panel();
+  return window.TractoSellerAccounts.panel()+window.TractoSellerAccounts.activityPanel();
 }
 
 test('account controls use the dedicated permission, independent from business admin features', () => {
@@ -66,7 +66,7 @@ test('admin shows the linked account name and restores the profile label after u
   assert.equal(option.textContent, 'Igor <Test>');
   assert.equal(option.value, '4');
   assert.equal(option.selected, true);
-  assert.match(list.innerHTML, /<td>Igor &lt;Test&gt;<\/td>/);
+  assert.match(list.innerHTML, /<strong>Igor &lt;Test&gt;<\/strong>/);
 
   sellers = [{ ...sellers[0], name: 'Igor Novi' }];
   await window.TractoSellerAccounts.load();

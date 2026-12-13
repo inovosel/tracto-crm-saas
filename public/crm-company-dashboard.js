@@ -216,7 +216,7 @@
     const headingId = newSales?'team-annual-new-sales':'team-annual-title';
     return ui`<section class="card partner-card-section team-annual" aria-labelledby="${headingId}">
       <div class="team-annual-head"><div><h2 id="${headingId}">${t(title)} · ${plan.year}.</h2><p>${newSales?t('Promet bez PDV-a od prvih kupnji, zbrojen iz tjednih rezultata prodavatelja.'):t('Ostvarenje prema godišnjem planu firme')}</p></div>
-      ${window.crmIsAdmin?ui`<a class="btn soft small" href="#crm/admin">Uredi godišnji plan u Adminu →</a>`:''}</div>
+      ${window.crmIsAdmin?ui`<a class="btn soft small" href="#crm/admin" data-admin-jump="plans">Uredi godišnji plan u Adminu →</a>`:''}</div>
       <div class="team-annual-total"><strong>${pct(result)}</strong>
       <span>${formatValue(plan.actual,true)} ostvareno / ${formatValue(plan.target,true)} planirano</span>
       ${periodScale(plan.weekly.values(),today,newSales?t('Tempo godišnjeg plana novih kupaca'):t('Tempo godišnjeg plana'))}</div>
@@ -504,16 +504,10 @@
     const newPlan = annualPlan(settings,plan.year,true);
     const thresholds = report.thresholds || defaultThresholds;
     const weights = scoreWeights(report);
-    return ui`<div class="team-page crm-admin">
-      <header class="team-toolbar"><div><p>PRIVATNE POSTAVKE</p><h1>Admin</h1><span>Upravljanje prodajom i kvalifikacijom kupaca</span></div>
-        <div class="team-toolbar-actions"><label>Tjedan<input type="date" id="team-week" value="${week}" aria-label="Odaberi tjedan"></label>
-        <a class="btn soft" href="#crm">TRACTO dashboard →</a></div></header>
-      ${window.TractoSellerAccounts?.panel() || ''}
-      ${window.TractoERacuniAdmin?.panel() || ''}
-      ${window.TractoExports?.historyPanel() || ''}
-      ${window.TractoImports?.historyPanel() || ''}
-      ${window.TractoSalesProcess?.settings() || ''}
-      ${weeklyPdfArchive(settings)}
+    const planning = ui`<div class="admin-period">
+      <label for="team-week">Odaberi tjedan</label><input type="date" id="team-week" value="${week}">
+      <span>${weekLabel()}</span>
+    </div>
       <section class="card partner-card-section team-annual-admin">
         <h2>Godišnji plan firme · ${plan.year}.</h2>
         <p><strong>${formatValue(plan.target,true)}</strong> · ${plan.weekly.size} tjedana. Plan se dijeli jednako na četiri kvartala, zatim na tjedne svakog kvartala.</p>
@@ -533,19 +527,81 @@
       </div>
       <section class="card partner-card-section"><h2>Prodavatelji i tjedni targeti</h2>
         <p>Unesi ciljeve i ostvarenje za svakog prodavatelja. Za nove kupce unesi promet bez PDV-a iz njihovih prvih kupnji. Taj je iznos dio ukupnog prometa.</p>
-        <div class="team-grid">${sellers(settings).map(seller=>{
+        <div class="admin-goals">${sellers(settings).map(seller=>{
           const result=reportFor(report,seller.id);
-          return ui`<article class="crm-admin-seller"><h3 data-admin-seller-name="${seller.id}">${esc(seller.name)}</h3>${metricRows(result,sellerWeights(report,result),false)}
+          return ui`<article class="admin-goal">
+          <details><summary><strong data-admin-seller-name="${seller.id}">${esc(seller.name)}</strong>
+            <span>${t('Promet')} · ${formatValue(result.actual.sales,true)} / ${formatValue(result.targets.sales,true)}</span>
+          </summary>${metricRows(result,sellerWeights(report,result),false)}</details>
+          <div class="admin-actions">
           <button class="btn soft small" type="button" data-team-edit="seller" data-seller="${seller.id}">Uredi target i ostvarenje</button>
           <button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>
-          </article>`;
+          </div></article>`;
         }).join('')}</div></section>
-      ${window.TractoPriorityRules?.form() || ''}
-      ${window.TractoProductNews?.admin() || ''}
-      ${window.TractoLeadReview?.admin() || ''}
-      ${window.renderCrmQualificationAdmin?.() || ''}
+      ${weeklyPdfArchive(settings)}`;
+    const accounts = window.TractoSellerAccounts;
+    const sections = [
+      ['team','Tim',accounts?.panel() || ''],
+      ['plans','Plan i rezultati',planning],
+      ['rules','Prodajna pravila',[
+        window.TractoSalesProcess?.settings(), window.TractoPriorityRules?.form(), window.TractoLeadReview?.admin(),
+      ].join('')],
+      ['questions','Upitnici',window.renderCrmQualificationAdmin?.()],
+      ['news','Novosti o proizvodima',window.TractoProductNews?.admin()],
+      ['erp','e-računi',window.TractoERacuniAdmin?.panel()],
+      ['history','Povijest',[accounts?.activityPanel?.(),window.TractoImports?.historyPanel(),window.TractoExports?.historyPanel()].join('')],
+    ].filter(([, , content])=>content);
+    if (!sections.some(([key])=>key===adminSection)) adminSection=sections[0][0];
+    return ui`<div class="team-page crm-admin">
+      <header class="admin-heading"><h1>Administracija</h1>
+        <a href="#crm">← TRACTO dashboard</a>
+      </header>
+      <div class="admin-switch">
+        <div role="tablist" aria-label="${t('Administracija')}">
+          ${sections.map(([key,label])=>`<button type="button" role="tab" id="admin-tab-${key}"
+            aria-controls="admin-view-${key}" aria-selected="${key===adminSection}" tabindex="${key===adminSection?0:-1}"
+            data-admin-tab="${key}">${esc(t(label))}</button>`).join('')}
+        </div>
+        <label for="admin-section-select">${esc(t('Odjeljak administracije'))}</label>
+        <select id="admin-section-select" data-admin-select>
+          ${sections.map(([key,label])=>`<option value="${key}" ${key===adminSection?'selected':''}>${esc(t(label))}</option>`).join('')}
+        </select>
+      </div>
+      ${sections.map(([key,,content])=>`<div id="admin-view-${key}" role="tabpanel"
+        aria-labelledby="admin-tab-${key}" ${key===adminSection?'':'hidden'}>${content}</div>`).join('')}
     </div>`;
   }
+
+  let adminSection = 'team';
+  function selectAdminSection(root,key) {
+    adminSection=key;
+    root.querySelector('[data-admin-select]').value=key;
+    for (const tab of root.querySelectorAll('[data-admin-tab]')) {
+      const current=tab.dataset.adminTab===key;
+      tab.setAttribute('aria-selected',String(current));
+      tab.tabIndex=current?0:-1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden=!current;
+    }
+  }
+  document.addEventListener('click',event=>{
+    const jump=event.target.closest('[data-admin-jump]');
+    if (jump) adminSection=jump.dataset.adminJump;
+    const tab=event.target.closest('[data-admin-tab]');
+    if (tab) selectAdminSection(tab.closest('.crm-admin'),tab.dataset.adminTab);
+  });
+  document.addEventListener('change',event=>{
+    if (event.target.matches('[data-admin-select]')) selectAdminSection(event.target.closest('.crm-admin'),event.target.value);
+  });
+  document.addEventListener('keydown',event=>{
+    if (!event.target.matches?.('[data-admin-tab]')) return;
+    const tabs=[...event.target.parentElement.children];
+    const index=tabs.indexOf(event.target);
+    const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  });
 
   function sellerDay(seller) {
     const today = TractoPurchasePriority.today();
