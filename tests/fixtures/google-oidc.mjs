@@ -39,7 +39,7 @@ globalThis.fetch = async (input, options) => {
     }
     assert.match(options.body, /<method name="ProductImageList">/);
     const sku = options.body.match(/name="productCode" value="(\d+)"/)?.[1];
-    assert.ok(['000099','000101','000102','000103'].includes(sku));
+    assert.ok(['000099','000101','000102','000103','000104'].includes(sku));
     if (sku === '000102') {
       return new Response('<response status="error"><error description="Product does not have attachments."/></response>',
         {status:500,headers:{'Content-Type':'text/xml'}});

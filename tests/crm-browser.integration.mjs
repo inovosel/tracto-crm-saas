@@ -520,6 +520,41 @@ test('e-računi partners are committed only after reviewing the import', async t
   assert.ok(history.imports.some(row=>row.kind==='partners'&&row.added===101&&row.updated===0));
 });
 
+test('server retrieves a missing photo while the CRM tab is closed, without importing PDFs',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  const api=page.context().request;
+  const endpoint=origin+'/api/crm/catalog-images';
+  assert.equal((await fetch(endpoint)).status,401);
+  const stateUrl=origin+'/api/crm/state';
+  const snapshot=await (await api.get(stateUrl)).json();
+  const product={id:77004,sku:'000104',name:'Automatic picture',cat:'uncategorized',erp:[{name:'productCode',value:'000104'}]};
+  const records=JSON.parse(snapshot.state.tracto_crm_products_v1||'[]');
+  const response=await api.put(stateUrl,{headers:{Origin:origin},data:{
+    revision:snapshot.revision,state:{...snapshot.state,tracto_crm_products_v1:JSON.stringify([...records,product])},
+    imports:[{kind:'catalog',added:1,updated:0}]
+  }});
+  assert.equal(response.status(),200);
+  await page.close();
+  let photo;
+  for(let n=0;n<30&&!photo;n++){
+    await new Promise(resolve=>setTimeout(resolve,500));
+    photo=(await (await api.get(endpoint)).json()).images.find(file=>file.sku===product.sku);
+  }
+  assert.equal(photo?.mimeType,'image/png');
+  const file=await api.get(origin+'/api/crm/catalog-media/'+photo.id);
+  assert.equal(file.status(),200);
+  assert.equal(file.headers()['content-type'],'image/png');
+  const after=await (await api.get(stateUrl)).json();
+  assert.equal(after.revision,snapshot.revision+1);
+  assert.equal(after.catalogMedia.filter(x=>x.sku===product.sku).length,1);
+  const reopened=await signedInPage(t,'hr',1280);
+  await open(reopened,'crm/products');
+  await reopened.fill('#crm-catalog-query','000104');
+  await reopened.locator('.product img[src="/api/crm/catalog-media/'+photo.id+'"]').waitFor();
+  await reopened.getByText('Upravljanje katalogom',{exact:true}).click();
+  await reopened.locator('[data-auto-images]').waitFor();
+});
+
 test('e-računi catalog is committed only after reviewing the import', async t => {
   const page = await signedInPage(t,'hr',1280);
   const fields = Object.entries({productCode:'000099',name:'Ogledni ERP artikl',status:'inactive',unit:'kom',currency:'EUR',grossPrice:'9.85123',barCode:'090909'})

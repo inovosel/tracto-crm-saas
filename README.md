@@ -226,6 +226,26 @@ samo valjane iznose s valutom EUR i do pet decimala. Ostala polja artikla
 uvoze se i kada iznos ne ispunjava te uvjete. Pregled uvoza ima ograničenje
 od 10.000 artikala i odbija prevelike odgovore.
 
+### Automatski dohvat fotografija
+
+Uz postavljene API vjerodajnice CRM na poslužitelju provjerava artikle
+bez fotografije nakon pokretanja, potvrde uvoza kataloga i periodički.
+Prilikom dohvata računa kupca u red ulaze i šifre stavki koje još nisu
+u katalogu. Za ovaj postupak CRM bilježi šifru artikla bez podataka o
+kupcu i računu. Za artikl bez ERP veze koristi se lokalna šifra.
+Zatvaranje preglednika ne prekida obradu. Za isključivanje postavi
+`ERACUNI_AUTO_IMAGES=false` i ponovno kreiraj CRM kontejner.
+
+CRM provjerava jednu šifru odjednom. Prednost imaju spremljena slika
+artikla i naslijeđena slika varijante. Iz odgovora `ProductImageList`
+sprema se prva podržana slika. Ako slike nema, nova provjera slijedi
+nakon sedam dana, a kod greške nakon najmanje sat vremena. Tri uzastopne
+greške uvode stanku od 15 minuta. Ručni dohvat ima prednost. Napredak se
+vidi u **Proizvodi → Upravljanje katalogom**. Otvoreni katalog i kartica
+kupca osvježavaju slike bez ponovnog učitavanja stranice.
+
+### Ručni uvoz fotografija i privitaka
+
 U detaljima uvezenog artikla superadministrator može odabrati **Uvezi slike
 i privitke iz e-računa**. CRM preuzima PNG, JPEG, WebP i PDF datoteke
 do 5 MiB po datoteci. Postojeća fotografija u CRM-u ima prednost u prikazu.

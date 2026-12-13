@@ -78,11 +78,13 @@ function loadBackup(file) {
       ? db.prepare('SELECT id,sku,file_name,mime_type,contents,actor_id,imported_at,position FROM catalog_media').all() : [];
     const mediaChecks = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_media_checks'").get()
       ? db.prepare('SELECT id,checked_at FROM catalog_media_checks').all() : [];
+    const autoImages = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_auto_images'").get()
+      ? db.prepare('SELECT sku,id,file_name,mime_type,contents,checked_at,retry_at,from_invoice FROM catalog_auto_images').all() : [];
     const priceLists = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_price_lists'").get()
       ? db.prepare('SELECT id,reference_date,items,actor_id,imported_at FROM catalog_price_lists').all() : [];
     const profiles = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sales_profiles'").get()
       ? db.prepare('SELECT id,active FROM sales_profiles ORDER BY id').all() : [];
-    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, priceLists };
+    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, autoImages, priceLists };
   } finally {
     db.close();
   }
@@ -100,7 +102,7 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, media, mediaChecks, priceLists }) {
+function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, media, mediaChecks, autoImages, priceLists }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
     ['sales_profiles', ['id','active'], profiles],
@@ -111,6 +113,7 @@ function migrationTables({ snapshot, users, profiles, audit, exports, imports, a
     ['crm_import_audit', ['id', 'actor_id', 'revision', 'occurred_at', 'kind', 'added', 'updated'], imports],
     ['catalog_media', ['id', 'sku', 'file_name', 'mime_type', 'contents', 'actor_id', 'imported_at', 'position'], media],
     ['catalog_media_checks', ['id', 'checked_at'], mediaChecks],
+    ['catalog_auto_images', ['sku','id','file_name','mime_type','contents','checked_at','retry_at','from_invoice'], autoImages],
     ['catalog_price_lists', ['id', 'reference_date', 'items', 'actor_id', 'imported_at'], priceLists],
   ];
 }
@@ -131,11 +134,11 @@ async function verifyParity(tables) {
   // Both sides use the same CSV representation and order IDs by their UTF-8 bytes.
   for (const [name, columns, rows] of tables) {
     source.update(name + '\n');
-    const ordered = rows.map(row => ({ row, key: Buffer.from(String(row.id)) }));
+    const ordered = rows.map(row => ({ row, key: Buffer.from(String(row[columns[0]])) }));
     ordered.sort((a, b) => Buffer.compare(a.key, b.key));
     for (const { row } of ordered) source.update(csvRow(columns, row));
     args.push('-c', '\\echo ' + name, '-c',
-      `COPY (SELECT ${columns.join(',')} FROM tracto.${name} ORDER BY convert_to(id::text, 'UTF8'))
+      `COPY (SELECT ${columns.join(',')} FROM tracto.${name} ORDER BY convert_to(${columns[0]}::text, 'UTF8'))
         TO STDOUT WITH (FORMAT csv, FORCE_QUOTE *)`);
   }
   source.update('sessions\n"0"\n');

@@ -91,6 +91,11 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
     .run('synthetic-report',actor.id,23,1730000000001,JSON.stringify({kind:'orders',format:'csv',rowCount:3}));
   db.prepare('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)')
     .run('synthetic-import',actor.id,22,1729999999999,'partners',1,2);
+  const autoId='e'.repeat(64);
+  db.prepare('INSERT INTO catalog_auto_images VALUES(?,?,?,?,?,?,?,1)')
+    .run('0010',autoId,'image.png','image/png','YWJj',1730000000000,0);
+  for(const sku of ['0009','0008'])db.prepare('INSERT INTO catalog_auto_images(sku,checked_at,retry_at) VALUES(?,?,?)')
+    .run(sku,1730000000000,1730000000010);
   const mediaId='f'.repeat(64);
   const pdf='%PDF-1.7\nSynthetic fixture\n%%EOF';
   db.prepare('INSERT INTO catalog_media(id,sku,file_name,mime_type,contents,actor_id,imported_at,position) VALUES (?,?,?,?,?,?,?,?)')
@@ -194,7 +199,8 @@ test('PostgreSQL rehearsal rolls back failures and serves migrated CRM data', { 
   assert.equal(initial.revision, 23);
   assert.deepEqual(initial.state, JSON.parse(state));
   assert.deepEqual(await (await api('/api/crm/catalog-price-list?id=7',admin)).json(),{priceList});
-  assert.deepEqual(initial.catalogMedia,[{id:mediaId,sku:'0007',fileName:'Tehnički list.pdf',mimeType:'application/pdf'}]);
+  assert.deepEqual(initial.catalogMedia,[{id:mediaId,sku:'0007',fileName:'Tehnički list.pdf',mimeType:'application/pdf'},
+    {id:autoId,sku:'0010',fileName:'image.png',mimeType:'image/png'}]);
   const downloaded=await api('/api/crm/catalog-media/'+mediaId,admin);
   assert.match(downloaded.headers.get('content-disposition'),/^attachment;/);
   assert.equal(await downloaded.text(),pdf);

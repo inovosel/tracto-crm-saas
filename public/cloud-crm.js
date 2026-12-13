@@ -328,6 +328,7 @@
       window.crmCanManageAccounts=loaded.canManageAccounts===true;
       window.crmERacuniConfigured=loaded.eracuniCheckConfigured===true;
       window.crmERacuniCatalogConfigured=loaded.eracuniCatalogConfigured===true;
+      window.crmAutoImages=loaded.autoImages===true;
       window.crmCatalogMedia=new Map();
       for (const file of loaded.catalogMedia || []) {
         if (!window.crmCatalogMedia.has(file.sku)) window.crmCatalogMedia.set(file.sku,[]);

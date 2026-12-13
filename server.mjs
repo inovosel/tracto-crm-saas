@@ -1,3 +1,4 @@
+import { bundledProducts, createImageWorker, fileId } from './catalog-images.mjs';
 import http from 'node:http';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { statSync, createReadStream } from 'node:fs';
@@ -49,6 +50,9 @@ const origin=new URL(process.env.APP_URL||'http://localhost:8080').origin, secur
 const google = createGoogleSso(process.env, origin);
 const demoEnabled = (process.env.CRM_DEMO_MODE ?? 'demo').trim() === 'demo';
 const bundledCatalog = process.env.CRM_CATALOG_BASE?.trim() !== 'empty';
+const imageWorker=eracuniCatalogConfigured&&process.env.ERACUNI_AUTO_IMAGES!=='false'
+  ? createImageWorker({storage,base:bundledCatalog?bundledProducts():[],readMedia:readERacuniMedia}) : null;
+imageWorker?.schedule();
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
@@ -124,17 +128,25 @@ async function pendingMediaImports() {
   return {total:articles.size,products};
 }
 
+async function automaticImages(db,sku){
+  return db.all(`SELECT ${mediaColumns} FROM catalog_auto_images WHERE id IS NOT NULL${sku?' AND sku=?':''}`,...(sku?[sku]:[]));
+}
+
 async function importCatalogMedia(db,actor,sku,files) {
   let added = 0;
   const now = Date.now();
   for (const [position,file] of files.entries()) {
-    const id = digest(`${sku}\0${file.fileName}\0${file.contents}`);
+    const id = fileId(sku,file);
     added += await db.run(`INSERT INTO catalog_media(id,sku,file_name,mime_type,contents,actor_id,imported_at,position)
       VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id,sku,file.fileName,file.mimeType,file.contents,actor.id,now,position);
+  }
+  if(files.some(file=>file.mimeType.startsWith('image/'))){
+    await db.run('DELETE FROM catalog_auto_images WHERE sku=?',sku);
   }
   await db.run(`INSERT INTO catalog_media_checks(id,checked_at) VALUES(?,?)
     ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at`,sku,now);
   const media = await db.all(`SELECT ${mediaColumns} FROM catalog_media WHERE sku=? ${mediaSort}`,sku);
+  media.push(...await automaticImages(db,sku));
   return { added,media };
 }
 const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
@@ -412,6 +424,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const customer=records.find(r=>String(r.id)===id && (r.status==='Kupac'||r.lifecycle==='customer'));
    if(!customer?.eracuniPartnerId)return send(res,404,{result:'not_linked'});
    const {status,...data}=await readInvoices(customer.eracuniPartnerId);
+   if(status===200&&imageWorker)void imageWorker.rememberInvoices(data.invoices).catch(()=>{
+     console.warn('Šifre artikala s računa nisu dodane u red za dohvat slika.');
+   });
    res.setHeader('Cache-Control','private, no-store');
    return send(res,status,data);
  }
@@ -447,6 +462,13 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    });
    return send(res,saved.status,saved.priceList?{result,priceList:saved.priceList}:{result:'not_saved'});
  }
+ if(p==='/api/crm/catalog-images'){
+   if(method!=='GET')return send(res,405,{});
+   const since=Number(u.searchParams.get('since'));
+   if(!Number.isSafeInteger(since)||since<0)return send(res,400,{});
+   const images=await storage.all(`SELECT ${mediaColumns},checked_at AS "checkedAt" FROM catalog_auto_images WHERE id IS NOT NULL AND checked_at>?`,since);
+   return send(res,200,{status:imageWorker?.status()??null,images});
+ }
  if(p==='/api/admin/e-racuni/catalog-media'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
    if(method==='GET')return send(res,200,await pendingMediaImports());
@@ -459,6 +481,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(batch && await storage.get('SELECT 1 FROM catalog_media_checks WHERE id=?',sku)){
      return send(res,200,{result:'already_checked',added:0,skipped:0});
    }
+   imageWorker?.manual();
    const {status,result,files,skipped}=await readERacuniMedia(sku);
    if(status===429)res.setHeader('Retry-After','2');
    if(status!==200)return send(res,status,{result});
@@ -474,7 +497,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  const mediaMatch=p.match(/^\/api\/crm\/catalog-media\/([0-9a-f]{64})$/);
  if(mediaMatch){
    if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
-   const file=await storage.get('SELECT file_name,mime_type,contents FROM catalog_media WHERE id=?',mediaMatch[1]);
+   const file=await storage.get('SELECT file_name,mime_type,contents FROM catalog_media WHERE id=? UNION ALL SELECT file_name,mime_type,contents FROM catalog_auto_images WHERE id=?',mediaMatch[1],mediaMatch[1]);
    if(!file)return send(res,404,{});
    const bytes=Buffer.from(file.contents,'base64');
    const disposition=file.mime_type.startsWith('image/')?'inline':'attachment';
@@ -568,7 +591,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const canManageAccounts=accounts.canManageAccounts(session);
      const state=JSON.parse(row.state);
      const catalogMedia=await storage.all(`SELECT ${mediaColumns} FROM catalog_media ${mediaSort}`);
-     return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
+     catalogMedia.push(...await automaticImages(storage));
+     return send(res,200,{autoImages:Boolean(imageWorker),revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
        canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),salesProfiles:await accounts.salesProfiles(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
@@ -608,6 +632,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    });
    if(saved===401)return send(res,401,{error:'Potrebna je prijava.'});
    if(saved===400)return send(res,400,{error:'Neispravan zapis.'});
+   if(saved===200&&imports.some(entry=>entry.kind==='catalog'))imageWorker?.schedule();
    return saved===200?send(res,200,{revision:revision+1}):send(res,409,{error:'Novija verzija već postoji.'});
  }
  if(p.startsWith('/api/'))return send(res,503,{error:'Integracija nije povezana u samostalnoj testnoj verziji.'});

@@ -96,6 +96,16 @@ CREATE TABLE IF NOT EXISTS tracto.catalog_media_checks (
   id text PRIMARY KEY,
   checked_at bigint NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tracto.catalog_auto_images (
+  sku text PRIMARY KEY NOT NULL,
+  id text UNIQUE,
+  file_name text,
+  mime_type text CHECK (mime_type IN ('image/png','image/jpeg','image/webp')),
+  contents text,
+  checked_at bigint NOT NULL,
+  retry_at bigint NOT NULL,
+  from_invoice integer NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS tracto.catalog_price_lists (
   id text PRIMARY KEY,
   reference_date text NOT NULL,

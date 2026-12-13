@@ -28,6 +28,7 @@
     const tools = document.getElementById('crm-catalog-management-tools');
     if (!tools || !window.crmCanManageAccounts || !window.crmERacuniCatalogConfigured) return;
     tools.insertAdjacentHTML('beforeend',html`<section class="card partner-card-section" data-media-batch>
+      ${window.crmAutoImages?'<p class="note" data-auto-images role="status"></p>':''}
       <h2>Skupni uvoz slika i privitaka</h2>
       <p class="note">Uvoz provjerava prethodno uvezene artikle iz e-računa. Ostavi ovu karticu otvorenu. Nakon prekida ponovno pokreni uvoz za preostale artikle.</p>
       <div class="buttons">
@@ -39,6 +40,7 @@
       <p class="note" role="status"></p>
     </section>`);
     update();
+    showAutomatic();
   }
 
   async function importArticle(id) {
@@ -123,6 +125,51 @@
     }
   });
 
+  let status=null, since=0, polling=false, next=0;
+  function showAutomatic(){
+    const node=document.querySelector('[data-auto-images]');
+    if(!node)return;
+    const en=window.TractoCrmLanguage.current()==='en';
+    const title=en?'Missing photos are fetched in the background, even after you close this tab.':'Slike koje nedostaju dohvaćaju se u pozadini i nakon zatvaranja kartice.';
+    node.textContent=title+(status?' '+(en?'Pending':'Na čekanju')+' '+status.pending+
+      ' · '+(en?'Check later':'Ponovna provjera')+' '+status.waiting+
+      (status.paused?(en?' · Paused':' · Privremena stanka'):''):'');
+  }
+  async function refreshImages(){
+    if(!window.crmAutoImages||document.hidden||polling||Date.now()<next||
+       !document.querySelector('.crm-catalog,[data-photo-sku]'))return;
+    polling=true;
+    next=Date.now()+15000;
+    try{
+      const response=await fetch('/api/crm/catalog-images?since='+since,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(!response.ok)return;
+      const data=await response.json();
+      status=data.status;
+      showAutomatic();
+      for(const file of data.images){
+        const files=window.crmCatalogMedia.get(file.sku)||[];
+        if(!files.some(entry=>entry.id===file.id))window.crmCatalogMedia.set(file.sku,[...files,file]);
+        since=Math.max(since,Number(file.checkedAt));
+      }
+      if(!data.images.length)return;
+      document.querySelectorAll('.product-open[data-id]').forEach(button=>updatePhoto(Number(button.dataset.id)));
+      for(const thumb of document.querySelectorAll('[data-photo-sku]')){
+        if(thumb.querySelector('img'))continue;
+        const src=catalogPhoto({sku:thumb.dataset.photoSku});
+        if(!src)continue;
+        const image=new Image(44,44);
+        image.alt='';
+        image.loading='lazy';
+        image.src=src;
+        thumb.append(image);
+      }
+    }catch{next=Date.now()+60000}
+    finally{polling=false}
+  }
+  if(window.crmAutoImages){
+    setInterval(refreshImages,15000);
+    document.addEventListener('visibilitychange',refreshImages);
+  }
   const previousRender = render;
-  render = function () { previousRender(); mount(); };
+  render = function () { previousRender(); mount(); void refreshImages(); };
 })();

@@ -139,7 +139,7 @@
   function thumbnail(item) {
     const product=findProduct(item.productId);
     const src=catalogPhoto(product||{sku:item.sku});
-    return `<span class="cx-thumb" aria-hidden="true">${icon('box')}${src?
+    return `<span class="cx-thumb" data-photo-sku="${esc(product?.sku||item.sku||'')}" aria-hidden="true">${icon('box')}${src?
       `<img src="${esc(src)}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>`;
   }
   document.addEventListener('error',event=>{
