@@ -280,6 +280,11 @@ test('Super administrator manages seller access while both roles can open busine
   assert.equal(await fifth.textContent(),'Browser Seller');
 
   const seller = await signedInPage(t, 'en', 1280, account);
+  await open(seller, 'crm/settings');
+  assert.equal(await seller.locator('[data-settings-tab]').count(),3);
+  assert.equal(await seller.locator('[data-eracuni-panel],[data-crm-export-history]').count(),0);
+  await seller.locator('[data-settings-tab=data]').click();
+  await seller.locator('[data-crm-export=saved]').waitFor();
   await open(seller, 'crm/directory');
   await seller.getByText('Ogledna tvrtka', { exact: true }).waitFor();
   await open(seller, 'crm/admin');
@@ -878,4 +883,38 @@ test('activity bell clears on open, survives reload and shows only subsequent ac
   await page.locator('[data-crm-ui="notifications"]:not(.crm-notifications)').first().click();
   assert.equal((await second).status(),200);
   assert.equal(await badge.count(),0);
+});
+
+test('settings sections keep edits, switch language and open ERP tools on narrow screens',async t=>{
+  const page=await signedInPage(t,'hr',320);
+  await open(page,'crm/settings');
+  const tab=key=>page.locator('[data-settings-tab="'+key+'"]');
+  assert.equal(await page.locator('[data-settings-tab]').count(),4);
+  await tab('account').press('ArrowDown');
+  assert.equal(await tab('erp').getAttribute('aria-selected'),'true');
+  await tab('erp').press('ArrowLeft');
+  const interval=page.locator('#rules [name=callDays]');
+  await interval.fill('52');
+  await tab('erp').click();
+  await page.locator('[data-eracuni-check]').waitFor();
+  await page.locator('.settings-setup summary').click();
+  await page.getByText('ERACUNI_API_TOKEN',{exact:true}).waitFor();
+  for(const key of ['erp','rules','data','account']){
+    await tab(key).click();
+    assert.equal(await page.getByRole('tabpanel').count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),key);
+  }
+  await page.selectOption('#crm-language','en');
+  await page.getByRole('tab',{name:/Follow-up rules/}).click();
+  assert.equal(await interval.inputValue(),'52');
+  await tab('rules').press('End');
+  await page.locator('[data-crm-export-history-load]').click();
+  await page.locator('[data-crm-export-history-load]:enabled').waitFor();
+  await tab('erp').click();
+  await page.locator('[data-settings-catalog]').click();
+  await page.locator('.crm-catalog-management[open] [data-product-import-eracuni]').waitFor();
+  await open(page,'crm/settings');
+  await tab('erp').click();
+  await page.locator('#settings-view-erp a[href="#crm/import"]').click();
+  await page.locator('[data-flex-eracuni]').waitFor();
 });

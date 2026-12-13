@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Postavke su podijeljene na Moj račun, Pravila kontakta, e-račune i CRM podatke. Promjena cjeline čuva unesene rokove. Administrator ima prečace za uvoz partnera i upravljanje katalogom. Na manjim zaslonima izbornik je iznad sadržaja.
+
 - Zvono prikazuje broj novih aktivnosti od zadnjeg pregleda. Otvaranje zvona ili poveznice „Vidi sve” na Dashboardu prodaje označava aktivnosti pročitanima za prijavljeni račun. Starije aktivnosti ostaju dostupne u pregledu.
 
 - Poslužitelj automatski dohvaća fotografije koje nedostaju u katalogu i na stavkama računa kupaca. Zadržava postojeće slike, nastavlja nakon restarta i prikazuje napredak u upravljanju katalogom. Dodana je pohrana u SQLite i PostgreSQL te prijenos slika i statusa provjera.

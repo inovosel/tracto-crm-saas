@@ -146,36 +146,6 @@ function dashboard(){const orderTotal=orders.reduce((n,o)=>n+o.total,0);return h
 function renderLeads(calls=false){const list=leads.filter(l=>(!calls||!l.done)&&(leadFilter==='all'||l.priority===leadFilter)&&(!crmSearch||`${l.name} ${l.person} ${l.segment}`.toLowerCase().includes(crmSearch.toLowerCase())));return heading(crmText(calls?'Moji pozivi danas':'Potencijalni kupci i kupci'),crmText(calls?'Jasan sljedeći korak za svakog kupca, poredan po prioritetu.':'Kontakti, kvalifikacija i povijest suradnje na jednom mjestu.'))+crmUi`<div class="crmfilters">${[['all','Svi prioriteti'],['Visok','Visok prioritet'],['Srednji','Srednji prioritet'],['Nizak','Nizak prioritet']].map(([v,t])=>crmUi`<button class="filter ${leadFilter===v?'active':''}" data-action="leadfilter" data-value="${v}">${t}</button>`).join('')}</div>${leadsTable(list,calls?'Lista za kontakt':'Baza kupaca',calls?null:'leads')}${calls?crmUi`<p class="note">Ova proba prikazuje ogledne razloge prioriteta. U postavkama možete spremiti željene intervale; automatski izračun prema stvarnim kupnjama dodajemo uz povezivanje podataka.</p>`:''}`}
 function renderOrders(){return heading(crmText('Narudžbe kupaca'),crmText('Narudžbe iz webshopa i CRM-a na jednom mjestu.'),'neworder',crmText('Nova narudžba'))+crmUi`<div class="successbox">Prijenos u e-racune nije uključen. Ovdje možete isprobati unos i pregled oglednih narudžbi; stvarni dokumenti se ne izrađuju.</div><section class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Broj</th><th>Kupac</th><th>Datum</th><th>Izvor</th><th>Naručeno prema cijenama s weba</th><th>Prijenos u e-racune</th><th></th></tr></thead><tbody>${orders.length?orders.map(o=>crmUi`<tr><td><strong>${esc(o.id)}</strong></td><td>${esc(o.customer)}</td><td>${esc(o.date)}</td><td>${esc(o.source)}</td><td>${money(o.total)}</td><td><span class="pill gray">Nije povezano</span></td><td><button class="companylink" data-action="orderdetail" data-id="${esc(o.id)}">Pregled →</button></td></tr>`).join(''):crmUi`<tr><td colspan="7" class="empty">Još nema oglednih narudžbi. Izradite prvu iz CRM-a ili webshop košarice.</td></tr>`}</tbody></table></div></section>`}
 function renderQualification(){return heading(crmText('Kvalifikacija kupca'),crmText('Upitnik se učitava…'))}
-function renderSettings(){
- const language=window.TractoCrmLanguage;
- const googleLinked=window.crmGoogleSsoLinked;
- const settingsHeading=heading(language.span('Pravila i postavke'),language.span('Integracije i pravila prodajnog kontakta.'),'newlead',language.span('Novi potencijalni kupac'));
- const intervals=[
-  ['callDays','Redoviti kontakt s kupcem','Broj dana od prethodnog kontakta','Interval kontakta u danima',365],
-  ['quoteDays','Ponovno javljanje nakon ponude','Broj radnih dana nakon slanja','Interval nakon ponude',60],
-  ['newDays','Prvi kontakt za novi upit','Željeni rok obrade novog potencijalnog kupca','Rok za novi upit',30],
- ];
- return crmUi`<div ${language.region()}>${settingsHeading}</div>`+language.panel()+(window.TractoCrmAppearance?.panel() || '')+
-  (window.crmGoogleSsoConfigured ? crmUi`<section class="card partner-card-section" ${language.region()} aria-labelledby="crm-google-settings-heading">
-    <h2 id="crm-google-settings-heading">${language.span('Google prijava')}</h2>
-    <p>${language.span(googleLinked ? 'Google račun je povezan.' : 'Google račun nije povezan.')}</p>
-    <a class="btn soft" href="/auth/google/settings">${language.span(googleLinked ? 'Upravljaj Google vezom' : 'Poveži Google račun')}</a>
-  </section>` : '')+
-  (window.TractoERacuniAdmin?.panel() || '')+(window.TractoExports?.panel() || '')+
-  crmUi`<section class="card" ${language.region()}>
-    <div class="cardhead"><h2>${language.span('Pravila prioriteta')}</h2>
-      <span class="pill amber">${language.span('Postavke za buduće povezivanje')}</span></div>
-    <form id="rules">
-      ${intervals.map(([name,label,description,inputLabel,max])=>crmUi`<label class="ruleitem">
-        <div><strong>${language.span(label)}</strong><small>${language.span(description)}</small></div>
-        <input ${language.attr('aria-label',inputLabel)} name="${name}" type="number" min="1" max="${max}" value="${rules[name]}" required>
-        ${language.span('dana')}
-      </label>`).join('')}
-      <button class="btn blue" style="margin-top:20px">${language.span('Spremi postavke')}</button>
-      <p class="note">${language.span('Intervali se spremaju u CRM bazu.')}</p>
-    </form>
-  </section>`;
-}
 function renderCampaigns(){return heading(crmText('Kampanje i akcije'),crmText('Planiranje ponude po brendu i segmentu.'),'campaign',crmText('Nova kampanja'))+crmUi`<section class="card"><span class="pill blue">Ogledna kampanja</span><h2 style="margin:15px 0;font-size:22px">Pripremite autopraonicu za sezonu</h2><p class="note">TracLab · aktivna pjena i prateća pomagala · ciljana skupina: autopraonice</p><div class="buttons"><a class="btn blue" href="#crm/leads">Odaberi kupce →</a><a class="btn soft" href="#catalog/auto">Pregled proizvoda</a></div><p class="note">Kampanja je primjer. Slanje poruka i stvarni popusti nisu aktivirani.</p></section>`}
 function render(){selectCatalogLanguage();closeOverlay();const hash=/^#crm(?:\/|$)/.test(location.hash)?location.hash:'#crm';if(hash.startsWith('#crm')){const route=hash.slice(1);let inner=route==='crm'?dashboard():route==='crm/calls'?renderLeads(true):route==='crm/leads'?renderLeads():route==='crm/orders'?renderOrders():route==='crm/qualification'?renderQualification():route==='crm/settings'?renderSettings():route==='crm/products'?heading(crmText('Proizvodi i brendovi'),crmText('Katalog proizvoda s tracto.hr'),'neworder',crmText('Nova narudžba'))+renderCrmCatalog():renderCampaigns();$('#app').innerHTML=crmShell(inner);document.title='TRACTO CRM — '+crmText(crmNav.find(n=>'#'+n[0]===hash)?.[2]||'Pregled')}else{$('#app').innerHTML=hash.startsWith('#catalog')?renderCatalog():renderHome();document.title='TRACTO — Profesionalna rješenja za čistoću';if(hash==='#home-brands')setTimeout(()=>$('#brands')?.scrollIntoView({behavior:'smooth'}),10);const video=$('#hero-video');if(video&&matchMedia('(prefers-reduced-motion: reduce)').matches){video.pause();const b=$('[data-action="video"]');if(b){b.textContent='▶';b.setAttribute('aria-label','Pokreni video')}}}translateShopUI($('#app'));if(isEnglishShop())document.title='TRACTO — Professional cleaning solutions';document.querySelector('meta[name=description]').content=isEnglishShop()?'Professional car wash chemicals, HoReCa cleaning products, spare parts and accessories. Tracto webshop and CRM preview.':'Probna verzija Tracto webshopa i CRM-a. Rješenja za autopraonice, HoReCa, rezervni dijelovi i pomagala za čišćenje.';window.scrollTo(0,0)}
 let overlayOverflow;

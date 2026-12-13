@@ -28,14 +28,14 @@
         <span data-eracuni-status-text ${language.textMarker(description)}>${esc(language.text(description))}</span>
       </div>
       <button type="button" class="btn blue" data-eracuni-check ${result === 'checking' ? 'disabled' : ''}>${language.span('Provjeri vezu s e-računima')}</button>
-      <h3>${language.span('Postavljanje na serveru')}</h3>
+      <details class="settings-setup"><summary>${language.span('Postavljanje na serveru')}</summary>
       <p>${language.span('U privatnu datoteku ')}<code>.env</code>${language.span(' unesi podatke iz e-računa i šifru artikla za provjeru.')}</p>
       <dl class="crm-eracuni-config">
         <div><dt>${language.span('API korisničko ime')}</dt><dd><code>ERACUNI_API_USERNAME</code></dd></div>
         <div><dt>${language.span('API tajni ključ')}</dt><dd><code>ERACUNI_API_SECRET_KEY</code></dd></div>
         <div><dt>${language.span('API token tvrtke')}</dt><dd><code>ERACUNI_API_TOKEN</code></dd></div>
         <div><dt>${language.span('Šifra postojećeg artikla')}</dt><dd><code>ERACUNI_PROBE_PRODUCT_CODE</code></dd></div>
-      </dl>
+      </dl></details>
     </section>`;
   }
 

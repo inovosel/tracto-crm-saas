@@ -140,7 +140,7 @@ Docker sluša samo na loopback adresi. Postavi HTTPS reverse proxy prema 127.0.0
    `https://crm.example.com/auth/google/callback`. Na serveru koristi HTTPS.
 3. U privatni `.env` upiši `GOOGLE_OAUTH_CLIENT_ID` i
    `GOOGLE_OAUTH_CLIENT_SECRET` pa ponovno pokreni CRM s istim volumenom.
-4. Prijavi se postojećim CRM podacima, otvori **Postavke → Google prijava**,
+4. Prijavi se postojećim CRM podacima, otvori **Postavke → Moj račun → Google prijava**,
    potvrdi CRM lozinku i odaberi Google račun s istom e-mail adresom.
    Nakon povezivanja možeš koristiti tipku za Google prijavu.
 
@@ -298,7 +298,7 @@ prenesenom shemom.
 ## Podaci
 SQLite datoteka `data/crm.sqlite` (Docker volume crm_data) ostaje nakon restarta. Stvarni podaci stare cloud baze nisu uključeni u originalni ZIP. U starom CRM-u preuzmi kopiju JSON kroz Podaci i račun, zatim uvezi u novu praznu bazu prije prvog spremanja. Postojeći CRM koristi snapshot s kontrolom revizije, ne normalizirane SQL tablice. Dio starih postavki može ostati u lokalnom browser storageu.
 
-U **Postavke → Kopije CRM podataka** preuzmi redovnu JSON kopiju iz baze
+U **Postavke → CRM podaci → Kopije CRM podataka** preuzmi redovnu JSON kopiju iz baze
 ili kopiju iz preglednika radi oporavka nespremljenih izmjena. Redovni
 izvoz u evidenciji čuva ID računa, vrijeme i reviziju baze. Super
 administrator vidi do 50 posljednjih evidentiranih izvoza u **Povijesti

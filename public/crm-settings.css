@@ -1,0 +1,90 @@
+.settings-page {
+  --settings-ink: #152f48;
+  --settings-muted: #52677b;
+  --settings-line: #dce5ed;
+  --settings-accent: var(--crm-theme-primary,#114e8a);
+  max-width: 1150px;
+  margin-inline: auto;
+  color: var(--settings-ink);
+  container: settings / inline-size;
+}
+.settings-page .crmheading {align-items:center;margin-bottom:24px}
+.settings-page .crmheading h1 {margin:0}
+.settings-layout {display:grid;grid-template-columns:clamp(210px,24%,265px) minmax(0,1fr);align-items:start;gap:26px}
+.settings-nav {display:grid;gap:5px}
+.settings-nav button {
+  color:var(--settings-ink);background:transparent;text-align:left;
+  display:flex;gap:13px;align-items:center;padding:15px 14px;
+  border:1px solid transparent;border-radius:10px;font:inherit;cursor:pointer
+}
+.settings-nav .icon {width:21px;height:21px;flex-shrink:0}
+.settings-nav strong,.settings-rule strong {font-size:15px;font-weight:650;line-height:1.35}
+.settings-nav small,.settings-rule small {display:block;font-size:13px;line-height:1.45;margin-top:3px;color:var(--settings-muted)}
+.settings-nav button:hover {background:#fff}
+.settings-nav button[aria-selected=true] {background:var(--settings-accent);color:white}
+.settings-nav button[aria-selected=true] small {color:inherit}
+.settings-page :focus-visible {outline:3px solid var(--crm-theme-focus,#306ba4);outline-offset:3px}
+.settings-view {min-width:0;background:#fff;border:1px solid var(--settings-line);border-radius:16px}
+.settings-view[hidden] {display:none!important}
+.settings-page .settings-view > section {
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  padding:clamp(20px,3cqi,32px);margin:0;min-width:0;color:inherit
+}
+.settings-page .settings-view > section + section {border-top:1px solid var(--settings-line)}
+.settings-page .settings-view :is(h2,legend,.crm-language-field),.settings-page #eracuni-settings-heading {
+  font-size:18px;font-weight:700;color:var(--settings-ink);margin:0;line-height:1.35
+}
+.settings-page .settings-view :is(p,.note) {
+  color:var(--settings-muted);font-size:14px;line-height:1.55;margin:6px 0 0;max-width:70ch
+}
+.settings-view p:empty {display:none}
+.settings-view .btn {min-height:42px;font-size:14px;white-space:normal;line-height:1.3;text-align:center}
+.settings-view .btn.soft {color:var(--settings-accent);background:var(--crm-theme-surface,#eef4fb);border:1px solid var(--settings-line)}
+.settings-view .btn.soft:hover {border-color:var(--settings-accent)}
+.settings-view section:has(.crm-language-field) {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:20px}
+.settings-view .crm-language-field {display:contents}
+.settings-view #crm-language {grid-column:2;grid-row:1/3;min-width:175px;font-size:15px;font-weight:500;min-height:44px;margin:0}
+.settings-view #crm-language-help {grid-column:1}
+.settings-view .crm-palette-options {grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;gap:12px;margin-top:18px}
+.settings-view .crm-palette-option {padding:10px;gap:12px}
+.settings-view .crm-palette-option:has(:checked) {border-color:var(--settings-accent);outline:1px solid var(--settings-accent)}
+.settings-view .crm-palette-preview {height:43px}
+.settings-google {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.settings-view #rules {margin-top:20px}
+.settings-actions,.settings-view .crm-export-panel > button {margin-top:16px}
+.settings-rule {display:grid;grid-template-columns:1fr 84px auto;align-items:center;gap:12px;padding:17px 0;border-top:1px solid var(--settings-line);font-size:14px}
+.settings-rule input {min-width:0;width:100%;border:1px solid #afbfcd;border-radius:8px;min-height:44px;font:inherit;padding:8px 10px}
+.settings-setup {border-top:1px solid var(--settings-line);margin-top:24px;padding-top:18px}
+.settings-setup summary {font-size:15px;font-weight:600;cursor:pointer;color:var(--settings-accent)}
+.settings-setup code {overflow-wrap:anywhere;white-space:normal;font-size:13px}
+.settings-actions {display:flex;gap:10px;flex-wrap:wrap}
+@container settings (max-width:950px){
+  .settings-view .crm-palette-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings-layout {gap:16px}
+}
+@container settings (max-width:740px){
+  .settings-layout {grid-template-columns:minmax(0,1fr)}
+  .settings-nav {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .settings-nav button {padding:12px 10px;gap:9px;border-color:var(--settings-line);background:#fff;min-height:46px}
+  .settings-nav button:last-child:nth-child(odd) {grid-column:1/-1}
+  .settings-nav small {display:none}
+  .settings-nav strong {font-size:14px}
+  .settings-nav .icon {width:18px;height:18px}
+  .settings-page .crmheading {margin-bottom:16px}
+}
+@container settings (max-width:510px){
+  .settings-page .settings-view > section {padding:18px 15px}
+  .settings-view section:has(.crm-language-field) {display:flex;align-items:stretch;flex-direction:column}
+  .settings-view #crm-language {margin:10px 0 0;min-width:0;width:100%}
+  .settings-view .btn {width:100%}
+  .settings-view .crm-palette-options {gap:9px}
+  .settings-view .crm-palette-option {padding:7px;gap:9px}
+  .settings-view .crm-palette-option-label {font-size:13px}
+  .settings-rule {grid-template-columns:84px 1fr;gap:10px}
+  .settings-rule > :first-child {grid-column:1/-1}
+}
+@container settings (max-width:350px){
+  .settings-nav strong {font-size:13px}
+  .settings-nav button {padding:10px 7px;gap:6px}
+  .settings-nav .icon {width:16px;height:16px}
+}
