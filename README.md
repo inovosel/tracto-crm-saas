@@ -15,6 +15,11 @@ prodavatelja**. Ondje možeš dodati račun, urediti ime, e-mail ili lozinku te
 deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
 istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
 
+U **Admin → Tim → Moj prodajni profil** super administrator može odabrati
+slobodan aktivni profil ili **Novi prodajni profil** i kliknuti **Spremi profil**.
+Zadržava administratorske ovlasti i dobiva prečac **Moj prodajni dan**.
+Odabir **Bez prodajnog profila** oslobađa profil i čuva njegove dodjele i rezultate.
+
 Deaktivacija, promjena e-maila i postavljanje nove lozinke poništavaju
 aktivne sesije tog prodavatelja. Novi račun zadano dobiva **Novi prodajni profil**.
 Možeš povezati i slobodan profil ili odabrati **Bez prodajnog profila**.

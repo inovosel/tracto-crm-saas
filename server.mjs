@@ -498,6 +498,13 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const {status,result}=await checkERacuni(sku);
    return send(res,status,{result});
  }
+ if (p==='/api/admin/my-sales-profile') {
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
+   if(method!=='PATCH')return send(res,405,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const salesProfileId=await accounts.setAdminProfile(session,JSON.parse(await body(req,1024)));
+   return send(res,200,{salesProfileId});
+ }
  if (p==='/api/admin/sales-profiles' || p.startsWith('/api/admin/sales-profiles/')) {
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Računima upravlja super administrator.'});
    const id=p.match(/^\/api\/admin\/sales-profiles\/([1-9][0-9]{0,8})$/)?.[1];
@@ -510,7 +517,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
      await accounts.setProfileActive(id,JSON.parse(await body(req,1024))?.active);
    }else if(method!=='GET'||id)return send(res,405,{});
-   return send(res,200,{profiles:await accounts.salesProfiles()});
+   return send(res,200,{profiles:await accounts.salesProfiles(),adminProfileId:session.salesProfileId});
  }
  if (p === sellersPath || p.startsWith(sellersPath + '/')) {
    if (!accounts.canManageAccounts(session)) return send(res,403,{error:'Računima upravlja super administrator.'});

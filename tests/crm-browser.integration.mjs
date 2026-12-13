@@ -256,7 +256,7 @@ test('Super administrator manages seller access while both roles can open busine
   await admin.locator('#team-week').waitFor();
   await team.click();
 
-  const add = admin.locator('#seller-accounts-panel form');
+  const add = admin.locator('#seller-accounts-panel [data-seller-account-form]');
   const fourth=admin.locator('[data-profile-toggle="4"][data-active="true"]');
   const toggle=admin.locator('[data-profile-toggle="4"]');
   await toggle.click();
@@ -648,4 +648,23 @@ test('confirmed demo removal keeps accounts and does not seed demo again', async
   await page.reload();
   await page.waitForFunction(() => window.crmDemo?.enabled === false && window.crmBooting === false);
   assert.equal(await hideDemo.count(),0);
+});
+
+test('admin links an existing profile and retains team management on mobile',async t=>{
+  const page=await signedInPage(t,'en',390);
+  await open(page,'crm/admin');
+  const profile=page.locator('[data-admin-profile] select');
+  const submit=page.locator('[data-admin-profile] button');
+  await profile.selectOption('1');
+  await submit.click();
+  const day=page.locator('#seller-accounts-panel a[href="#crm/sales/1"]');
+  await day.waitFor();
+  await page.reload();
+  await day.waitFor();
+  assert.equal(await profile.inputValue(),'1');
+  await page.locator('[data-seller-new]').waitFor();
+  await profile.selectOption('');
+  await submit.click();
+  await day.waitFor({state:'detached'});
+  await page.locator('[data-profile-toggle="1"]').waitFor();
 });

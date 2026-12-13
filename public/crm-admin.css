@@ -159,3 +159,7 @@
   .crm-admin .admin-period span { width: 100%; }
   .crm-admin .admin-goal summary { padding: 8px 0; }
 }
+
+.crm-admin [data-admin-profile] { align-items: flex-end; }
+.crm-admin [data-admin-profile] .field { flex: 1 1 240px; max-width: 420px; margin: 0; }
+.crm-admin [data-admin-profile] [role=alert] { flex-basis: 100%; }

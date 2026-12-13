@@ -1090,3 +1090,35 @@ test('SQLite upgrades the four-profile constraint without losing account links, 
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
   } finally { db.close(); }
 });
+
+test('admin can link, change and release only their own profile without losing privileges',async t=>{
+  const crm=await isolatedCrm(t);
+  const admin=await crm.login(adminEmail,adminPassword);
+  const save=(salesProfileId,cookie=admin,extra={})=>crm.request('/api/admin/my-sales-profile',{
+    cookie,method:'PATCH',payload:{salesProfileId,...extra}
+  });
+  const stateFor=async cookie=>(await crm.request('/api/crm/state',{cookie})).json();
+  const email='profile-seller@example.test';
+  await crm.request('/api/admin/sellers',{cookie:admin,method:'POST',
+    payload:{name:'Existing',email,password:sellerPassword,salesProfileId:'2'}});
+  const seller=await crm.login(email,sellerPassword);
+  assert.equal((await save('1',seller)).status,403);
+  assert.equal((await save('1',admin,{role:'seller'})).status,400);
+  assert.equal((await save('2')).status,409);
+  assert.equal((await save('1')).status,200);
+  assert.equal((await stateFor(seller)).sellerNames['1'],'Administrator');
+  assert.equal((await save('2')).status,409);
+  assert.equal((await stateFor(admin)).account.salesProfileId,'1');
+  assert.deepEqual(await (await save('new')).json(),{salesProfileId:'5'});
+  const linked=await stateFor(admin);
+  assert.equal(linked.canManageAccounts,true);
+  assert.deepEqual(linked.account,{role:'super_admin',name:'Administrator',salesProfileId:'5'});
+  assert.equal(linked.sellerNames['1'],undefined);
+  assert.equal((await save(null)).status,200);
+  assert.equal((await stateFor(admin)).salesProfiles.find(p=>p.id==='5').linked,undefined);
+  const db=new DatabaseSync(crm.databasePath);
+  try {
+    assert.deepEqual(db.prepare('SELECT action FROM seller_account_audit WHERE actor_id=seller_id ORDER BY id').all().map(row=>row.action),
+      ['profile_linked','profile_changed','profile_unlinked']);
+  } finally { db.close(); }
+});

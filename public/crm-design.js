@@ -262,7 +262,7 @@
  function salesProfileLink() {
    const account = window.crmAccount;
    const profileId = account?.salesProfileId;
-   if (account?.role !== 'seller' || typeof profileId !== 'string' || !window.crmSellerName?.(profileId)) return '';
+   if (typeof profileId !== 'string' || !window.crmSellerName?.(profileId)) return '';
    return ui`<a class="btn soft full" href="#crm/sales/${encodeURIComponent(profileId)}">Moj prodajni dan →</a>`;
  }
  document.addEventListener('change',e=>{if(e.target.id==='crm-region'){region=e.target.value;window.crmRegionFilter=region;render()}if(e.target.matches('#crm-dashboard-filter select')){priority=e.target.value;query=$('#crm-dashboard-filter input').value;render()}});

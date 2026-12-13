@@ -36,6 +36,27 @@
     </fieldset>`;
   }
 
+  function ownProfile() {
+    const account=window.crmAccount;
+    if (!account) return '';
+    const id=account.salesProfileId;
+    return `<div class="admin-section-head"><h2>${language.span('Moj prodajni profil')}</h2>
+      ${id ? `<a href="#crm/sales/${esc(id)}">${language.span('Moj prodajni dan →')}</a>` : ''}
+      </div>
+      <p class="note"><strong>${esc(account.name)}</strong> · ${language.span('Administratorske ovlasti ostaju nepromijenjene.')}</p>
+      <form class="admin-actions" data-admin-profile>
+        <label class="field">${language.span('Prodajni profil')}
+          <select name="salesProfileId">
+            <option value="" ${id?'':'selected'}>${language.text('Bez prodajnog profila')}</option>
+            ${window.crmSellerOptions(id,true)}
+            <option value="new">${language.text('Novi prodajni profil')}</option>
+          </select>
+        </label>
+        <button type="submit" class="btn blue small">${language.span('Spremi profil')}</button>
+        <p role="alert"></p>
+      </form>`;
+  }
+
   function panel() {
     if (window.crmCanManageAccounts !== true) return '';
     return `<section class="card partner-card-section admin-roster" id="${panelId}" ${language.region()}>
@@ -59,6 +80,7 @@
       <p data-seller-account-status role="status" class="note"></p>
       <div data-seller-account-list></div>
       <button type="button" data-seller-accounts-reload class="admin-text-action">${language.span('Osvježi popis računa')}</button>
+      ${ownProfile()}
       <div class="admin-section-head">
         <h2>${language.span('Profili bez računa')}</h2>
         <button type="button" class="btn soft small" data-profile-add>${language.span('Dodaj profil bez računa')}</button>
@@ -136,16 +158,20 @@
     const status = section.querySelector('[data-seller-account-status]');
     language.setText(status,'Učitavanje računa…');
     try {
-      const [{ sellers }, { profiles }] = await Promise.all([
+      const [{ sellers }, { profiles, adminProfileId }] = await Promise.all([
         request(endpoint, { signal: controller.signal }),
         request(profilesEndpoint, { signal: controller.signal }),
       ]);
       if (controller.signal.aborted || !section.isConnected) return;
-      const changed = JSON.stringify(window.crmSalesProfiles)!==JSON.stringify(profiles);
+      const account=window.crmAccount;
+      const changed = JSON.stringify(window.crmSalesProfiles)!==JSON.stringify(profiles)
+        || (account && adminProfileId!==undefined && account.salesProfileId!==adminProfileId);
+      if (account && adminProfileId!==undefined) account.salesProfileId=adminProfileId;
       window.crmSalesProfiles = profiles;
       lists.set(section, sellers);
       window.crmSellerNames = Object.fromEntries(sellers.filter(seller => seller.salesProfileId)
         .map(seller => [seller.salesProfileId,seller.name]));
+      if (account?.salesProfileId) window.crmSellerNames[account.salesProfileId]=account.name;
       if (changed && location.hash==='#crm/admin') {
         crmRequestRender();
         return;
@@ -295,6 +321,26 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.matches('[data-admin-profile]')) {
+      event.preventDefault();
+      const button=form.querySelector('button');
+      if (!window.crmCanManageAccounts || button.disabled) return;
+      button.disabled=true;
+      const alert=form.querySelector('[role=alert]');
+      language.setText(alert,'');
+      try {
+        const {salesProfileId}=await request('/api/admin/my-sales-profile',{
+          method:'PATCH',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({salesProfileId:form.elements.salesProfileId.value || null}),
+        });
+        window.crmAccount.salesProfileId=salesProfileId;
+        await load(form.closest('#'+panelId));
+        toast(language.text('Prodajni profil je spremljen.'));
+      } catch(error) {
+        language.setText(alert,error.message);
+      } finally { button.disabled=false; }
+      return;
+    }
     if (form.matches('[data-account-activity-filters]')) {
       event.preventDefault();
       return void loadActivity(form.closest('[data-account-activity]'));

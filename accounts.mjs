@@ -4,7 +4,7 @@ const adminRole = 'super_admin';
 const sellerRole = 'seller';
 const legacyProfiles = ['1', '2', '3', '4'];
 const profileColumn = `sales_profile_id TEXT CHECK (
-  sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id GLOB '[1-9]*' AND sales_profile_id NOT GLOB '*[^0-9]*')
+  sales_profile_id IS NULL OR (sales_profile_id GLOB '[1-9]*' AND sales_profile_id NOT GLOB '*[^0-9]*')
 )`;
 const sellerFields = 'id, name, email, role, active, sales_profile_id AS "salesProfileId"';
 
@@ -173,7 +173,7 @@ export function initializeSqliteAccounts(db, { adminEmail, adminPassword }) {
     }
     db.exec('CREATE TABLE IF NOT EXISTS sales_profiles (id INTEGER PRIMARY KEY, active INTEGER NOT NULL CHECK(active IN (0,1)))');
     const schema = db.prepare("SELECT sql FROM sqlite_schema WHERE name='users'").get().sql;
-    if (/sales_profile_id\s+IN\s*\(/i.test(schema)) {
+    if (/sales_profile_id\s+IN\s*\(|role\s*=\s*'seller'\s+AND\s+sales_profile_id/i.test(schema)) {
       // Replace the constrained column in place, retaining user IDs and all referencing rows.
       db.exec(`
         DROP INDEX IF EXISTS users_sales_profile_id;
@@ -345,8 +345,29 @@ export function createAccounts(store) {
           Number(id), Number(active));
       });
     },
+    setAdminProfile(actor, input) {
+      if (actor.role !== adminRole) throw new AccountRequestError(403, 'Potrebne su administratorske ovlasti.');
+      if (!input || !Object.hasOwn(input,'salesProfileId') || Object.keys(input).length !== 1) {
+        throw new AccountRequestError(400, 'Odaberi prodajni profil.');
+      }
+      const { salesProfileId } = parseSeller(input, false);
+      return store.transaction(async db => {
+        const current = await db.get('SELECT sales_profile_id FROM users WHERE id=? AND role=? AND active=1', actor.id, adminRole);
+        if (!current) throw new AccountRequestError(403, 'Potrebne su administratorske ovlasti.');
+        const id = await resolveProfile(db, salesProfileId);
+        if (id === current.sales_profile_id) return id;
+        await assertProfileAvailable(db, id, actor.id);
+        if (id && (await db.get('SELECT active FROM sales_profiles WHERE id=?',Number(id)))?.active === 0) {
+          throw new AccountRequestError(400, 'Odaberi aktivan prodajni profil.');
+        }
+        await db.run('UPDATE users SET sales_profile_id=? WHERE id=? AND role=?', id, actor.id, adminRole);
+        const action = !id ? 'profile_unlinked' : current.sales_profile_id ? 'profile_changed' : 'profile_linked';
+        await audit(db, actor.id, actor.id, action, Date.now());
+        return id;
+      });
+    },
     async listSellerNames() {
-      const sellers = await store.all('SELECT sales_profile_id, name FROM users WHERE role=? AND sales_profile_id IS NOT NULL', sellerRole);
+      const sellers = await store.all('SELECT sales_profile_id, name FROM users WHERE sales_profile_id IS NOT NULL');
       return Object.fromEntries(sellers.map(seller => [seller.sales_profile_id, seller.name]));
     },
     async listSellers() {

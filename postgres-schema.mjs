@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS tracto.users (
   role text NOT NULL CHECK (role IN ('super_admin', 'seller')),
   active integer NOT NULL CHECK (active IN (0, 1)),
   sales_profile_id text UNIQUE CONSTRAINT sales_profile_numeric CHECK (
-    sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id ~ '^[1-9][0-9]*$')
+    sales_profile_id IS NULL OR (sales_profile_id ~ '^[1-9][0-9]*$')
   )
 );
 CREATE TABLE IF NOT EXISTS tracto.sales_profiles (
@@ -27,13 +27,14 @@ DECLARE legacy_name text;
 BEGIN
   FOR legacy_name IN SELECT conname FROM pg_constraint
     WHERE conrelid='tracto.users'::regclass AND contype='c'
-      AND pg_get_constraintdef(oid) LIKE '%sales_profile_id%ANY (%'
+      AND (pg_get_constraintdef(oid) LIKE '%sales_profile_id%ANY (%'
+        OR (conname='sales_profile_numeric' AND pg_get_constraintdef(oid) LIKE '%role%'))
   LOOP
     EXECUTE format('ALTER TABLE tracto.users DROP CONSTRAINT %I', legacy_name);
   END LOOP;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='tracto.users'::regclass AND conname='sales_profile_numeric') THEN
     ALTER TABLE tracto.users ADD CONSTRAINT sales_profile_numeric CHECK (
-      sales_profile_id IS NULL OR (role='seller' AND sales_profile_id ~ '^[1-9][0-9]*$')
+      sales_profile_id IS NULL OR (sales_profile_id ~ '^[1-9][0-9]*$')
     );
   END IF;
 END

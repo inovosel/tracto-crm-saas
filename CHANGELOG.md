@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Super administrator može povezati svoj račun s prodajnim profilom, promijeniti ga ili odspojiti. SQLite i PostgreSQL automatski nadograđuju ograničenje profila uz očuvanje postojećih veza.
+
 - Administracija je podijeljena na Tim, Plan i rezultate, Prodajna pravila, Upitnike, Novosti o proizvodima, e-račune i Povijest. Na manjim ekranima odjeljak se bira iz padajućeg izbornika.
 - Tim odvaja korisničke račune od profila bez računa. Obrazac za dodavanje prodavatelja otvara se na zahtjev, a promjena kartice čuva započeti unos.
 
