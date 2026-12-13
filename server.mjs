@@ -483,6 +483,20 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const {status,result}=await checkERacuni(sku);
    return send(res,status,{result});
  }
+ if (p==='/api/admin/sales-profiles' || p.startsWith('/api/admin/sales-profiles/')) {
+   if(!accounts.canManageAccounts(session))return send(res,403,{error:'Računima upravlja super administrator.'});
+   const id=p.match(/^\/api\/admin\/sales-profiles\/([1-9][0-9]{0,8})$/)?.[1];
+   if(!id && p!=='/api/admin/sales-profiles')return send(res,404,{});
+   if(method==='POST' && !id){
+     const profileId=await accounts.addProfile();
+     return send(res,201,{profileId});
+   }
+   if(method==='PATCH' && id){
+     if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+     await accounts.setProfileActive(id,JSON.parse(await body(req,1024))?.active);
+   }else if(method!=='GET'||id)return send(res,405,{});
+   return send(res,200,{profiles:await accounts.salesProfiles()});
+ }
  if (p === sellersPath || p.startsWith(sellersPath + '/')) {
    if (!accounts.canManageAccounts(session)) return send(res,403,{error:'Računima upravlja super administrator.'});
    const id = p === sellersPath ? '' : p.slice(sellersPath.length + 1);
@@ -519,7 +533,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const catalogMedia=await storage.all(`SELECT ${mediaColumns} FROM catalog_media ${mediaSort}`);
      return send(res,200,{revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
        canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
-       sellerNames:await accounts.listSellerNames(),
+       sellerNames:await accounts.listSellerNames(),salesProfiles:await accounts.salesProfiles(),
        account:{name:session.name,role:session.role,salesProfileId:session.salesProfileId}});
    }
    if(method!=='PUT')return send(res,405,{});

@@ -124,7 +124,7 @@ window.TractoCrmLanguage.register({
   "Gmail nije dostupan.": "Gmail is unavailable.",
   "Grad / mjesto": "City / town",
   "Grupni e-mail": "Group email",
-  "ID prodavatelja (1–4)": "Seller ID (1–4)",
+  "ID prodavatelja": "Seller ID",
   "Ishod kampanje": "Campaign outcome",
   "Izravni prikaz poruka nije povezan. Otvori upite u Gmailu.": "Message preview is disconnected. Open enquiries in Gmail.",
   "Izvoz artikala": "Export products",

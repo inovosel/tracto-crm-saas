@@ -15,10 +15,29 @@ CREATE TABLE IF NOT EXISTS tracto.users (
   hash text NOT NULL,
   role text NOT NULL CHECK (role IN ('super_admin', 'seller')),
   active integer NOT NULL CHECK (active IN (0, 1)),
-  sales_profile_id text UNIQUE CHECK (
-    sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id IN ('1', '2', '3', '4'))
+  sales_profile_id text UNIQUE CONSTRAINT sales_profile_numeric CHECK (
+    sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id ~ '^[1-9][0-9]*$')
   )
 );
+CREATE TABLE IF NOT EXISTS tracto.sales_profiles (
+  id integer PRIMARY KEY, active integer NOT NULL CHECK (active IN (0,1))
+);
+DO $profiles$
+DECLARE legacy_name text;
+BEGIN
+  FOR legacy_name IN SELECT conname FROM pg_constraint
+    WHERE conrelid='tracto.users'::regclass AND contype='c'
+      AND pg_get_constraintdef(oid) LIKE '%sales_profile_id%ANY (%'
+  LOOP
+    EXECUTE format('ALTER TABLE tracto.users DROP CONSTRAINT %I', legacy_name);
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='tracto.users'::regclass AND conname='sales_profile_numeric') THEN
+    ALTER TABLE tracto.users ADD CONSTRAINT sales_profile_numeric CHECK (
+      sales_profile_id IS NULL OR (role='seller' AND sales_profile_id ~ '^[1-9][0-9]*$')
+    );
+  END IF;
+END
+$profiles$;
 ALTER TABLE tracto.users ADD COLUMN IF NOT EXISTS google_subject text;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_subject ON tracto.users (google_subject);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_nocase ON tracto.users (lower(email COLLATE "C"));

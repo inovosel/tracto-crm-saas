@@ -337,6 +337,7 @@
       window.crmGoogleSsoConfigured=loaded.googleSsoConfigured===true;
       window.crmGoogleSsoLinked=loaded.googleSsoLinked===true;
       window.crmSellerNames=loaded.sellerNames || {};
+      window.crmSalesProfiles=loaded.salesProfiles;
       window.crmBuildInfo=loaded.buildInfo;
       window.crmDemo=loaded.demo;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');

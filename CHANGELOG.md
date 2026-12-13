@@ -2,6 +2,11 @@
 
 ## U pripremi
 
+- Superadministrator može proširiti i smanjiti prodajni tim, uključujući
+  profile bez računa. Dashboard, izvještaji, dodjele i uvoz koriste
+  promjenjiv popis prodavatelja. SQLite i PostgreSQL pri pokretanju
+  nadograđuju dosadašnje ograničenje od četiri profila.
+
 - Superadministrator može dohvatiti sve partnere iz e-računa iz **Uvoza
   podataka**, pregledati podudaranja i potvrditi spremanje u CRM.
 - Aktivna stavka bočnog izbornika koristi pomičnu oznaku bez sjene.

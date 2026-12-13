@@ -80,7 +80,9 @@ function loadBackup(file) {
       ? db.prepare('SELECT id,checked_at FROM catalog_media_checks').all() : [];
     const priceLists = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='catalog_price_lists'").get()
       ? db.prepare('SELECT id,reference_date,items,actor_id,imported_at FROM catalog_price_lists').all() : [];
-    return { snapshot, users, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, priceLists };
+    const profiles = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sales_profiles'").get()
+      ? db.prepare('SELECT id,active FROM sales_profiles ORDER BY id').all() : [];
+    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, media, mediaChecks, priceLists };
   } finally {
     db.close();
   }
@@ -98,9 +100,10 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-function migrationTables({ snapshot, users, audit, exports, imports, accountSessions, media, mediaChecks, priceLists }) {
+function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, media, mediaChecks, priceLists }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
+    ['sales_profiles', ['id','active'], profiles],
     ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id', 'google_subject'], users],
     ['seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit],
     ['account_session_audit', ['id', 'account_id', 'action', 'occurred_at'], accountSessions],

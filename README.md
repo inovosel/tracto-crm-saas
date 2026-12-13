@@ -16,8 +16,13 @@ deaktivirati ili ponovno aktivirati prodavatelja. Prodavatelji imaju pristup
 istim poslovnim podacima. Obrazac za račune vidljiv je super administratoru.
 
 Deaktivacija, promjena e-maila i postavljanje nove lozinke poništavaju
-aktivne sesije tog prodavatelja. Super administrator može povezati račun s
-jednim od četiri postojeća prodajna profila. Povezani prodavatelj u
+aktivne sesije tog prodavatelja. Novi račun zadano dobiva **Novi prodajni profil**.
+Možeš povezati i slobodan profil ili odabrati **Bez prodajnog profila**.
+Opcijom **Dodaj profil bez računa** proširuješ tim bez otvaranja pristupa CRM-u.
+Za slobodne profile koristi **Ukloni iz tima** i **Vrati u tim**.
+Za povezani profil otvori **Uredi** i promijeni **Aktivan račun**.
+Deaktivirani profil zadržava dodjele i rezultate te se izostavlja iz novih dodjela.
+Povezani prodavatelj u
 korisničkom računu ima prečac **Moj prodajni dan**. Deaktivacija zadržava
 vezu s profilom. Za prijenos najprije odaberi **Bez prodajnog profila** na
 prethodnom računu, a zatim poveži novi račun. Pristup poslovnim podacima,

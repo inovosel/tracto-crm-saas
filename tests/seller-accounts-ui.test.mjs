@@ -44,10 +44,10 @@ test('admin shows the linked account name and restores the profile label after u
   const list = {};
   const section = {
     isConnected: true,
-    querySelector: selector => selector === '[data-seller-account-status]' ? status : list,
+    querySelector: selector => selector === '[data-seller-account-status]' ? status : selector === '[data-unlinked-profiles]' ? {} : list,
     querySelectorAll: () => [option],
   };
-  const window = { crmCanManageAccounts: true };
+  const window = { crmCanManageAccounts: true, crmSalesProfiles: [{id:'4',active:true}] };
   window.crmSellerName = id => window.crmSellerNames?.[id] || 'Prodavatelj ' + id;
   const document = {
     addEventListener() {},
@@ -57,7 +57,7 @@ test('admin shows the linked account name and restores the profile label after u
   let sellers = [{ id: 'seller', salesProfileId: '4', name: 'Igor <Test>', active: true }];
   runInNewContext(source, {
     window, document, AbortController, esc: value => String(value ?? '').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
-    fetch: async () => ({ ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => ({ sellers }) }),
+    fetch: async () => ({ ok: true, headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => ({ sellers, profiles:window.crmSalesProfiles }) }),
   });
 
   await window.TractoSellerAccounts.load();

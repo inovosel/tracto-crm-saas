@@ -563,7 +563,7 @@ window.TractoCrmLanguage.register({
   "Za izračun prometa postojećih kupaca potrebni su potpuni i usklađeni iznosi.": "Existing-customer revenue requires complete and consistent entries.",
   "Crtica označava nedostupan podatak.": "A dash indicates missing data.",
   "TRACTO d.o.o. | Tjedni izvještaj prodaje": "TRACTO d.o.o. | Weekly sales report",
-  "Iznosi su bez PDV-a i zbrajaju dnevne unose prodavatelja. Oznaka 1/4 znači da je unesen rezultat jednog od četiri prodavatelja. Prazni dani prekidaju liniju. Tjedni cilj firme dijeli se na ponedjeljak do petka.": "Amounts exclude VAT and combine each seller’s daily entries. A marker of 1/4 means one of four sellers has entered a result. The line breaks on days without entries. The weekly company target is divided across Monday to Friday.",
+  "Iznosi su bez PDV-a i zbrajaju dnevne unose prodavatelja. Prazni dani prekidaju liniju. Tjedni cilj firme dijeli se na ponedjeljak do petka.": "Amounts exclude VAT and combine each seller’s daily entries. The line breaks on days without entries. The weekly company target is divided across Monday to Friday.",
   "DEMO · postojeći proizvod": "DEMO · existing product",
   "TRACLAB / autopraonice": "TRACLAB / car washes",
 });

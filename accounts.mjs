@@ -2,9 +2,9 @@ import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 
 const adminRole = 'super_admin';
 const sellerRole = 'seller';
-const salesProfiles = ['1', '2', '3', '4'];
+const legacyProfiles = ['1', '2', '3', '4'];
 const profileColumn = `sales_profile_id TEXT CHECK (
-  sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id IN (${salesProfiles.map(id => `'${id}'`).join(', ')}))
+  sales_profile_id IS NULL OR (role = 'seller' AND sales_profile_id GLOB '[1-9]*' AND sales_profile_id NOT GLOB '*[^0-9]*')
 )`;
 const sellerFields = 'id, name, email, role, active, sales_profile_id AS "salesProfileId"';
 
@@ -113,7 +113,8 @@ function parseSeller(input, create) {
     values.active = input.active;
   }
   if (Object.hasOwn(input, 'salesProfileId')) {
-    if (input.salesProfileId !== null && !salesProfiles.includes(input.salesProfileId)) {
+    if (input.salesProfileId !== null && input.salesProfileId !== 'new' &&
+        (typeof input.salesProfileId !== 'string' || !/^[1-9][0-9]{0,8}$/.test(input.salesProfileId))) {
       throw new AccountRequestError(400, 'Odaberi postojeći prodajni profil.');
     }
     values.salesProfileId = input.salesProfileId;
@@ -170,6 +171,18 @@ export function initializeSqliteAccounts(db, { adminEmail, adminPassword }) {
     if (!db.prepare('PRAGMA table_info(users)').all().some(column => column.name === 'google_subject')) {
       db.exec('ALTER TABLE users ADD COLUMN google_subject TEXT');
     }
+    db.exec('CREATE TABLE IF NOT EXISTS sales_profiles (id INTEGER PRIMARY KEY, active INTEGER NOT NULL CHECK(active IN (0,1)))');
+    const schema = db.prepare("SELECT sql FROM sqlite_schema WHERE name='users'").get().sql;
+    if (/sales_profile_id\s+IN\s*\(/i.test(schema)) {
+      // Replace the constrained column in place, retaining user IDs and all referencing rows.
+      db.exec(`
+        DROP INDEX IF EXISTS users_sales_profile_id;
+        ALTER TABLE users RENAME COLUMN sales_profile_id TO previous_profile;
+        ALTER TABLE users ADD COLUMN ${profileColumn};
+        UPDATE users SET sales_profile_id=previous_profile;
+        ALTER TABLE users DROP COLUMN previous_profile;
+      `);
+    }
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_subject ON users(google_subject)');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_sales_profile_id ON users(sales_profile_id)');
     db.exec('DELETE FROM sessions WHERE NOT EXISTS (SELECT 1 FROM users WHERE users.email=sessions.email)');
@@ -222,6 +235,20 @@ export function createAccounts(store) {
   async function assertEmailAvailable(db, email, id) {
     const existing = await db.get(`SELECT id FROM users WHERE ${emailKey('email')}=${emailKey('?')}`, email);
     if (existing && existing.id !== id) throw new AccountRequestError(409, 'Adresa e-pošte već se koristi.');
+  }
+
+  async function resolveProfile(db, value) {
+    if (value === null || legacyProfiles.includes(value)) return value;
+    if (value === 'new') {
+      const row = await db.get('SELECT MAX(id) AS last FROM sales_profiles');
+      const id = Math.max(4, Number(row.last)) + 1;
+      await db.run('INSERT INTO sales_profiles(id,active) VALUES (?,1)', id);
+      return String(id);
+    }
+    if (!await db.get('SELECT id FROM sales_profiles WHERE id=?', Number(value))) {
+      throw new AccountRequestError(400, 'Odaberi postojeći prodajni profil.');
+    }
+    return value;
   }
 
   async function assertProfileAvailable(db, profileId, id) {
@@ -294,6 +321,30 @@ export function createAccounts(store) {
       return {activity:page.map(({actorName,accountName,action,occurredAt}) =>
         ({actorName,accountName,action,occurredAt:Number(occurredAt)})),nextCursor};
     },
+    async salesProfiles() {
+      const profiles = new Map(legacyProfiles.map(id => [id, {id, active:true}]));
+      for (const row of await store.all('SELECT id,active FROM sales_profiles ORDER BY id')) {
+        const id = String(row.id);
+        profiles.set(id, {id, active:Boolean(row.active)});
+      }
+      for (const row of await store.all('SELECT sales_profile_id,active FROM users WHERE sales_profile_id IS NOT NULL')) {
+        const id = row.sales_profile_id;
+        profiles.set(id, {id, active:Boolean(row.active), linked:true});
+      }
+      return [...profiles.values()];
+    },
+    addProfile() {
+      return store.transaction(db => resolveProfile(db, 'new'));
+    },
+    setProfileActive(id, active) {
+      if (typeof active !== 'boolean') throw new AccountRequestError(400,'Neispravan status računa.');
+      return store.transaction(async db => {
+        await resolveProfile(db, id);
+        await assertProfileAvailable(db, id);
+        await db.run('INSERT INTO sales_profiles(id,active) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET active=excluded.active',
+          Number(id), Number(active));
+      });
+    },
     async listSellerNames() {
       const sellers = await store.all('SELECT sales_profile_id, name FROM users WHERE role=? AND sales_profile_id IS NOT NULL', sellerRole);
       return Object.fromEntries(sellers.map(seller => [seller.sales_profile_id, seller.name]));
@@ -306,7 +357,7 @@ export function createAccounts(store) {
       const values = parseSeller(input, true);
       return store.transaction(async db => {
         await assertEmailAvailable(db, values.email);
-        const profileId = values.salesProfileId ?? null;
+        const profileId = await resolveProfile(db, values.salesProfileId ?? null);
         await assertProfileAvailable(db, profileId);
         const id = randomUUID();
         const { salt, hash } = passwordCredentials(values.password);
@@ -327,7 +378,7 @@ export function createAccounts(store) {
         const email = values.email ?? existing.email;
         const name = values.name ?? existing.name;
         const active = values.active ?? Boolean(existing.active);
-        const profileId = values.salesProfileId === undefined ? existing.salesProfileId : values.salesProfileId;
+        const profileId = values.salesProfileId === undefined ? existing.salesProfileId : await resolveProfile(db, values.salesProfileId);
         await assertEmailAvailable(db, email, id);
         const activeChanged = active !== Boolean(existing.active);
         const credentialsChanged = email !== existing.email || values.password !== undefined;

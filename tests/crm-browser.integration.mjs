@@ -236,12 +236,22 @@ test('Super administrator manages seller access while both roles can open busine
   await admin.getByText('Seller accounts', { exact: true }).click();
 
   const add = admin.locator('#seller-accounts-panel form');
+  const fourth=admin.locator('[data-admin-seller-name="4"]');
+  const toggle=admin.locator('[data-profile-toggle="4"]');
+  await toggle.click();
+  await fourth.waitFor({state:'detached'});
+  await toggle.click();
+  await fourth.waitFor();
+  assert.equal(await add.locator('[name=salesProfileId]').inputValue(),'new');
   await add.getByLabel('Full name').fill('Browser Seller');
   await add.getByLabel('Email', { exact: true }).fill(account.email);
   await add.getByLabel('Initial password').fill(account.password);
   await add.getByRole('button', { name: 'Add seller' }).click();
   const edit = admin.getByRole('button', { name: 'Edit account: Browser Seller' });
   await edit.waitFor();
+  const fifth=admin.locator('[data-admin-seller-name="5"]');
+  await fifth.waitFor();
+  assert.equal(await fifth.innerText(),'Browser Seller');
 
   const seller = await signedInPage(t, 'en', 1280, account);
   await open(seller, 'crm/directory');
@@ -264,6 +274,7 @@ test('Super administrator manages seller access while both roles can open busine
   await dialog.getByRole('checkbox', { name: 'Active account' }).uncheck();
   await dialog.getByRole('button', { name: 'Save account' }).click();
   await dialog.waitFor({ state: 'hidden' });
+  await fifth.waitFor({state:'detached'});
   await newSession.reload();
   assert.equal(new URL(newSession.url()).pathname, '/login', 'The deactivated session must redirect to login');
   await newSession.locator('#crm-login-form').waitFor();

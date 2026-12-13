@@ -14,7 +14,10 @@
     {id:'meetings', label:'Sastanci', target:8, weight:10},
     {id:'offers', label:'Ponude', target:10, weight:10}
   ];
-  const ids = ['1','2','3','4'];
+  const profiles = () => window.crmSalesProfiles ?? ['1','2','3','4'].map(id=>({id,active:true}));
+  const activeIds = () => profiles().filter(profile=>profile.active).map(profile=>profile.id);
+  window.crmActiveSellerIds = activeIds;
+  const reportIds = entries => profiles().filter(({id,active})=>active || entries?.[id]).map(({id})=>id);
   const sample = {
     company:{actual:23940,target:28000},
     results:{
@@ -55,12 +58,14 @@
   let week = monday(TractoPurchasePriority.today());
   let demo = false;
   const profileLabel = (settings,id) => settings.names[id] || 'Prodavatelj '+id;
-  const sellers = settings => ids.map(id => ({
-    id, name:window.crmSellerNames?.[id] || settings.names[id] || t('Prodavatelj')+' '+id,
-  }));
-  window.crmSellerName = id => sellers(data()).find(seller => seller.id === String(id))?.name || '';
-  window.crmSellerOptions = id => sellers(data()).map(seller =>
-    ui`<option value="${seller.id}" ${String(id)===seller.id?'selected':''}>${esc(seller.name)}</option>`).join('');
+  const sellerName = (settings,id) => window.crmSellerNames?.[id] || settings.names[id] || t('Prodavatelj')+' '+id;
+  const sellers = settings => activeIds().map(id => ({id,name:sellerName(settings,id)}));
+  window.crmSellerName = id => profiles().some(profile=>profile.id===String(id)) ? sellerName(data(),String(id)) : '';
+  window.crmSellerOptions = (id,availableOnly=false) => {
+    const settings=data();
+    return profiles().filter(profile => profile.id===String(id) || (profile.active && (!availableOnly || !profile.linked)))
+      .map(profile => ui`<option value="${profile.id}" ${String(id)===profile.id?'selected':''}>${esc(sellerName(settings,profile.id))}${profile.active?'':' ('+t('Deaktiviran')+')'}</option>`).join('');
+  };
   function ownerField(id) {
     return ui`<label class="field">Vlasnik zapisa<select name="sellerId">
       <option value="">Nije dodijeljen</option>${crmSellerOptions(id)}</select></label>`;
@@ -267,10 +272,11 @@
     const weekdays=['Pon','Uto','Sri','Čet','Pet','Sub','Ned'];
     const sumEntries=(entries,metric)=>{
       const values=entries.map(entry=>entry?.[metric]).filter(validAmount);
-      return {value:values.length?values.reduce((sum,value)=>sum+cents(value),0)/100:null,count:values.length};
+      return {expected:entries.length,value:values.length?values.reduce((sum,value)=>sum+cents(value),0)/100:null,count:values.length};
     };
     const rows=weekdays.map((day,index)=>{
       const date=isoDate(asDate(week)+index*dayMs);
+      const ids=reportIds(settings.dailyResults?.[date]);
       const entries=ids.map(id=>settings.dailyResults?.[date]?.[id]);
       return {day:t(day),date,sales:sumEntries(entries,'sales'),newSales:sumEntries(entries,'newSales'),
         target:dailyTarget(metrics[0],weeklyTarget,date)};
@@ -284,7 +290,7 @@
       return ui`<strong class="team-trend-${tone}">${label}${amount}</strong>`;
     };
     const actualCell=entry=>entry.value===null?'—':`${formatValue(entry.value,true)}
-      ${entry.count<ids.length?ui`<small>${entry.count}/${ids.length} unosa</small>`:''}`;
+      ${entry.count<entry.expected?ui`<small>${entry.count}/${entry.expected} unosa</small>`:''}`;
     return ui`<section class="team-trend" aria-labelledby="team-trend-title">
       <h3 id="team-trend-title">Promet po danima</h3>
       <div class="team-trend-legend">
@@ -304,7 +310,7 @@
           <td role="cell">${trendCell('Cilj',formatValue(row.target,true))}</td>
           <td role="cell">${trendCell('Prema cilju',comparison(row))}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="note">Iznosi su bez PDV-a i zbrajaju dnevne unose prodavatelja. Oznaka 1/4 znači da je unesen rezultat jednog od četiri prodavatelja. Prazni dani prekidaju liniju. Tjedni cilj firme dijeli se na ponedjeljak do petka.</p>
+      <p class="note">Iznosi su bez PDV-a i zbrajaju dnevne unose prodavatelja. Prazni dani prekidaju liniju. Tjedni cilj firme dijeli se na ponedjeljak do petka.</p>
     </section>`;
   }
 
@@ -458,6 +464,7 @@
     const total=validAmount(stored.company?.actual)?stored.company.actual:null;
     const target=validAmount(stored.company?.target)?stored.company.target:plan?.target??null;
     const newSales=newCustomerActual(stored);
+    const ids=reportIds(stored.results);
     const newCount=ids.filter(id=>validAmount(stored.results?.[id]?.actual?.newSales)).length;
     const existing=total!==null&&newCount===ids.length&&cents(total)>=cents(newSales)
       ?(cents(total)-cents(newSales))/100:null;
@@ -725,7 +732,7 @@
       if (form.dataset.edit === 'daily') {
         const date=fields.get('daily-date');
         const id=form.dataset.seller;
-        if (!ids.includes(id) || asDate(date)===null || date>TractoPurchasePriority.today()) return;
+        if (!activeIds().includes(id) || asDate(date)===null || date>TractoPurchasePriority.today()) return;
         const actual=Object.fromEntries(metrics.map(metric=>[metric.id,readNumber('actual-'+metric.id)]));
         if (actual.sales!==null && actual.newSales!==null && actual.newSales>actual.sales) {
           error.textContent=t('Promet novih kupaca mora biti uključen u ukupni promet.');
@@ -748,7 +755,7 @@
         report.company = {actual:readNumber('actual'), target:readNumber('target')};
       } else if (form.dataset.edit === 'settings') {
         const weights = Object.fromEntries(metrics.map(metric => [metric.id,readNumber('weight-'+metric.id)]));
-        const names = Object.fromEntries(ids.map(id => [id,fields.get('name-'+id).trim()]));
+        const names = Object.fromEntries(activeIds().map(id => [id,fields.get('name-'+id).trim()]));
         if (Object.values(weights).reduce((sum,value) => sum+value,0)!==100 || Object.values(names).some(name=>!name)) {
           error.textContent = t('Unesi sva imena i postavi težine tako da zbroj bude 100%.');
           return;
@@ -758,7 +765,7 @@
           error.textContent=t('Prag žute mora biti niži od praga zelene.');
           return;
         }
-        settings.names = names;
+        settings.names = {...settings.names,...names};
         report.weights = weights;
         report.thresholds = {green,amber};
       } else {
@@ -800,7 +807,7 @@
       const sellerId = owner.value;
       const current = readStore('tracto_demo_leads',leads);
       const record = current.find(entry => String(entry.id)===form.dataset.id);
-      if (!record || (sellerId && !ids.includes(sellerId))) return;
+      if (!record || (sellerId && !activeIds().includes(sellerId) && String(record.sellerId)!==sellerId)) return;
       const updated = current.map(entry => entry===record ? {...entry,sellerId} : entry);
       const error = form.querySelector('[role=alert]');
       error.textContent = '';

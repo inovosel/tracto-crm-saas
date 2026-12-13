@@ -2,6 +2,12 @@
   const key = 'tracto_crm_language';
   const choices = ['hr','en'];
   const english = {
+    'Dodaj profil bez računa': 'Add profile without account',
+    'Novi prodajni profil': 'New sales profile',
+    'Profili bez računa': 'Profiles without accounts',
+    'Ukloni iz tima': 'Remove from team',
+    'Vrati u tim': 'Restore to team',
+    'Deaktivacija uklanja prodavatelja iz aktivnog tima i čuva njegove dodjele i rezultate.': 'Deactivation removes the seller from the active team and retains their assignments and results.',
     'TRACTO dashboard': 'TRACTO dashboard',
     'Dashboard prodaje': 'Sales dashboard',
     'Potencijalni kupci': 'Prospects',

@@ -1006,3 +1006,63 @@ test('catalog and partner retrieval are restricted to super administrators', asy
     assert.equal((await crm.request(endpoint,{method:'POST',cookie:seller})).status,403);
   }
 });
+
+test('additional sales profiles are unique, reversible and restricted to administrators', async t => {
+  const crm = await isolatedCrm(t);
+  const admin = await crm.login(adminEmail, adminPassword);
+  const create = email => crm.request('/api/admin/sellers', { cookie: admin, method: 'POST',
+    payload: { email, name: email.split('@')[0], password: sellerPassword, salesProfileId: 'new' } });
+  const results = await Promise.all(['five@example.test','six@example.test'].map(create));
+  const sellers = await Promise.all(results.map(async response => (await response.json()).seller));
+  assert.deepEqual(sellers.map(s => s.salesProfileId).sort(), ['5','6']);
+  const roster = async () => (await (await crm.request('/api/crm/state',{cookie:admin})).json()).salesProfiles;
+  const toggle = (id, active, cookie=admin) => crm.request('/api/admin/sales-profiles/'+id,{cookie,method:'PATCH',payload:{active}});
+  const user = await crm.login(sellers[0].email,sellerPassword);
+  assert.equal((await toggle('1',false,user)).status,403);
+  const addProfile = cookie => crm.request('/api/admin/sales-profiles',{cookie,method:'POST'});
+  assert.equal((await addProfile(user)).status,403);
+  assert.equal((await (await addProfile(admin)).json()).profileId,'7');
+  assert.equal((await toggle('5',false)).status,409);
+  assert.equal((await toggle('1',false)).status,200);
+  assert.equal((await roster()).find(p=>p.id==='1').active,false);
+  assert.equal((await toggle('1',true)).status,200);
+  for (const active of [false,true]) {
+    const response = await crm.request('/api/admin/sellers/'+sellers[0].id,{cookie:admin,method:'PATCH',payload:{active}});
+    assert.equal(response.status,200);
+    assert.equal((await roster()).find(p=>p.id===sellers[0].salesProfileId).active,active);
+  }
+});
+
+test('SQLite upgrades the four-profile constraint without losing account links, sessions or audit rows', async t => {
+  const crm = await isolatedCrm(t, path => {
+    const sessions = seedLegacyDatabase(path);
+    const db = new DatabaseSync(path);
+    try {
+      db.exec(`
+        ALTER TABLE users RENAME TO previous_users;
+        CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, role TEXT NOT NULL, active INTEGER NOT NULL,
+          sales_profile_id TEXT CHECK(sales_profile_id IS NULL OR (role='seller' AND sales_profile_id IN ('1','2','3','4'))),
+          google_subject TEXT);
+        CREATE UNIQUE INDEX users_sales_profile_id ON users(sales_profile_id);
+        INSERT INTO users SELECT 'admin',email,'Admin',salt,hash,'super_admin',1,NULL,NULL FROM previous_users;
+        INSERT INTO users SELECT 'seller','linked@example.test','Linked',salt,hash,'seller',1,'4','google-id' FROM previous_users;
+        DROP TABLE previous_users;
+        CREATE TABLE seller_account_audit(id INTEGER PRIMARY KEY,actor_id TEXT REFERENCES users(id),
+          seller_id TEXT REFERENCES users(id),action TEXT,occurred_at INTEGER);
+        INSERT INTO seller_account_audit VALUES(1,'admin','seller','created',1);
+      `);
+    } finally { db.close(); }
+    return sessions;
+  });
+  const result = await (await crm.request('/api/crm/state',{cookie:crm.legacySession})).json();
+  assert.equal(result.sellerNames['4'],'Linked');
+  assert.deepEqual(result.state,state);
+  const db = new DatabaseSync(crm.databasePath);
+  try {
+    assert.equal(db.prepare('SELECT seller_id FROM seller_account_audit').get().seller_id,'seller');
+    assert.equal(db.prepare("SELECT google_subject FROM users WHERE id='seller'").get().google_subject,'google-id');
+    db.exec("UPDATE users SET sales_profile_id='5' WHERE id='seller'");
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  } finally { db.close(); }
+});
