@@ -890,6 +890,15 @@ test('settings sections keep edits, switch language and open ERP tools on narrow
   await open(page,'crm/settings');
   const tab=key=>page.locator('[data-settings-tab="'+key+'"]');
   assert.equal(await page.locator('[data-settings-tab]').count(),4);
+  for(const width of [280,320,360,375,390,430]){
+    await page.setViewportSize({width,height:720});
+    const layout=await page.locator('[data-settings-tab]').evaluateAll(tabs=>tabs.map(tab=>{
+      const {left,right}=tab.getBoundingClientRect();
+      return {left,right:window.visualViewport.width-right,overflow:tab.scrollWidth-tab.clientWidth};
+    }));
+    assert.ok(layout.every(x=>x.left>=16&&x.right>=16&&x.overflow<=1),JSON.stringify({width,layout}));
+  }
+  await page.setViewportSize({width:320,height:844});
   await tab('account').press('ArrowDown');
   assert.equal(await tab('erp').getAttribute('aria-selected'),'true');
   await tab('erp').press('ArrowLeft');

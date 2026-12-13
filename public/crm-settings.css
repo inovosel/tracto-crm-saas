@@ -88,3 +88,20 @@
   .settings-nav button {padding:10px 7px;gap:6px}
   .settings-nav .icon {width:16px;height:16px}
 }
+@media (max-width:510px) {
+  .settings-page {
+    margin-inline:10px;
+    margin-inline-start:max(10px,env(safe-area-inset-left,0px));
+    margin-inline-end:max(10px,env(safe-area-inset-right,0px));
+  }
+  .settings-nav button,.settings-nav button > span {
+    min-inline-size:0;
+    max-inline-size:100%;
+    overflow-wrap:anywhere;
+  }
+  .settings-nav button {white-space:normal;box-sizing:border-box}
+}
+@container settings (max-width:270px) {
+  .settings-nav button {align-items:center;justify-content:center;text-align:center;padding:9px 5px}
+  .settings-nav .icon {display:none}
+}

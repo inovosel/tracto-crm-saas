@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Na uskim mobilnim ekranima povećan je bočni razmak uz postavke i omogućeno prelamanje naziva unutar gumba.
+
 - Postavke su podijeljene na Moj račun, Pravila kontakta, e-račune i CRM podatke. Promjena cjeline čuva unesene rokove. Administrator ima prečace za uvoz partnera i upravljanje katalogom. Na manjim zaslonima izbornik je iznad sadržaja.
 
 - Zvono prikazuje broj novih aktivnosti od zadnjeg pregleda. Otvaranje zvona ili poveznice „Vidi sve” na Dashboardu prodaje označava aktivnosti pročitanima za prijavljeni račun. Starije aktivnosti ostaju dostupne u pregledu.
