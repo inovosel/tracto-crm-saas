@@ -2,6 +2,12 @@
 
 ## U pripremi
 
+- e-računi 1.1.0 (15. 12. 2026.) — zajednički red svih API poziva po CRM bazi, razmak 1,5 sekundi, trajno zaustavljanje nakon odbijene prijave, ručni nastavak uz probni artikl, petominutna predmemorija računa i administratorska evidencija potrošnje. Dodane su tablice `erp_gate` i `erp_calls` za SQLite i PostgreSQL.
+
+- e-računi 1.0.1 — na kartici kupca i kontakta posebno je označen onemogućen API pristup, bez prikaza korisničkog imena i sadržaja odgovora servisa.
+
+- Tabidoo i e-računi 1.0.0 — provjera jedinstvenog OIB-a, pregled i poništavanje serije veza u PostgreSQL-u, zaštita od nesklada OIB-a i prikaz izdanih računa na povezanim kontaktima. Ponovni uvoz ažurira izvorni ERP zapis.
+
 - U pregledu proizvoda dodan je tablični prikaz s filtrima i sortiranjem u zaglavljima, izborom vidljivih stupaca te premještanjem povlačenjem ili tipkama. Kartice i tablica dijele izbor broja proizvoda po stranici.
 
 - Na uskim mobilnim ekranima povećan je bočni razmak uz postavke i omogućeno prelamanje naziva unutar gumba.

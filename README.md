@@ -244,6 +244,39 @@ samo valjane iznose s valutom EUR i do pet decimala. Ostala polja artikla
 uvoze se i kada iznos ne ispunjava te uvjete. Pregled uvoza ima ograničenje
 od 10.000 artikala i odbija prevelike odgovore.
 
+### Potrošnja API-ja i zaustavljanje integracije
+
+U **Postavke → e-računi → Potrošnja API-ja** super administrator može
+pregledati zadnja 24 sata, zadnjih 30 poziva i ručno zaustaviti slanje.
+Otvaranje i osvježavanje pregleda čita samo CRM bazu. Evidencija sadrži
+metodu, vrijeme, trajanje, HTTP status i ishod odgovora servisa. Lokalna
+validacija poslovnih podataka može odbiti i odgovor koji je servis označio
+uspješnim. Ne spremaju se parametri, tijela poruka ni vjerodajnice.
+Starije zapise CRM čisti nakon sedam dana, pri pozivima i jednom na sat.
+Broj zahtjeva u redu i pogodaka predmemorije odnosi se na trenutni proces.
+
+Prije prve nadogradnje postavi `ERACUNI_START_PAUSED=true` u privatni
+`.env` ako želiš pokrenuti CRM bez slanja zahtjeva. Postavka se koristi
+samo za prvi zapis u tablici `erp_gate`. Nakon toga stanje određuje baza.
+Kod odbijene prijave, HTTP 401 ili 403 CRM obustavlja nove pozive,
+uključujući pozadinski dohvat slika. Tek nakon što je API račun ponovno
+dostupan odaberi **Provjeri vezu i nastavi**. Potvrda šalje jedan
+`ProductGetByCode` s postavljenom probnom šifrom. Samo uspješna provjera
+omogućuje daljnje pozive. Obična provjera veze ne uklanja blokadu.
+
+API zahtjevi iz jedne CRM baze čekaju završetak prethodnog odgovora i
+još 1,5 sekundi. HTTP 429 produljuje stanku na najmanje jednu minutu.
+Pravila vrijede i za zasebne stranice pri dohvatu računa. Različite CRM
+baze i druge aplikacije nemaju zajednički red. Ne dijeli API korisnika
+između razvoja i produkcije. Ako više aplikacija koristi isti izlazni IP,
+potrebno je uskladiti i njihovu ukupnu učestalost.
+[Pravila servisa](https://eurofaktura.com/rhr/ApiDocumentation)
+
+CRM do pet minuta ponovno koristi uspješno dohvaćene račune istog ERP
+partnera iz memorije procesa. Podaci se ne spremaju u evidenciju poziva.
+Gumb **Osvježi iz e-računa** pokreće novi dohvat uz ista ograničenja.
+Zaustavljanje novih poziva ne uklanja postojeću predmemoriju.
+
 ### Automatski dohvat fotografija
 
 Uz postavljene API vjerodajnice CRM na poslužitelju provjerava artikle

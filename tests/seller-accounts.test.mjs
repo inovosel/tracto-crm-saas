@@ -165,6 +165,16 @@ test('only a super admin manages sellers and app data remains shared', async t =
   const disabledProbe = await crm.request(checkRoute, { method: 'POST', cookie: admin });
   assert.equal(disabledProbe.status, 503);
   assert.deepEqual(await disabledProbe.json(), { result: 'not_configured' });
+  const usage='/api/admin/e-racuni/usage';
+  assert.equal((await crm.request(usage,{cookie:session})).status,403);
+  const pause={method:'POST',payload:{action:'pause'}};
+  assert.equal((await crm.request(usage,{...pause,cookie:session})).status,403);
+  assert.equal((await crm.request(usage,{...pause,cookie:admin,requestOrigin:'https://example.test'})).status,403);
+  assert.equal((await crm.request(usage,{...pause,cookie:admin})).status,200);
+  assert.equal((await crm.request(usage,{method:'POST',cookie:admin,payload:{action:'resume'}})).status,503);
+  const usageData=await (await crm.request(usage,{cookie:admin})).json();
+  assert.equal(usageData.reason,'manual');
+  assert.equal(usageData.calls,0);
   response = await crm.request('/api/crm/state', { cookie: session });
   const sellerState = await response.json();
   assert.deepEqual(sellerState.state, state);

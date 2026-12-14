@@ -2,6 +2,14 @@ export const postgresWriteLock = 'SELECT pg_advisory_xact_lock(193219213, 1)';
 
 export const postgresSchema = `
 CREATE SCHEMA IF NOT EXISTS tracto;
+CREATE TABLE IF NOT EXISTS tracto.erp_gate (
+  id INTEGER PRIMARY KEY CHECK(id=1), reason TEXT NOT NULL, next_at BIGINT NOT NULL, active TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tracto.erp_calls (
+  id TEXT PRIMARY KEY NOT NULL, operation TEXT NOT NULL, started_at BIGINT NOT NULL,
+  duration_ms INTEGER, http_status INTEGER, outcome TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS erp_calls_recent ON tracto.erp_calls(started_at);
 CREATE TABLE IF NOT EXISTS tracto.snapshot (
   id integer PRIMARY KEY CHECK (id = 1),
   revision bigint NOT NULL CHECK (revision >= 0),

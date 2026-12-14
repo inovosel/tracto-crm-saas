@@ -576,10 +576,12 @@ export function createERacuniInvoices(env,fetchImpl=globalThis.fetch) {
   const pending=new Map();
   async function load(partnerId) {
     const [username,secretKey,token]=config;
-    const signal=AbortSignal.timeout(30000);
+    // Each split request must have time to reach the front of the shared queue.
+    const deadline=AbortSignal.timeout(90000);
     let requests=0;
     async function read(range={}) {
       if (++requests>24) throw Error('limit');
+      const signal=AbortSignal.any([deadline,AbortSignal.timeout(30000)]);
       const response=await fetchImpl(endpoint,{method:'POST',redirect:'error',signal,
         headers:{'Content-Type':'application/json',Accept:'application/json'},
         body:JSON.stringify({username,secretKey,token,method:'SalesInvoiceList',
@@ -593,6 +595,7 @@ export function createERacuniInvoices(env,fetchImpl=globalThis.fetch) {
         chunks.push(chunk);
       }
       const result=JSON.parse(Buffer.concat(chunks).toString()).response;
+      if (result?.status==='error' && /(?:pristup|račun|korisnik).{0,55}onemogućen|(?:account|access|user).{0,55}disabled/i.test(result.description)) throw Error('account_disabled');
       if (result?.status==='error' && /#noDocumentsFound\b/.test(result.description)) return [];
       if(!response.ok || result?.status!=='ok' || !Array.isArray(result.result)) throw Error('provider');
       if(result.result.length<500) return result.result;
@@ -607,7 +610,7 @@ export function createERacuniInvoices(env,fetchImpl=globalThis.fetch) {
     try {
       return {status:200,invoices:invoiceRows(await read(),partnerId)};
     } catch (error) {
-      return {status:502,result:['currency','limit'].includes(error.message)?error.message:'unavailable'};
+      return {status:502,result:['currency','limit','account_disabled'].includes(error.message)?error.message:'unavailable'};
     }
   }
   return async partnerId=>{
@@ -653,4 +656,20 @@ export function createERacuniStock(env,fetchImpl=globalThis.fetch) {
       return {at:new Date().toISOString(),quantities:[...quantities]};
     } catch { return null; }
   };
+}
+
+// A linked directory entry must still refer to the same ERP record after subsequent imports.
+export function invoicePartner(record,records,directory,version) {
+  if(!record?.eracuniPartnerId)return null;
+  const customer=record.status==='Kupac'||record.lifecycle==='customer';
+  if(!record.tabidooId)return customer&&!record.tabidooErpLink?record.eracuniPartnerId:null;
+  const clean=value=>String(value??'').trim().toUpperCase().replace(/^HR/,'').replace(/[\s.-]/g,'');
+  const oib=clean(directory?.partners.get(String(record.tabidooId)));
+  if(oib&&clean(record.oib)&&oib!==clean(record.oib))return null;
+  if(record.tabidooErpLink){
+    const source=records.find(r=>r.id===record.tabidooErpLink.source);
+    if(!oib||directory.version!==version||source?.tabidooId||source?.eracuniPartnerId!==record.eracuniPartnerId||
+       clean(source.oib)!==oib)return null;
+  }else if(!customer&&(!oib||oib!==clean(record.oib)||directory.version!==version))return null;
+  return record.eracuniPartnerId;
 }

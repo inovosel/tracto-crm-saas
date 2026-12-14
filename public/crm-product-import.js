@@ -305,6 +305,7 @@
    if(!response.ok||!Array.isArray(result.products)){
     message={
      not_configured:'Pristup e-računima nije postavljen.',
+     paused:'Integracija je zaustavljena. Provjeri postavke e-računa.',
      credentials_rejected:'e-računi nisu prihvatili API prijavu.',
      provider_rejected:'e-računi nisu odobrili dohvat kataloga.',
      busy:'Dohvat kataloga je u tijeku. Pokušaj ponovno.',

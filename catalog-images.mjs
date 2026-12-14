@@ -42,7 +42,7 @@ export function missingImages(base,patches,invoices=[]){
 
 export const fileId=(sku,file)=>createHash('sha256').update(`${sku}\0${file.fileName}\0${file.contents}`).digest('hex');
 
-export function createImageWorker({storage,base,readMedia,now=Date.now}){
+export function createImageWorker({storage,base,readMedia,now=Date.now,paused}){
   let queue=[],revision,pausedUntil=0,failures=0,timer,busy=false;
   const stats={pending:0,waiting:0};
   let dirty=false;
@@ -86,6 +86,7 @@ export function createImageWorker({storage,base,readMedia,now=Date.now}){
     stats.waiting=total-queue.length;
   }
   async function step(){
+    if(paused&&await paused()){dirty=false;return 60000}
     if(now()<pausedUntil)return pausedUntil-now();
     if(dirty||!queue.length||revision!==(await storage.get('SELECT revision FROM snapshot WHERE id=1')).revision)await scan();
     if(!queue.length)return 300000;

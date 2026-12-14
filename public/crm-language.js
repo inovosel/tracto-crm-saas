@@ -209,6 +209,9 @@
     'Veza još nije provjerena': 'Connection has not been checked',
     'Provjera čita jedan artikl prema šifri postavljenoj na serveru.':
       'The check looks up one product using the code configured on the server.',
+    'Integracija je zaustavljena. Provjeri postavke e-računa.': 'Integration paused. Check e-računi settings.',
+    'Integracija je zaustavljena': 'Integration paused',
+    'Otvori Potrošnja API-ja za provjeru i nastavak.': 'Open API usage to verify and resume.',
     'Veza nije postavljena': 'The connection is not configured',
     'Za provjeru popuni navedene postavke na serveru i ponovno izradi CRM kontejner.':
       'To run the check, configure the settings below on the server and recreate the CRM container.',

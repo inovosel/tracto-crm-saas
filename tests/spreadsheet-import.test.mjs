@@ -222,3 +222,14 @@ test('explicitly resolved duplicate codes stay linked by ERP ID without taking o
   const renamed=erpFields({documentID:'123',productCode:'BB',name:'ERP'});
   assert.equal(syncPlan([renamed],catalog)[0].action,'Preskoči');
 });
+
+test('ERP refresh targets the original partner and skips a conflicting Tabidoo tax number',()=>{
+  const {TractoFlexImport}=load('crm-flex-import.js',{TRACTO_TABIDOO:{partners:[{id:'a',raw:{OIB:'01234567896'}}]}});
+  const erp={id:2,name:'Demo',eracuniPartnerId:'11',oib:'01234567896'};
+  const alias={...erp,id:1,tabidooId:'a',tabidooErpLink:{source:2}};
+  const [update]=TractoFlexImport.prepare([{...erp,phone:'123'}],null,[alias,erp]);
+  assert.equal(update.target.id,2);
+  assert.equal(update.action,'Ažuriraj');
+  const [skip]=TractoFlexImport.prepare([{...erp,oib:'111',email:'shared'}],null,[{id:1,tabidooId:'a',email:'shared'}]);
+  assert.equal(skip.action,'Preskoči');
+});

@@ -66,3 +66,14 @@ test('reorder signals follow individual cycles, including due day and seasonal e
   assert.equal(reorderStatus({...item,average:90},'2026-02-22'),'covered');
   assert.equal(reorderStatus({...item,average:90},'2026-02-23'),'soon');
 });
+
+test('disabled invoice accounts are distinguished without exposing provider messages',async()=>{
+  for(const [description,result] of [
+    ['private@example.test korisnički pristup trenutno je onemogućen.','account_disabled'],
+    ['Account has been disabled','account_disabled'],
+    ['Other error for private@example.test','unavailable']
+  ]){
+    const read=createERacuniInvoices(env,async()=>Response.json({response:{status:'error',description}},{status:500}));
+    assert.deepEqual(await read('my-id'),{status:502,result});
+  }
+});

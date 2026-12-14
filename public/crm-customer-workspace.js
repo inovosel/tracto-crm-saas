@@ -105,6 +105,9 @@
   const linked=r=>Boolean(r.eracuniPartnerId);
   function financeMessage(r) {
     if (!r.eracuniPartnerId) return `${tr('Kupac nije povezan s e-računima.','Customer is not linked to e-računi.')} <a href="#crm/import">${t('Uvoz podataka')}</a>`;
+    if (financeSource?.error==='paused')return pausedApi();
+    if (financeSource?.error==='account_disabled')return disabledApi();
+    if (financeSource?.error==='check_link')return checkLink();
     if (financeSource?.error==='not_configured') return tr('Veza s e-računima nije postavljena.','e-računi is not configured.');
     if (financeSource?.loading) return tr('Dohvaćam račune…','Loading invoices…');
     if (financeSource?.invoices) return financeSource.invoices.length?
@@ -243,7 +246,7 @@
     root.querySelector('[data-cx-finance]').innerHTML=financials(r,data.finance)+invoiceList(r);
     root.querySelector('[data-cx-invoices]').innerHTML=invoiceList(r);
   }
-  async function refresh(r) {
+  async function refresh(r,refresh=false) {
     const request=financeSource={loading:true};
     const redraw=()=>{
       const root=document.querySelector('[data-partner-record]');
@@ -254,11 +257,12 @@
     };
     redraw();
     try {
-      const response=await fetch('/api/crm/customer-invoices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:String(r.id)})});
+      const response=await fetch('/api/crm/customer-invoices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:String(r.id),refresh})});
       const result=await response.json();
       if (response.ok && Array.isArray(result.invoices)) {
         request.invoices=result.invoices;
-        request.time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        request.time=new Date(result.fetchedAt||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+
+          (result.cached?tr(' · predmemorija',' · cached'):'');
       } else request.error=result.result;
     } catch {request.error='unavailable';}
     request.loading=false;
@@ -332,6 +336,41 @@
     if(main) (main.querySelector('.crmheading')||main).insertAdjacentHTML(main.querySelector('.crmheading')?'afterend':'afterbegin',html);
   }
   const previous=render;
+  const pausedApi=()=>tr('Integracija je zaustavljena. Administrator može provjeriti vezu u postavkama e-računa.','Integration paused. An administrator can check the connection in e-računi settings.');
+  const disabledApi=()=>tr('e-računi su onemogućili pristup API korisniku. Administrator treba provjeriti račun u e-računima.','The e-računi API account is disabled. Ask your administrator to check the account in e-računi.');
+  const checkLink=()=>tr('Provjeri vezu partnera i OIB u e-računima.','Check the partner link and tax ID in e-računi.');
+  function addInvoiceHistory(parent,r){
+    if(!parent||!r?.tabidooId||!linked(r)||crmStage(r)==='customer'||parent.parentElement.querySelector('[data-tabidoo-bills]'))return;
+    const panel=document.createElement('details');
+    panel.className='card cx';
+    panel.dataset.tabidooBills=String(r.id);
+    panel.innerHTML='<summary>'+tr('e-računi · kupnje i potraživanja','e-računi · purchases and receivables')+'</summary><div role="status"></div>';
+    const body=panel.lastElementChild;
+    let loading=false;
+    panel.addEventListener('toggle',async()=>{
+      if(!panel.open||loading)return;
+      loading=true;
+      body.textContent=tr('Dohvaćam račune…','Loading invoices…');
+      try{
+        const response=await fetch('/api/crm/customer-invoices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:String(r.id)})});
+        const data=await response.json();
+        if(data.result==='paused'){body.textContent=pausedApi();return}
+        if(data.result==='account_disabled'){body.textContent=disabledApi();return}
+        if(data.result==='check_link'){body.textContent=checkLink();return}
+        if(!response.ok||!Array.isArray(data.invoices))throw Error();
+        body.innerHTML=(data.cached?note(tr('Predmemorija','Cached')+' · '+esc(new Date(data.fetchedAt).toLocaleTimeString())):'')+table([t('Račun'),t('Datum'),tr('Artikli','Items'),tr('Iznos','Total'),tr('Otvoreno','Balance'),tr('Dospijeće','Due')],
+          sorted(data.invoices).map(x=>[esc(x.title),date(x.date),x.items.map(i=>esc(i.name)+' × '+number(i.qty)+' '+esc(i.unit)).join('<br>'),
+            money(x.amount),money(x.amount-x.paid),date(x.due)]));
+      }catch{body.textContent=tr('Dohvat računa nije uspio. Provjeri vezu i API ovlasti.','Invoice retrieval failed. Check connection and API permissions.')}
+      finally{loading=false}
+    });
+    parent.after(panel);
+  }
+  const oldDetail=detail;
+  detail=function(id){
+    oldDetail(id);
+    addInvoiceHistory(document.querySelector('#overlay .drawerhead'),leads.find(r=>r.id===id));
+  };
   render=function(){
     previous();
     const root=document.querySelector('[data-partner-record]');
@@ -339,6 +378,7 @@
     if (r&&crmStage(r)==='customer') {
       if(!root.classList.contains('cx')) mount(root,r);
     } else {
+      if(r)addInvoiceHistory(root.firstElementChild,r);
       customerId=null;
       financeSource=null;
       if (['#crm/calls','#crm/calendar'].includes(location.hash)) agenda();
@@ -377,7 +417,7 @@
       root.querySelector('#cx-'+active+' [data-cx-source="'+purchaseSource+'"]')?.focus({preventScroll:true});
       return;
     }
-    if(button.hasAttribute('data-cx-refresh')) return void refresh(r);
+    if(button.hasAttribute('data-cx-refresh')) return void refresh(r,true);
     const kind=button.dataset.cxEdit;
     const entry=(kind==='invoice'?invoices(r):journal(r)).find(x=>x.kind===kind&&x.id===button.dataset.entry);
     if (Object.hasOwn(kinds(),kind)&&(!button.dataset.entry||entry)) edit(r,kind,entry);

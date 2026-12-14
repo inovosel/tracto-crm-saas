@@ -399,3 +399,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+[data-erp-usage], [data-erp-report] { min-width: 0; max-width: 100%; }
+[data-erp-usage][aria-busy=true] button { opacity: .6; }
+[data-erp-report] .erp-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+[data-erp-report] .erp-indicator { border-inline-start: 4px solid #22845a; padding-inline-start: .7rem; }
+[data-erp-report] .erp-indicator[data-paused=true] { border-color: #bf6519; }
+[data-erp-report] .erp-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: .8rem; }
+[data-erp-report] .erp-metrics dt { font-size: .88rem; }
+[data-erp-report] .erp-metrics dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+[data-erp-report] .tablewrap { overflow: auto; max-height: 24rem; }
+[data-erp-report] table { white-space: nowrap; font-variant-numeric: tabular-nums; }

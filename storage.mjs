@@ -11,6 +11,14 @@ export function createSqliteStorage(database, credentials) {
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS erp_gate (
+      id INTEGER PRIMARY KEY CHECK(id=1), reason TEXT NOT NULL, next_at BIGINT NOT NULL, active TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS erp_calls (
+      id TEXT PRIMARY KEY NOT NULL, operation TEXT NOT NULL, started_at BIGINT NOT NULL,
+      duration_ms INTEGER, http_status INTEGER, outcome TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS erp_calls_recent ON erp_calls(started_at);
     CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,state TEXT NOT NULL);
     INSERT OR IGNORE INTO snapshot VALUES (1,0,'{}');
   `);

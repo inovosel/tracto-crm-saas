@@ -1,15 +1,25 @@
+import {createGateway,cachedInvoices} from './eracuni-gateway.mjs';
 import { bundledProducts, createImageWorker, fileId } from './catalog-images.mjs';
 import http from 'node:http';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { statSync, createReadStream } from 'node:fs';
+import { readFileSync, statSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { AccountRequestError, createAccounts } from './accounts.mjs';
 import { openStorage } from './storage.mjs';
 import { readBuildInfo } from './build-info.mjs';
-import { createERacuniStock, createERacuniInvoices, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
+import { invoicePartner, createERacuniStock, createERacuniInvoices, createERacuniCatalog, createERacuniCheck, createERacuniMedia, createERacuniPartners, createERacuniPriceList, isERacuniCatalogConfigured, isERacuniConfigured } from './eracuni.mjs';
 import { savedOrderItemCode, savedOrderReadiness } from './eracuni-order.mjs';
 import { createGoogleSso, googleCallbackPath } from './google-sso.mjs';
 import { demoStatus, removeDemoData } from './demo-data.mjs';
+
+function loadTabidooDirectory(){
+  try{
+    const text=readFileSync(new URL('./public/tabidoo-data.js',import.meta.url),'utf8').trim();
+    const data=JSON.parse(text.replace(/^window\.TRACTO_TABIDOO\s*=\s*/,'').replace(/;$/,''));
+    return {version:data.version,partners:new Map(data.partners.map(p=>[String(p.id),p.raw?.OIB]))};
+  }catch{return null}
+}
+const invoiceDirectory=loadTabidooDirectory();
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -17,14 +27,16 @@ const storage = await openStorage({
 });
 const accounts = createAccounts(storage);
 const buildInfo = readBuildInfo(new URL('./build-info.json',import.meta.url));
-const checkERacuni = createERacuniCheck(process.env);
+const gateway=await createGateway(storage,{startPaused:process.env.ERACUNI_START_PAUSED==='true'});
+let changingIntegration=false;
+const checkERacuni = createERacuniCheck(process.env,gateway.transport('ProductGetByCode'));
 const eracuniConfigured = isERacuniConfigured(process.env);
-const readERacuniStock = createERacuniStock(process.env);
-const readERacuniCatalog = createERacuniCatalog(process.env);
-const readInvoices = createERacuniInvoices(process.env);
-const readERacuniPartners = createERacuniPartners(process.env);
-const readERacuniMedia = createERacuniMedia(process.env);
-const readERacuniPriceList = createERacuniPriceList(process.env);
+const readERacuniStock = createERacuniStock(process.env,gateway.transport('WarehouseGetArticleStockQuantity'));
+const readERacuniCatalog = createERacuniCatalog(process.env,gateway.transport('ProductList'));
+const invoices=cachedInvoices(createERacuniInvoices(process.env,gateway.transport('SalesInvoiceList')));
+const readERacuniPartners = createERacuniPartners(process.env,gateway.transport('PartnerList'));
+const readERacuniMedia = createERacuniMedia(process.env,gateway.transport('ProductImageList'));
+const readERacuniPriceList = createERacuniPriceList(process.env,gateway.transport('ProductPriceListGet'));
 const eracuniCatalogConfigured = isERacuniCatalogConfigured(process.env);
 const themePalettes = new Map([
   ['forest', { primary:'#12664f', 'nav-top':'#15372e', 'nav-bottom':'#0c231d', accent:'#80d3b7', focus:'#3d806b', surface:'#edf5f1' }],
@@ -51,7 +63,7 @@ const google = createGoogleSso(process.env, origin);
 const demoEnabled = (process.env.CRM_DEMO_MODE ?? 'demo').trim() === 'demo';
 const bundledCatalog = process.env.CRM_CATALOG_BASE?.trim() !== 'empty';
 const imageWorker=eracuniCatalogConfigured&&process.env.ERACUNI_AUTO_IMAGES!=='false'
-  ? createImageWorker({storage,base:bundledCatalog?bundledProducts():[],readMedia:readERacuniMedia}) : null;
+  ? createImageWorker({storage,base:bundledCatalog?bundledProducts():[],readMedia:readERacuniMedia,paused:gateway.reason}) : null;
 imageWorker?.schedule();
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
@@ -426,23 +438,50 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      ORDER BY audit.occurred_at DESC,audit.id DESC LIMIT 50`);
    return send(res,200,{imports:rows.map(entry=>({...entry,revision:Number(entry.revision),occurredAt:Number(entry.occurredAt)}))});
  }
+ if(p==='/api/admin/e-racuni/usage'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{});
+   res.setHeader('Cache-Control','private, no-store');
+   if(method==='GET')return send(res,200,{...await gateway.report(),cacheHits:invoices.hits()});
+   if(method!=='POST')return send(res,405,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const {action}=JSON.parse(await body(req,512))??{};
+   if(changingIntegration)return send(res,409,{result:'busy'});
+   changingIntegration=true;
+   try{
+     if(action==='pause'){
+       await gateway.control('manual');
+       return send(res,200,{result:'paused'});
+     }
+     if(action!=='resume'||!await gateway.reason())return send(res,409,{result:'invalid'});
+     // Ignore the five-second product cache: only a new successful probe can resume the queue.
+     const probe=createERacuniCheck(process.env,gateway.transport('ProductGetByCode',true));
+     const outcome=await probe();
+     if(outcome.result==='verified'){await gateway.control('');imageWorker?.schedule()}
+     return send(res,outcome.status,outcome);
+   }finally{changingIntegration=false}
+ }
  if(p==='/api/admin/e-racuni/catalog'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
    if(method!=='POST')return send(res,405,{});
    const {status,result,products}=await readERacuniCatalog();
    const stock=status===200 ? await readERacuniStock() : null;
+   if(await gateway.reason())return send(res,503,{result:'paused'});
    return send(res,status,{result,products,stock});
  }
  if(p==='/api/crm/customer-invoices'){
    if(method!=='POST')return send(res,405,{});
    if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
-   const {id}=JSON.parse(await body(req,1024))??{};
+   const {id,refresh=false}=JSON.parse(await body(req,1024))??{};
+   if(typeof refresh!=='boolean')return send(res,422,{});
    const row=await storage.get('SELECT state FROM snapshot WHERE id=1');
-   const records=JSON.parse(JSON.parse(row.state).tracto_demo_leads || '[]');
-   const customer=records.find(r=>String(r.id)===id && (r.status==='Kupac'||r.lifecycle==='customer'));
-   if(!customer?.eracuniPartnerId)return send(res,404,{result:'not_linked'});
-   const {status,...data}=await readInvoices(customer.eracuniPartnerId);
-   if(status===200&&imageWorker)void imageWorker.rememberInvoices(data.invoices).catch(()=>{
+   const state=JSON.parse(row.state);
+   const records=JSON.parse(state.tracto_demo_leads || '[]');
+   const customer=records.find(r=>String(r.id)===id);
+   const partner=invoicePartner(customer,records,invoiceDirectory,state.tracto_tabidoo_version);
+   if(!partner)return send(res,404,{result:customer?.eracuniPartnerId?'check_link':'not_linked'});
+   const {status,...data}=await invoices.read(partner,refresh);
+   if(status!==200&&await gateway.reason())return send(res,503,{result:'paused'});
+   if(status===200&&!data.cached&&imageWorker)void imageWorker.rememberInvoices(data.invoices).catch(()=>{
      console.warn('Šifre artikala s računa nisu dodane u red za dohvat slika.');
    });
    res.setHeader('Cache-Control','private, no-store');
@@ -452,6 +491,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Potrebne su administratorske ovlasti.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
    const {status,result,partners}=await readERacuniPartners();
+   if(await gateway.reason())return send(res,503,{result:'paused'});
    return send(res,status,{result,partners});
  }
  if(p==='/api/crm/catalog-price-list'){
@@ -499,6 +539,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(batch && await storage.get('SELECT 1 FROM catalog_media_checks WHERE id=?',sku)){
      return send(res,200,{result:'already_checked',added:0,skipped:0});
    }
+   if(await gateway.reason())return send(res,503,{result:'paused'});
    imageWorker?.manual();
    const {status,result,files,skipped}=await readERacuniMedia(sku);
    if(status===429)res.setHeader('Retry-After','2');
@@ -528,7 +569,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
  if(p==='/api/admin/e-racuni/check'){
    if(!accounts.canManageAccounts(session))return send(res,403,{error:'Vezu može provjeriti super administrator.'});
    if(method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{});}
+   if(await gateway.reason())return send(res,503,{result:'paused'});
    const {status,result}=await checkERacuni();
+   if(await gateway.reason())return send(res,503,{result:'paused'});
    return send(res,status,{result});
  }
  const readiness=p.match(/^\/api\/e-racuni\/orders\/([A-Za-z0-9_-]{1,90})\/readiness$/);

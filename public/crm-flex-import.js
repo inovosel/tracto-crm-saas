@@ -23,8 +23,12 @@
 
  function prepareErp(partners,records,overwrite,lookup){
   const links=new Map();
+  const byRecord=new Map(records.map(r=>[r.id,r]));
+  const tabidooVat=new Map((window.TRACTO_TABIDOO?.partners||[]).map(p=>[String(p.id),vatKey(p.raw?.OIB)]));
   for(const record of records){
    const key=erpKey(record);
+   const original=record.tabidooErpLink&&byRecord.get(record.tabidooErpLink.source);
+   if(original&&!original.tabidooId&&erpKey(original)===key)continue;
    if(key) links.set(key,[...(links.get(key)||[]),record]);
   }
   const identityCounts=new Map(),targetCounts=new Map();
@@ -43,6 +47,11 @@
    else if(!target&&existingNames.has(norm(record.name))) error='Naziv već postoji — dodaj OIB, e-mail ili istu adresu';
    else if(target?.eracuniPartnerId&&key&&erpKey(target)!==key) error='Više mogućih podudaranja';
    else if(vat&&vatKey(target?.oib)&&vat!==vatKey(target.oib)) error='Različit OIB postojećeg zapisa';
+   if(target?.tabidooId){
+    const raw=tabidooVat.get(String(target.tabidooId));
+    if(target.tabidooErpLink||(!target.eracuniPartnerId&&!raw&&!target.oib)||
+      (raw&&raw.replace(/^hr/,'')!==vat.replace(/^hr/,'')))error='Različit OIB postojećeg zapisa';
+   }
    if(target&&!error) increment(targetCounts,target);
    const changes=Object.fromEntries(Object.entries(record).filter(([field,value])=>
     value&&value!==target?.[field]&&(!target?.[field]||overwrite)));
@@ -150,7 +159,8 @@
 
  const erpErrors={
   not_configured:'Za dohvat partnera potrebno je konfigurirati integraciju s e-računima.',
-  credentials_rejected:'E-računi nisu prihvatili pristupne podatke.',
+  paused:'Integracija je zaustavljena. Provjeri postavke e-računa.',
+     credentials_rejected:'E-računi nisu prihvatili pristupne podatke.',
   provider_rejected:'E-računi su odbili dohvat partnera. Provjeri API ovlasti.',
   busy:'Dohvat partnera već traje. Pokušaj ponovno za nekoliko trenutaka.',
   invalid_response:'Odgovor e-računa za popis partnera nije valjan.',
