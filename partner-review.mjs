@@ -48,11 +48,13 @@ export async function partnerReview(db,state,directory,key,now=Date.now()) {
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(r);
   }
-  return records.map(r=>{
+  const orderOwners=new Set(orders.map(order=>String(order.customerId)));
+  const country=r=>String(r.country||'').trim().toUpperCase();
+  const review=records.map(r=>{
     const id=String(r.id),partner=erp(r);
     const others=[...new Set(keys(r).flatMap(k=>groups.get(k)))].filter(x=>x!==r);
     const source=r.tabidooErpLink && byId.get(String(r.tabidooErpLink.source));
-    const validLink=!!(source && partner && invoicePartner(r,records,directory,state.tracto_tabidoo_version));
+    const validLink=!!(source && partner && (!country(source)||!country(r)||country(source)===country(r)) && invoicePartner(r,records,directory,state.tracto_tabidoo_version));
     const duplicate=others.some(x=>!validLink || x!==source || x.lifecycle==='customer'||x.status==='Kupac');
     const conflict=!!((r.tabidooErpLink&&!validLink) || (r.tabidooId && partner &&
       (!raw(r)||directory?.version!==state.tracto_tabidoo_version || (tax(r.oib)&&raw(r)!==tax(r.oib)))));
@@ -64,6 +66,21 @@ export async function partnerReview(db,state,directory,key,now=Date.now()) {
       checkedAt:Number(fact?.checked_at||0),invoiceDate:fact?.last_date||'',count:fact?.invoice_count||0,
       canCheck:!!(partner&&clear),suggest:!!(!customer&&clear&&(orderDate||fact?.invoice_count))};
   });
+  // A verified alias keeps its CRM identity. The source remains available in the raw list.
+  const byReview=new Map(review.map(x=>[x.id,x]));
+  for(const item of review){
+    const row=byId.get(item.id);
+    if(!row.tabidooErpLink||!item.canCheck||item.related.length!==1)continue;
+    const source=byId.get(String(row.tabidooErpLink.source));
+    const other=byReview.get(String(source?.id));
+    if(!other||other.related.length!==1||other.related[0]!==item.id||other.conflict)continue;
+    if(orderOwners.has(other.id)||source.openActivityCount>0||Object.keys(source.brandOwners||{}).length||source.sellerId||source.lifecycle==='lead'||source.customerJournal?.length||
+       source.productPricing&&Object.keys(source.productPricing).length)continue;
+    item.erpSource=other.id;
+    other.representedBy=item.id;
+    other.duplicate=false;
+  }
+  return review;
 }
 
 export function approvePartner(state,id,actor,now=new Date()) {

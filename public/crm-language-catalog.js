@@ -182,6 +182,8 @@ window.TractoCrmLanguage.register({
   "Prodajna kampanja": "Sales campaign",
   "Program (auto, horeca, parts, cloth)": "Programme (auto, horeca, parts, cloth)",
   "Program: auto, horeca, parts ili cloth": "Programme: auto, horeca, parts or cloth",
+  "Provjeri državu i naziv partnera": "Verify the partner’s country and name",
+  "Provjeri porezni broj partnera": "Verify the partner’s tax ID",
   "Različit OIB postojećeg zapisa": "VAT ID differs from the existing record",
   "Skupina ili segment": "Group or segment",
   "Skupina ne odgovara odabranom programu": "The group does not match the selected programme",

@@ -233,3 +233,17 @@ test('ERP refresh targets the original partner and skips a conflicting Tabidoo t
   const [skip]=TractoFlexImport.prepare([{...erp,oib:'111',email:'shared'}],null,[{id:1,tabidooId:'a',email:'shared'}]);
   assert.equal(skip.action,'Preskoči');
 });
+
+test('new Tabidoo links require matching directory tax, country and company in ERP preview',()=>{
+  const {TractoFlexImport}=load('crm-flex-import.js',{TRACTO_TABIDOO:{partners:[{id:'a',raw:{OIB:'012345678'}}]}});
+  const old={id:3,name:'Žito d.o.o.',tabidooId:'a',country:'RS'};
+  const partner={eracuniPartnerId:'42',name:'Zito DOO',country:'RS',oib:'012345678'};
+  const preview=(patch={},rows=[old])=>TractoFlexImport.prepare([{...partner,...patch}],null,rows,true)[0];
+  assert.equal(preview().target.id,3);
+  assert.equal(preview().changes.oib,'012345678');
+  assert.equal(preview().action,'Ažuriraj');
+  for(const item of [preview({country:'HR'}),preview({country:''}),preview({name:'Other'}),
+    preview({},[{...old,country:''}]),preview({},[old,{id:5,oib:partner.oib}])])
+    assert.equal(item.action,'Preskoči');
+  assert.equal(old.eracuniPartnerId,undefined);
+});

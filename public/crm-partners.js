@@ -9,7 +9,7 @@
   const proposal=()=>tr('Prijedlozi za kupce','Suggested customers');
   const review=()=>tr('Za provjeru','Needs review');
   const stages=()=>({contact:tr('Kontakt','Contact'),lead:tr('Potencijalni kupac','Lead'),customer:customer()});
-  const filter={query:'',source:'',stage:'',owner:'',region:'',purchase:'',link:'',group:''};
+  const filter={query:'',source:'',stage:'',owner:'',region:'',purchase:'',link:'',group:null};
   const pageSize=25;
   let page=0, busy=false;
   const labelOwner=id=>id?crmSellerName(id)||String(id):tr('Nedodijeljeno','Unassigned');
@@ -27,12 +27,16 @@
       return {r,tabTax,id:String(r.id),stage:crmStage(r),owner:owner||'-',region:region||'-',
         query:norm([r.name,r.oib,tabTax,r.region,r.email,r.id,r.eracuniPartnerId].join(' '))};
     });
+    const byId=new Map(index.map(x=>[x.id,x]));
+    const linked=x=>Boolean(String(x.r.eracuniPartnerId??'').trim());
+    if(filter.group===null)filter.group=index.some(linked)?'primary':'';
     const unmapped=tr('Nije određeno','Unknown');
     const regionNames=Object.fromEntries([...regions].map(k=>[k,TractoRegions.entries.find(x=>x.id===k)?.name||k]));
     const header=`<div class="crmheading"><div><h1>${all()}</h1><p>${tr('Pregled CRM zapisa i prethodnih kupnji','CRM records and previous purchases')}</p></div>
       <a class="btn soft small" href="#crm/clients">${tr('Kupci','Customers')} →</a></div>`;
     $('#app').innerHTML=crmShell(header+`<section class="pr-index">
       <div class="pr-tabs"></div>
+      <p class="note pr-mode"></p>
       <div class="card pr-controls">
         <label class="field">${tr('Pretraži partnere','Search partners')}<input type="search" name="query" placeholder="${tr('Naziv, OIB, grad ili ID','Name, tax ID, city or ID')}"></label>
         <button class="btn soft small pr-toggle" type="button" aria-expanded="false">${tr('Filtri','Filters')}</button>
@@ -57,14 +61,26 @@
     function draw(){
       const active=Object.entries(filter).filter(([k,v])=>v&&!['query','group'].includes(k)).length;
       toggle.textContent=tr('Filtri','Filters')+(active?' ('+active+')':'');
-      const groups=[['',all(),index.length],['suggest',proposal(),index.filter(x=>x.suggest).length],
-        ['review',review(),index.filter(x=>x.conflict||x.duplicate).length]];
-      root.querySelector('.pr-tabs').innerHTML=groups.map(([k,label,n])=>`<button type="button" data-group="${k}" aria-pressed="${filter.group===k}">${label} <b>${ready||!k?n:'—'}</b></button>`).join('');
+      const primary=x=>linked(x)&&!x.representedBy;
+      const outside=x=>!linked(x);
+      const groups=[['primary',tr('Imenik e-računa','ERP directory'),index.filter(primary).length],
+        ['outside',tr('Bez ERP veze','Not linked'),index.filter(outside).length],
+        ['suggest',proposal(),index.filter(x=>x.suggest).length],
+        ['review',review(),index.filter(x=>x.conflict||x.duplicate).length],['',all(),index.length]];
+      const grouped=filter.group==='primary',other=filter.group==='outside';
+      root.querySelector('.pr-mode').textContent=grouped&&ready?
+        tr('Potvrđeni parovi','Verified pairs')+' · '+index.filter(x=>x.erpSource).length+' — '+
+        tr('Svaki se par prikazuje jednom. Naziv iz e-računa otvara postojeću CRM karticu.',
+           'Verified pairs appear once. The ERP name opens the existing CRM record.'):
+        other?tr('Ovi zapisi nemaju ERP vezu. Prije prijenosa provjeri naziv i porezni broj u izvornom popisu.',
+                 'These records have no ERP link. Verify the name and tax ID in the source list first.'):'';
+      const inGroup=x=>!filter.group||({primary:primary(x),outside:outside(x),suggest:x.suggest,review:x.conflict||x.duplicate})[filter.group];
+      root.querySelector('.pr-tabs').innerHTML=groups.map(([k,label,n])=>`<button type="button" data-group="${k}" aria-pressed="${filter.group===k}">${label} <b>${ready||!k||k==='outside'?n:'—'}</b></button>`).join('');
       const q=norm(filter.query.trim());
       const rows=index.filter(x=>{
         const {r,orderDate,count,checkedAt}=x;
-        return (!q||x.query.includes(q)) && ['owner','region','stage'].every(k=>!filter[k]||filter[k]===x[k]) &&
-          (!filter.group||(filter.group==='suggest'?x.suggest:x.conflict||x.duplicate)) &&
+        const source=grouped?byId.get(x.erpSource):undefined;
+        return inGroup(x)&&(!q||x.query.includes(q)||source?.query.includes(q)) && ['owner','region','stage'].every(k=>!filter[k]||filter[k]===x[k]) &&
           (!filter.source||({erp:r.eracuniPartnerId,tab:r.tabidooId,both:r.eracuniPartnerId&&r.tabidooId,crm:!r.eracuniPartnerId&&!r.tabidooId})[filter.source]) &&
           (!filter.link||({linked:r.eracuniPartnerId,missing:!r.eracuniPartnerId,conflict:x.conflict,duplicate:x.duplicate})[filter.link]) &&
           (!filter.purchase||ready&&({yes:orderDate||count,order:orderDate,invoice:count,none:checkedAt&&!orderDate&&!count,unknown:!checkedAt})[filter.purchase]);
@@ -77,15 +93,17 @@
         <span>${page+1} / ${pages}</span><button class="btn soft small" data-page="1" ${page+1<pages?'':'disabled'}>${tr('Sljedeća','Next')}</button></div>`;
       out.innerHTML=rows.length?`<div class="card pr-list">${rows.slice(start,start+pageSize).map(x=>{
         const {r,id,stage,owner,count,invoiceDate,orderDate,checkedAt}=x;
-        const name=esc(r.name||id);
+        const primarySource=grouped?byId.get(x.erpSource):undefined;
+        const name=esc(primarySource?.r.name||r.name||id);
         const link=stage==='contact'?`<button class="pr-name" data-contact>${name}</button>`:`<a class="pr-name" href="#crm/partner/${encodeURIComponent(id)}">${name}</a>`;
-        const taxLabel=r.oib?'OIB / VAT '+r.oib:x.tabTax?'OIB / VAT (Tabidoo) '+x.tabTax:'';
-        const details=[r.region,taxLabel,'#'+id].filter(Boolean).join(' · ');
+        const tax=primarySource?.r.oib||r.oib;
+        const taxLabel=tax?'OIB / PIB / VAT '+tax:x.tabTax?'OIB / PIB / VAT (Tabidoo) '+x.tabTax:'';
+        const details=[primarySource?.r.region||r.region,taxLabel,'#'+id].filter(Boolean).join(' · ');
         const sources=[r.tabidooId&&'Tabidoo',r.eracuniPartnerId&&'e-računi'].filter(Boolean).join(' + ')||'CRM';
         const evidence=[orderDate&&tr('Narudžba ','Order ')+date(orderDate),count&&tr('Računi','Invoices')+' ('+count+') · '+date(invoiceDate)].filter(Boolean);
         const warning=x.conflict?tr('Provjeri ERP vezu','Verify ERP link'):x.duplicate?tr('Mogući duplikat','Possible duplicate'):'';
         const missing=!String(r.eracuniPartnerId??'').trim();
-        const blocked=missing?tr('Nedostaje veza s e-računima.','Missing e-računi link.'):
+        const blocked=x.representedBy?tr('Povezano s CRM karticom #','Linked to CRM record #')+esc(x.representedBy):missing?tr('Nedostaje veza s e-računima.','Missing e-računi link.'):
           warning?tr('Prvo provjeri podudaranje zapisa.','Verify the match first.'):'';
         const actions=window.crmCanManageAccounts&&ready?[
           x.suggest?`<button class="btn blue small" data-op="approve">${tr('Potvrdi kupca','Confirm customer')}</button>`:'',
@@ -96,7 +114,7 @@
           <div>${link}<small>${esc(details)}</small><small>${sources}</small></div>
           <div>${stages()[stage]}<small>${esc(labelOwner(owner==='-'?'':owner))}</small></div>
           <div>${warning?`<strong class="pr-warning">${warning}</strong>`:''}
-          ${x.related?.length&&warning?`<small>${tr('Povezani ID','Related IDs')} ${x.related.map(i=>'#'+esc(i)).join(', ')}</small><button class="btn soft small" data-compare>${tr('Usporedi','Compare')}</button>`:''}
+          ${x.related?.length&&(warning||x.erpSource||x.representedBy)?`<small>${tr('Povezani ID','Related IDs')} ${x.related.map(i=>'#'+esc(i)).join(', ')}</small><button class="btn soft small" data-compare>${tr('Usporedi','Compare')}</button>`:''}
           ${blocked?`<small>${blocked}</small>`:''}
           ${evidence.map(v=>`<span>${esc(v)}</span>`).join('')||(!blocked?(checkedAt?tr('Nema pozitivnih računa','No positive invoices'):tr('Bez provjere računa','Invoices not checked')):'')}
           ${checkedAt?`<small>${tr('Provjera','Checked')} · ${new Date(checkedAt).toLocaleDateString(tr('hr-HR','en-IE'))}</small>`:''}</div>
@@ -117,7 +135,10 @@
         }
         revision=data.revision;
         const facts=new Map(data.rows.map(row=>[row.id,row]));
-        for(const x of index)Object.assign(x,facts.get(x.id));
+        for(const x of index){
+          delete x.erpSource;delete x.representedBy;
+          Object.assign(x,facts.get(x.id));
+        }
         ready=true;
         draw();
       }catch{ready=false;draw();info.textContent=tr('Sažeci kupnji nisu dostupni. Osvježi stranicu.','Purchase summaries unavailable. Reload the page.')}
@@ -133,7 +154,7 @@
       const data=button.dataset;
       if('reset' in data){
         for(const input of root.querySelectorAll('[name]'))input.value=filter[input.name]='';
-        filter.group='';page=0;draw();return;
+        page=0;draw();return;
       }
       if('group' in data){
         filter.group=data.group;page=0;draw();
@@ -146,7 +167,7 @@
         const body=[x,...index.filter(y=>x.related.includes(y.id))].map(({r,id,stage,owner})=>`
           <section class="pr-compare"><h3>${esc(r.name)} · #${esc(id)}</h3>
             <p>${stages()[stage]} · ${esc(labelOwner(owner==='-'?'':owner))}</p>
-            <p>OIB · ${esc(r.oib||'—')}<br>Tabidoo · ${esc(r.tabidooId||'—')}<br>e-računi · ${esc(r.eracuniPartnerId||'—')}</p>
+            <p>OIB / PIB / VAT · ${esc(r.oib||originalTax.get(String(r.tabidooId))||'—')}<br>Tabidoo · ${esc(r.tabidooId||'—')}<br>e-računi · ${esc(r.eracuniPartnerId||'—')}</p>
             <p>${esc(r.businessAddress||r.region||'—')}<br>${esc(r.email||'—')}</p>
           </section>`).join('');
         return openOverlay(tr('Usporedba zapisa','Compare records'),body);

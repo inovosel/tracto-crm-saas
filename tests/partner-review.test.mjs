@@ -28,3 +28,30 @@ test('invoice summaries survive reads, ignore negative and future invoices and i
   assert.equal(conflict.suggest,false);
   assert.equal(conflict.count,0);
 });
+
+test('directory only collapses a verified pair without independent work on the ERP source',async()=>{
+  const directory={version:'v',partners:new Map([['a','012345678']])};
+  const source={id:1,country:'RS',oib:'012345678',eracuniPartnerId:'9'};
+  const alias={...source,id:2,tabidooId:'a',tabidooErpLink:{source:1},status:'Kupac'};
+  async function review(changes={},orders=[],extra=[]){
+    const state={tracto_demo_leads:JSON.stringify([{...source,...changes},alias,...extra]),
+      tracto_demo_orders:JSON.stringify(orders),tracto_tabidoo_version:'v'};
+    const before=structuredClone(state);
+    const rows=await partnerReview({all:async()=>[]},state,directory,x=>x);
+    assert.deepEqual(state,before);
+    return rows;
+  }
+  const [a,b]=await review();
+  assert.equal(a.representedBy,'2');
+  assert.equal(a.duplicate,false);
+  assert.equal(a.canCheck,false);
+  assert.equal(b.erpSource,'1');
+  assert.equal(b.canCheck,true);
+  for(const rows of [await review({sellerId:3}),await review({},[{customerId:1,status:'draft'}]),
+    await review({country:'HR'}),await review({status:'Kupac'}),await review({},[],[{id:3,oib:source.oib}])]){
+    assert.equal(rows[0].representedBy,undefined);
+    assert.equal(rows[0].duplicate,true);
+  }
+  directory.version='changed';
+  assert.equal((await review())[1].canCheck,false);
+});

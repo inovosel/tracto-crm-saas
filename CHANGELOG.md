@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Partneri 1.3 — imenik e-računa prikazuje potvrđene parove jednom i otvara postojeću CRM karticu. Nepovezani zapisi i svi izvornici ostaju dostupni. Pregled uvoza uspoređuje i izvorni Tabidoo porezni broj te za novu vezu traži podudaranje države i naziva. Nema migracije baze ni automatskog dohvata.
+
 - Partneri 1.2 — popis objašnjava zašto nedostaje provjera računa i uključuje izvorni porezni broj iz Tabidooa. Administrator može ponovno provjeriti jednoznačno povezane zapise. Pretraga svih redaka pregleda uvoza prikazuje ERP ID, cilj i razlog preskakanja bez novog dohvata.
 
 - Partneri 1.1 — administratorska pozadinska provjera izdanih računa za 10, 100 ili sve preostale kandidate. Pokreće se ručno, koristi zajedničko ograničenje API-ja i čeka najmanje pet sekundi između partnera. Napredak i pauze čuvaju se u bazi. Prekinuti zahtjev, pogreška ili ograničenje zaustavljaju seriju do ručnog nastavka. Rezultat je sažetak za prijedlog kupca, bez automatske promjene statusa.

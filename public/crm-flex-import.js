@@ -22,10 +22,18 @@
  const erpKey=r=>r.eracuniPartnerId?'erp:'+r.eracuniPartnerId:null;
 
  function prepareErp(partners,records,overwrite,lookup){
-  const links=new Map();
+  const links=new Map(),taxIndex=new Map();
+  const tax=value=>String(value??'').trim().toUpperCase().replace(/^HR/,'').replace(/[\s.-]/g,'');
+  const company=value=>norm(value).replace(/[^\p{L}\p{N}]/gu,'');
+  const country=r=>norm(r.country);
   const byRecord=new Map(records.map(r=>[r.id,r]));
-  const tabidooVat=new Map((window.TRACTO_TABIDOO?.partners||[]).map(p=>[String(p.id),vatKey(p.raw?.OIB)]));
+  const tabidooVat=new Map((window.TRACTO_TABIDOO?.partners||[]).map(p=>[String(p.id),tax(p.raw?.OIB)]));
   for(const record of records){
+   for(const number of new Set([tax(record.oib),record.tabidooId&&tabidooVat.get(String(record.tabidooId))])){
+    if(!number)continue;
+    if(!taxIndex.has(number))taxIndex.set(number,[]);
+    taxIndex.get(number).push(record);
+   }
    const key=erpKey(record);
    const original=record.tabidooErpLink&&byRecord.get(record.tabidooErpLink.source);
    if(original&&!original.tabidooId&&erpKey(original)===key)continue;
@@ -35,10 +43,10 @@
   const increment=(counts,key)=>counts.set(key,(counts.get(key)||0)+1);
   const existingNames=new Set(records.map(record=>norm(record.name)));
   const items=partners.map((record,i)=>{
-   const key=erpKey(record),vat=vatKey(record.oib);
+   const key=erpKey(record),vat=tax(record.oib);
    const identity=key||(vat?'vat:'+vat:null)||keys(record)[0]||'nameonly:'+norm(record.name);
    increment(identityCounts,identity);
-   const byId=links.get(key),byVat=vat&&lookup.get('vat:'+vat);
+   const byId=links.get(key),byVat=vat&&taxIndex.get(vat);
    const candidates=new Set(byId||byVat||keys(record).flatMap(k=>lookup.get(k)||[]));
    const target=candidates.size===1?[...candidates][0]:null;
    let error='';
@@ -46,11 +54,15 @@
    else if(candidates.size>1) error='Više mogućih podudaranja';
    else if(!target&&existingNames.has(norm(record.name))) error='Naziv već postoji — dodaj OIB, e-mail ili istu adresu';
    else if(target?.eracuniPartnerId&&key&&erpKey(target)!==key) error='Više mogućih podudaranja';
-   else if(vat&&vatKey(target?.oib)&&vat!==vatKey(target.oib)) error='Različit OIB postojećeg zapisa';
+   else if(target&&country(target)&&country(record)&&country(target)!==country(record)) error='Provjeri državu i naziv partnera';
+   else if(vat&&tax(target?.oib)&&vat!==tax(target.oib)) error='Različit OIB postojećeg zapisa';
    if(target?.tabidooId){
     const raw=tabidooVat.get(String(target.tabidooId));
-    if(target.tabidooErpLink||(!target.eracuniPartnerId&&!raw&&!target.oib)||
-      (raw&&raw.replace(/^hr/,'')!==vat.replace(/^hr/,'')))error='Različit OIB postojećeg zapisa';
+    if(target.tabidooErpLink||(raw&&raw!==vat)||(!target.eracuniPartnerId&&(!raw||!vat)))
+     error='Provjeri porezni broj partnera';
+    else if(!target.eracuniPartnerId&&(!key||!company(record.name)||company(target.name)!==company(record.name)||
+      !/^[a-z]{2}$/.test(country(record))||country(target)!==country(record)))
+     error='Provjeri državu i naziv partnera';
    }
    if(target&&!error) increment(targetCounts,target);
    const changes=Object.fromEntries(Object.entries(record).filter(([field,value])=>
