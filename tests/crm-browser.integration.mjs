@@ -101,7 +101,7 @@ async function open(page, route) {
 }
 
 for (const language of ['hr', 'en']) {
-  test('24 CRM routes fit narrow viewports (' + language + ')', { timeout: 60_000 }, async t => {
+  test('25 CRM routes fit narrow viewports (' + language + ')', { timeout: 60_000 }, async t => {
     const page = await signedInPage(t, language, 320);
     const overflow = [];
     for (const width of [320, 360, 768]) {

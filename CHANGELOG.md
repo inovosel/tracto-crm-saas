@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Partneri 1.0 — Baze i kontakti → Svi partneri. Pregled izvora, statusa, kupnji, vlasnika i regije, pretraga i usporedba mogućih duplikata. Administrator može provjeriti račune za jedan zapis kroz postojeće ograničenje učestalosti i potvrditi prijedlog kupca. Popis sam ne zove e-račune. Evidencija sadrži sažetke za posljednjih 30 dana, a starije čisti sljedeći upis. Potvrda čuva dodjele i povijest te se bilježi u aktivnostima.
+
 - Ponude i narudžbe 1.1 (15.12.2026.) — kompaktniji podaci kupca, dostava ispod stavki i sklopivi prijedlozi prema prethodnim kupnjama iz CRM-a i već učitanih računa. Bez dodatnih API poziva.
 
 - Sučelje 1.0 (15.12.2026.) — zajednička skala teksta u rem jedinicama, veći kontrast, vidljiv fokus tipkovnice i prilagodljivi razmaci za prijavu, navigaciju, obrasce, tablice i prozore. Kartice proizvoda i prodajni lijevak prelamaju duge oznake. Dimenzije ispisa ponuda ostaju zasebne.

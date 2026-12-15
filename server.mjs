@@ -1,3 +1,4 @@
+import {partnerReview,rememberPurchases,approvePartner} from './partner-review.mjs';
 import {createGateway,cachedInvoices} from './eracuni-gateway.mjs';
 import { bundledProducts, createImageWorker, fileId } from './catalog-images.mjs';
 import http from 'node:http';
@@ -20,6 +21,7 @@ function loadTabidooDirectory(){
   }catch{return null}
 }
 const invoiceDirectory=loadTabidooDirectory();
+const evidenceKey=id=>digest(JSON.stringify(['partner',process.env.ERACUNI_API_USERNAME,process.env.ERACUNI_API_TOKEN,String(id)]));
 
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
@@ -468,6 +470,48 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(await gateway.reason())return send(res,503,{result:'paused'});
    return send(res,status,{result,products,stock});
  }
+ if(p==='/api/crm/partners/review'){
+   res.setHeader('Cache-Control','private, no-store');
+   if(method==='GET'){
+     const row=await storage.get('SELECT state,revision FROM snapshot WHERE id=1');
+     return send(res,200,{revision:Number(row.revision),rows:await partnerReview(storage,JSON.parse(row.state),invoiceDirectory,evidenceKey)});
+   }
+   if(method!=='POST')return send(res,405,{});
+   if(!accounts.canManageAccounts(session))return send(res,403,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const {id,action,revision}=JSON.parse(await body(req,1024))??{};
+   if(typeof id!=='string'||!id||!Number.isSafeInteger(revision)||!['check','approve'].includes(action))return send(res,422,{});
+   const result=await storage.transaction(async db=>{
+     const admin=await getSession(token,db);
+     if(!admin||!accounts.canManageAccounts(admin))return {status:403};
+     const snapshot=await db.get('SELECT state FROM snapshot WHERE id=1 AND revision=?',revision);
+     if(!snapshot)return {status:409};
+     const state=JSON.parse(snapshot.state);
+     const review=await partnerReview(db,state,invoiceDirectory,evidenceKey);
+     const matches=review.filter(r=>r.id===id);
+     if(matches.length!==1)return {status:409};
+     const item=matches[0];
+     if(action==='check'){
+       if(!item.canCheck)return {status:409};
+       return {partner:String(JSON.parse(state.tracto_demo_leads).find(r=>String(r.id)===id).eracuniPartnerId)};
+     }
+     if(!item.suggest)return {status:409};
+     const updated=approvePartner(state,id,admin.name||admin.id);
+     const saved=await db.run('UPDATE snapshot SET state=?,revision=revision+1 WHERE id=1 AND revision=?',JSON.stringify(updated),revision);
+     if(!saved)return {status:409};
+     return {status:200,payload:{
+       record:JSON.parse(updated.tracto_demo_leads).find(r=>String(r.id)===id),
+       activity:JSON.parse(updated.tracto_demo_activities)[0]
+     }};
+   });
+   if(result.status)return send(res,result.status,result.payload||{});
+   // Only this explicit action may contact the provider. No polling or bulk loop.
+   if(await gateway.reason())return send(res,503,{result:'paused'});
+   const data=await invoices.read(result.partner);
+   if(data.status!==200)return send(res,data.status,{result:data.result});
+   await rememberPurchases(storage,evidenceKey(result.partner),data);
+   return send(res,200,{});
+ }
  if(p==='/api/crm/customer-invoices'){
    if(method!=='POST')return send(res,405,{});
    if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
@@ -481,6 +525,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    if(!partner)return send(res,404,{result:customer?.eracuniPartnerId?'check_link':'not_linked'});
    const {status,...data}=await invoices.read(partner,refresh);
    if(status!==200&&await gateway.reason())return send(res,503,{result:'paused'});
+   if(status===200&&!data.cached)await rememberPurchases(storage,evidenceKey(partner),data)
+     .catch(()=>console.warn('Sažetak kupnji nije spremljen.'));
    if(status===200&&!data.cached&&imageWorker)void imageWorker.rememberInvoices(data.invoices).catch(()=>{
      console.warn('Šifre artikala s računa nisu dodane u red za dohvat slika.');
    });

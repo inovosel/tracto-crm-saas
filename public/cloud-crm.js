@@ -23,6 +23,18 @@
   let exporting = false;
 
   window.crmStore = {
+    currentRevision() { return pending||inFlight||blocked||saving ? null : revision; },
+    acceptPartner(expected,{record,activity}) {
+      if(window.crmStore.currentRevision()!==expected)return false;
+      const records=JSON.parse(state.tracto_demo_leads);
+      const index=records.findIndex(r=>String(r.id)===String(record.id));
+      if(index<0)return false;
+      records[index]=record;
+      state.tracto_demo_leads=JSON.stringify(records);
+      state.tracto_demo_activities=JSON.stringify([activity,...JSON.parse(state.tracto_demo_activities||'[]')]);
+      revision++;
+      return true;
+    },
     stageImport(kind, value, added, updated) {
       const key = importKeys.get(kind);
       if (!key) throw new Error('Nepoznata vrsta uvoza.');

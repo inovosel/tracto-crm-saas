@@ -2,6 +2,7 @@
   const key = 'tracto_crm_language';
   const choices = ['hr','en'];
   const english = {
+    'Svi partneri': 'All partners',
     'Administracija': 'Administration',
     'Odjeljak administracije': 'Administration section',
     'Tim': 'Team',

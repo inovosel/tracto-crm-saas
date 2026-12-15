@@ -1154,3 +1154,41 @@ test('activity read status is per account and cannot mark unseen revisions as re
   assert.equal((await get(admin)).readActivities,0);
   assert.equal((await get(admin)).revision,revision);
 });
+
+test('partner review is local, admin approval checks current revision, preserves CRM data and ignores drafts',async t=>{
+  const crm=await isolatedCrm(t);
+  const admin=await crm.login(adminEmail,adminPassword);
+  const email='partners@example.test';
+  await crm.request('/api/admin/sellers',{cookie:admin,method:'POST',payload:{email,name:'Test seller',password:sellerPassword}});
+  const seller=await crm.login(email,sellerPassword);
+  const url='/api/crm/partners/review';
+  assert.equal((await crm.request(url)).status,401);
+  const stateUrl='/api/crm/state';
+  const get=async (path,cookie=admin)=>(await crm.request(path,{cookie})).json();
+  const post=(id,revision,cookie=admin,action='approve')=>crm.request(url,{cookie,method:'POST',payload:{action,revision,id}});
+  const initial=await get(stateUrl);
+  const record=JSON.parse(initial.state.tracto_demo_leads)[0];
+  const order={customerId:901,total:25,date:'2025-01-03',items:[{qty:1,price:25}]};
+  const data={...initial.state,tracto_demo_leads:JSON.stringify([{...record,history:['before']},{id:902,name:'Draft'}]),
+    tracto_demo_orders:JSON.stringify([order,{...order,customerId:902,status:'draft'}])};
+  assert.equal((await crm.request(stateUrl,{cookie:admin,method:'PUT',payload:{revision:initial.revision,state:data}})).status,200);
+  const {revision,rows}=await get(url,seller);
+  assert.deepEqual(rows.map(x=>x.suggest),[true,false]);
+  assert.equal((await post('901',revision,seller)).status,403);
+  assert.equal((await post('901',revision,seller,'check')).status,403);
+  assert.equal((await post('902',revision)).status,409);
+  assert.equal((await post('901',revision-1)).status,409);
+  const approval=await post('901',revision);
+  assert.equal(approval.status,200);
+  const delta=await approval.json();
+  assert.equal(delta.record.status,'Kupac');
+  assert.match(delta.activity.text,/Potvrđen status kupca/);
+  assert.equal((await post('901',revision)).status,409);
+  const saved=await get(stateUrl);
+  const updated=JSON.parse(saved.state.tracto_demo_leads)[0];
+  assert.equal(updated.status,'Kupac');
+  assert.equal(updated.sellerId,record.sellerId);
+  assert.equal(updated.history[1],'before');
+  assert.equal(saved.state.tracto_demo_orders,data.tracto_demo_orders);
+  assert.equal((await get(url)).rows[0].suggest,false);
+});

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const runtimeFiles = [
-  'accounts.mjs', 'build-info.mjs', 'db-backup.mjs', 'demo-data.mjs', 'eracuni.mjs', 'eracuni-order.mjs', 'google-sso.mjs',
+  'accounts.mjs', 'build-info.mjs', 'db-backup.mjs', 'demo-data.mjs', 'eracuni.mjs', 'partner-review.mjs', 'eracuni-gateway.mjs', 'eracuni-order.mjs', 'google-sso.mjs',
   'package.json', 'package-lock.json', 'postgres-schema.mjs', 'server.mjs', 'storage.mjs',
 ];
 

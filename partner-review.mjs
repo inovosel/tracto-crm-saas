@@ -1,0 +1,76 @@
+import {invoicePartner} from './eracuni.mjs';
+
+const tax = value => String(value??'').trim().toUpperCase().replace(/^HR/,'').replace(/[\s.-]/g,'');
+const erp = r => String(r.eracuniPartnerId??'').trim();
+const day = 86400000;
+const today = now => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zagreb'}).format(now);
+function dateOf(value) {
+  const local=String(value??'').match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/);
+  const date=local ? [local[3],local[2].padStart(2,'0'),local[1].padStart(2,'0')].join('-') : String(value??'').split('T')[0];
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0,10)===date ? date : '';
+}
+
+// Keep only a dated count, never invoice contents. The key is scoped to the ERP configuration.
+export async function rememberPurchases(storage,key,data) {
+  const dates=data.invoices.filter(x=>x.amount>0 && x.date<=today(data.fetchedAt)).map(x=>x.date).sort();
+  await storage.transaction(async db=>{
+    await db.run('DELETE FROM partner_evidence WHERE checked_at<?',data.fetchedAt-30*day);
+    await db.run(`INSERT INTO partner_evidence (partner_key,checked_at,invoice_count,last_date)
+      VALUES (?,?,?,?) ON CONFLICT(partner_key) DO UPDATE SET checked_at=excluded.checked_at,
+      invoice_count=excluded.invoice_count,last_date=excluded.last_date WHERE partner_evidence.checked_at<excluded.checked_at`,
+      key,data.fetchedAt,dates.length,dates.at(-1)||'');
+  });
+}
+
+export async function partnerReview(db,state,directory,key,now=Date.now()) {
+  const records=JSON.parse(state.tracto_demo_leads||'[]');
+  const orders=JSON.parse(state.tracto_demo_orders||'[]');
+  const facts=new Map((await db.all('SELECT * FROM partner_evidence WHERE checked_at>=?',now-30*day)).map(r=>[r.partner_key,r]));
+  const until=today(now);
+  const dates=new Map();
+  for(const order of orders) {
+    const date=dateOf(order.createdAt||order.date);
+    if(order.customerId==null || !date || date>until || !(order.total>0) ||
+       ['draft','cancelled','canceled','nacrt','stornirano','otkazano'].includes(String(order.status??'').trim().toLowerCase()) ||
+       !Array.isArray(order.items)||!order.items.some(x=>x.qty>0 && x.price>0))continue;
+    const id=String(order.customerId);
+    if(date>(dates.get(id)||''))dates.set(id,date);
+  }
+  const groups=new Map(),byId=new Map(records.map(r=>[String(r.id),r]));
+  const raw=r=>tax(directory?.partners.get(String(r.tabidooId)));
+  const keys=r=>[erp(r)&&'erp:'+erp(r),...new Set([tax(r.oib),r.tabidooId&&raw(r)].filter(Boolean).map(x=>'tax:'+x))].filter(Boolean);
+  for(const r of records)for(const k of keys(r)){
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(r);
+  }
+  return records.map(r=>{
+    const id=String(r.id),partner=erp(r);
+    const others=[...new Set(keys(r).flatMap(k=>groups.get(k)))].filter(x=>x!==r);
+    const source=r.tabidooErpLink && byId.get(String(r.tabidooErpLink.source));
+    const validLink=!!(source && partner && invoicePartner(r,records,directory,state.tracto_tabidoo_version));
+    const duplicate=others.some(x=>!validLink || x!==source || x.lifecycle==='customer'||x.status==='Kupac');
+    const conflict=!!((r.tabidooErpLink&&!validLink) || (r.tabidooId && partner &&
+      (!raw(r)||directory?.version!==state.tracto_tabidoo_version || (tax(r.oib)&&raw(r)!==tax(r.oib)))));
+    const clear=!conflict&&!duplicate;
+    const fact=partner && clear ? facts.get(key(partner)) : null;
+    const orderDate=dates.get(id)||'';
+    const customer=r.status==='Kupac'||r.lifecycle==='customer';
+    return {id,conflict,duplicate,related:others.slice(0,10).map(x=>String(x.id)),orderDate,
+      checkedAt:Number(fact?.checked_at||0),invoiceDate:fact?.last_date||'',count:fact?.invoice_count||0,
+      canCheck:!!(partner&&clear),suggest:!!(!customer&&clear&&(orderDate||fact?.invoice_count))};
+  });
+}
+
+export function approvePartner(state,id,actor,now=new Date()) {
+  const rows=JSON.parse(state.tracto_demo_leads);
+  const target=rows.find(r=>String(r.id)===id);
+  const activities=JSON.parse(state.tracto_demo_activities||'[]');
+  const date=now.toISOString();
+  const text='Potvrđen status kupca prema kupnji · '+actor+' · '+date;
+  Object.assign(target,{previousLeadStatus:target.status,lifecycle:'customer',status:'Kupac',
+    customerSince:date,customerConversion:'purchase-review',
+    history:[text,...(Array.isArray(target.history)?target.history:[])]});
+  activities.unshift({text:target.name+' · '+text,date:now.toLocaleString('hr-HR',{timeZone:'Europe/Zagreb'})});
+  return {...state,tracto_demo_leads:JSON.stringify(rows),tracto_demo_activities:JSON.stringify(activities)};
+}

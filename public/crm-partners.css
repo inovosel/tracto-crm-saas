@@ -1,0 +1,37 @@
+.pr-index {container-type:inline-size}
+.pr-tabs,.pr-pages {display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-block:1rem}
+.pr-tabs button,.pr-name {font:inherit;font-weight:650;line-height:1.4;background:none;border:0;color:var(--ui-action);padding:0;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.pr-tabs button {padding:.625rem .875rem;border-radius:.5rem;font-size:var(--ui-compact);min-height:var(--ui-target)}
+.pr-tabs b {margin-inline-start:.35em;font-variant-numeric:tabular-nums}
+.pr-tabs button[aria-pressed=true] {background:var(--ui-action);color:white}
+.pr-controls {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;align-items:end;padding:var(--ui-pad)}
+.pr-controls label.field {margin:0}
+.pr-controls :is(input,select) {width:100%}
+.pr-list.card {padding:0}
+.pr-list article {padding:1rem var(--ui-pad);display:grid;grid-template-columns:1.5fr 1fr 1.25fr 10rem;gap:1rem;align-items:center;overflow-wrap:anywhere;font-size:var(--ui-compact)}
+.pr-list article+article {border-top:1px solid var(--ui-line)}
+.pr-list article:hover {background:#f5f8fc}
+.pr-list article>div {min-width:0}
+.pr-list :is(small,span) {display:block}
+.pr-list small {font-size:var(--ui-label);color:var(--ui-muted);margin-top:.2rem}
+.pr-name {font-size:var(--ui-body);text-decoration:underline;text-underline-offset:.2em}
+.pr-warning {color:#92400e}
+.pr-pages {justify-content:center}
+@container (width < 54rem) {
+  .pr-controls,.pr-list article {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pr-list article div:empty {display:none}
+}
+@container (width < 32rem) {
+  .pr-controls,.pr-list article {grid-template-columns:minmax(0,1fr);gap:.5rem}
+  .pr-tabs {display:grid}
+  .pr-tabs button {display:flex;justify-content:space-between}
+  .pr-list article button.btn {width:100%}
+}
+
+.pr-controls .pr-toggle {display:none}
+.pr-compare {border-bottom:1px solid var(--ui-line);overflow-wrap:anywhere}
+.pr-list [data-compare] {margin-top:.375rem}
+@container (width < 54rem) {
+  .pr-controls .pr-toggle {display:inline-flex;justify-content:center}
+  .pr-controls:not(.pr-expanded) :is(.field:has(select),[data-reset]) {display:none}
+}
