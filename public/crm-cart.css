@@ -1,0 +1,72 @@
+.crm-refresh .crm-cart-trigger {
+  position:relative;display:grid;place-items:center;min-width:44px;height:44px;
+  background:transparent;border:0;color:var(--blue);border-radius:10px;
+}
+.crm-cart-trigger .icon { width:25px;height:25px;transform:translate(-3px,3px) }
+.crm-cart-trigger b {
+  position:absolute;top:0;right:-2px;min-width:19px;padding:0 4px;
+  background:var(--blue);border-radius:12px;color:#fff;font:700 var(--ui-label)/1.4 system-ui
+}
+.crm-cart-trigger:hover,.basket-step button:hover,.basket-line>button:hover { background:var(--crm-theme-surface,#eef5fb) }
+.crm-catalog .product .prodfooter:has(.basket-card) { flex-wrap:wrap;gap:12px }
+.basket-card { flex:1 1 100%;min-width:0 }
+.basket-card>[data-basket=add],.basket-step {
+  display:flex;align-items:center;justify-content:center;min-height:42px;width:100%;
+  border:1px solid var(--ct-line,#d2dfe9);border-radius:10px;color:var(--blue);
+  background:var(--ct-tint,#f6faff);font:650 var(--ui-label)/1.2 system-ui;
+}
+.basket-card>[data-basket=add] { gap:6px }
+.basket-card>[data-basket=add] span { font-size:var(--ui-section);line-height:1 }
+.basket-card>[data-basket=add]:hover { color:white;background:var(--blue);border-color:var(--blue) }
+.basket-step { background:white;color:var(--blue);overflow:hidden }
+.basket-step button,.basket-line>button {
+  background:transparent;color:inherit;min-width:40px;height:40px;font-size:var(--ui-section);border:0;padding:0;border-radius:8px;
+}
+.basket-step input[type=number] {
+  flex:1;min-width:0;width:100%;height:40px;border:0;border-inline:1px solid #dfe7ef;
+  border-radius:0;background:#fff;color:#152f4c;appearance:textfield;text-align:center;padding:0;font:600 var(--ui-body) system-ui
+}
+.basket-step input::-webkit-inner-spin-button,.basket-step input::-webkit-outer-spin-button { appearance:none;margin:0 }
+.basket-step :focus-visible { outline:2px solid var(--blue);outline-offset:-3px }
+.basket-empty { padding:3rem 0;text-align:center }
+.basket-empty .icon { width:48px;height:48px;color:var(--blue) }
+.basket-empty h3 { margin:1rem 0 }
+.basket-top { display:flex;justify-content:flex-end }
+.basket-top button { background:none;border:0;color:#9e342b;padding:10px 0;font-weight:600 }
+.basket-line {
+  display:grid;grid-template-columns:52px minmax(0,1fr) 40px;gap:10px 12px;
+  align-items:center;padding:16px 0;border-top:1px solid #dee7ee;color:#173653;
+}
+.basket-line img,.basket-line>.icon { width:52px;height:52px;object-fit:contain;background:#f6f9fc;border-radius:8px }
+.basket-line h3 { font-size:var(--ui-body);line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere }
+.basket-line small { color:#52677b;overflow-wrap:anywhere }
+.basket-line-foot,.basket-summary>div {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums
+}
+.basket-line-foot { grid-column:2/-1 }
+.basket-line-foot .basket-step { width:min(100%,165px) }
+.basket-summary { position:sticky;bottom:0;background:white;border-top:1px solid #dce5ed;padding:18px 0 10px }
+.basket-summary strong { font-size:var(--ui-section) }
+.basket-summary .note { margin:8px 0 12px }
+.basket-summary .btn+.btn { margin-top:8px }
+.basket-variant { display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:18px 0 }
+.basket-variant .field { margin:0;flex:0 1 100px }
+.basket-variant .btn { flex:1 1 auto;min-height:44px }
+@media(max-width:520px) {
+  .basket-line-foot { grid-column:1/-1 }
+  .crm-refresh .crmbar:has(.crm-cart-trigger) .crm-toolbar { gap:3px }
+  .crmbar:has(.crm-cart-trigger) .crm-global-search-trigger { padding-inline:8px }
+}
+@media(max-width:410px) {
+  .crmbar:has(.crm-cart-trigger) .crm-global-search-trigger span {
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  }
+  .crmbar:has(.crm-cart-trigger) .crm-global-search-trigger { flex:none;width:40px;justify-content:center }
+  .crmbar:has(.crm-cart-trigger) .crm-global-search-trigger .icon { display:block }
+  .crm-refresh .crmbar:has(.crm-cart-trigger) { padding-inline:7px;gap:4px }
+  .crmbar:has(.crm-cart-trigger) .crm-nav-trigger { padding-inline:6px }
+}
+@media(max-height:540px) { .basket-summary { position:static } }
+@media(min-width:960px) {
+  .basket-line-foot .basket-step { width:185px }
+}

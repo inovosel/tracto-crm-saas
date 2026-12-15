@@ -18,12 +18,12 @@
 .crm-admin :is(.admin-heading,.admin-section-head,.admin-goal) { justify-content: space-between; }
 .crm-admin .admin-heading h1 {
   margin: 0;
-  font-size: clamp(26px,3cqi,34px);
+  font-size: clamp(1.625rem,3cqi,2.125rem);
   letter-spacing: -.035em;
 }
 .crm-admin :is(.admin-heading a,.admin-text-action) {
   font: inherit;
-  font-size: 14px;
+  font-size: var(--ui-compact);
   color: var(--admin-accent);
   background: none;
   padding: 8px 0;
@@ -40,7 +40,7 @@
 .admin-switch [role=tab] {
   font: inherit;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--ui-compact);
   color: #506177;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -67,8 +67,8 @@
   padding: clamp(16px,2.6cqi,32px);
   box-shadow: none;
 }
-.crm-admin .card h2 { font-size: 19px; line-height: 1.35; letter-spacing: -.02em; }
-.crm-admin .card p { font-size: 14px; line-height: 1.55; max-width: 78ch; color: #52657a; }
+.crm-admin .card h2 { font-size: var(--ui-lead); line-height: 1.35; letter-spacing: -.02em; }
+.crm-admin .card p { font-size: var(--ui-compact); line-height: 1.55; max-width: 78ch; color: #52657a; }
 .crm-admin .card p:empty { display: none; }
 .crm-admin .card [role=alert] { color: #a42924; }
 .crm-admin .admin-section-head { margin-bottom: 14px; }
@@ -97,12 +97,12 @@
   background: color-mix(in srgb,var(--admin-accent) 9%,white);
   color: var(--admin-accent);
   border-radius: 50%;
-  font-size: 14px;
+  font-size: var(--ui-compact);
   font-weight: 700;
 }
 .admin-person { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.admin-person strong { font-size: 15px; }
-.admin-person small,.admin-state,.admin-goal summary span,.admin-period span { font-size: 13px; color: #506177; }
+.admin-person strong { font-size: var(--ui-body); }
+.admin-person small,.admin-state,.admin-goal summary span,.admin-period span { font-size: var(--ui-compact); color: #506177; }
 .admin-state { display: flex; align-items: center; gap: 7px; }
 .admin-state::before { content: ''; width: 8px; height: 8px; background: #8996a6; border-radius: 50%; }
 .admin-state[data-active=true]::before { background: #198156; }
@@ -123,7 +123,7 @@
 .crm-admin #admin-new-account fieldset p { grid-column: 1/-1; margin: 0 0 14px; }
 .crm-admin .field { min-width: 0; margin: 0; }
 .crm-admin :is(input:not([type=checkbox]),select) { max-width: 100%; min-width: 0; min-height: 42px; }
-.admin-period { font-size: 14px; font-weight: 600; }
+.admin-period { font-size: var(--ui-compact); font-weight: 600; }
 .admin-period input { background: white; font: inherit; color: inherit; padding: 8px 12px; border: 1px solid #bbcbd9; border-radius: 8px; }
 .admin-goal { border-top: 1px solid var(--admin-rule); padding: 14px 0; }
 .admin-goal details { flex: 1 1 260px; min-width: 0; }
@@ -133,7 +133,7 @@
 .crm-admin .tablewrap { max-width: 100%; overflow-x: auto; }
 @container admin (max-width: 875px) {
   .admin-switch [role=tablist] { display: none; }
-  .crm-admin .admin-switch label { display: block; margin-bottom: 6px; font-size: 14px; }
+  .crm-admin .admin-switch label { display: block; margin-bottom: 6px; font-size: var(--ui-compact); }
   .crm-admin .admin-switch select {
     display: block;
     font: inherit;
@@ -155,7 +155,7 @@
   .crm-admin .admin-section-head .btn { width: 100%; }
   .crm-admin .admin-actions { gap: 8px; }
   .crm-admin .admin-actions .btn { flex: 1 1 auto; }
-  .crm-admin .admin-heading a { font-size: 13px; }
+  .crm-admin .admin-heading a { font-size: var(--ui-compact); }
   .crm-admin .admin-period span { width: 100%; }
   .crm-admin .admin-goal summary { padding: 8px 0; }
 }

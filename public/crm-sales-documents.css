@@ -1,13 +1,18 @@
 .sales-draft-line{border:1px solid #d6e2f0;border-radius:9px;padding:12px;margin:12px 0;min-width:0}
-.sales-draft-line legend{font-size:12px;font-weight:700;color:#1d395c;padding:0 4px}
-.sales-draft-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sales-draft-fields .field{min-width:0}
+.sales-draft-line legend{font-size:var(--ui-label);font-weight:700;color:#1d395c;padding:0 4px}
+.sales-draft-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px 10px;margin:12px 0}
+.sales-draft-fields .field:first-child{grid-column:1/-1}
+.sales-draft-fields .field{min-width:0;margin:0}
+.sales-draft-fields .field input{min-width:0;box-sizing:border-box;height:44px}
 .sales-legacy{margin-top:18px}
 .sales-legacy summary{color:#175aa6;font-weight:700;cursor:pointer;padding:8px 0}
 #sales-document-preview .buttons{display:flex;gap:8px;flex-wrap:wrap}
 [data-sales-error]{color:#a42331}
 
-@media(min-width:560px){.sales-draft-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:440px){
+  .sales-draft-fields{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr)}
+  .sales-draft-fields .field:first-child{grid-column:auto}
+}
 
 .quote-print-page{margin:0;background:#eef2f5;color:#152a40;font:14px/1.45 Arial,sans-serif}
 .quote-print-toolbar,.quote-print-sheet{box-sizing:border-box;max-width:210mm;margin:12px auto;padding:14px 24px}
@@ -217,4 +222,26 @@
   .sales-document-list form {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Size the address grid against the panel, including when text is enlarged. */
+#sales-order-draft {container-type:inline-size}
+#sales-buyer-fields {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end;
+  gap:.625rem 1rem;
+}
+#sales-buyer-fields .field {margin:0;min-width:0}
+#sales-buyer-fields :is(input,select) {width:100%}
+#sales-order-draft .note:first-child {margin:0 0 .75rem}
+#sales-order-draft [data-sales-draft-fields]>.field {margin:.75rem 0}
+#sales-order-draft #order-delivery-fields {margin:1rem 0 0;min-width:0;padding:.75rem;border:1px solid var(--ui-line);border-radius:var(--ui-radius)}
+#order-delivery-fields .field {margin:.5rem 0}
+#order-product-results .sales-repeat summary {
+  cursor:pointer;color:var(--ui-action);padding:.625rem .75rem;
+  font-size:var(--ui-label);font-weight:650;background:#edf3f9;border-radius:.5rem;
+}
+@container (width < 29rem) {
+  #sales-buyer-fields .field:has(input:is([name=name],[name=taxNumber],[name=street],[name=city])) {grid-column:1/-1}
 }

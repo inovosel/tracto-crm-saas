@@ -77,3 +77,24 @@ test('disabled invoice accounts are distinguished without exposing provider mess
     assert.deepEqual(await read('my-id'),{status:502,result});
   }
 });
+
+test('repeat suggestions rank distinct purchase days and resolve only available, unambiguous catalog items',()=>{
+  const {repeatProducts}=window.TractoCustomerInsights;
+  const catalog=new Map([
+    [1,{id:1,sku:'A',previousSkus:['A-old','shared']}],
+    [2,{id:2,sku:'B',previousSkus:['shared']}],
+    [3,{id:3,sku:'C',erp:[{name:'status',value:'inactive'}]}],
+    [4,{id:4,sku:'D'}]
+  ]);
+  const item=(sku,id)=>({sku,id,qty:1,price:8});
+  const entries=[
+    {day:1,items:[item(' a-old '),item('shared'),item('C'),item('unknown',2)]},
+    {day:2,items:[item('',1),item('A'),item('D')]},
+    {day:2,invoice:true,items:[item('A'),item('',2)]},
+    {day:3,invoice:true,items:[item('B'),{...item('D'),qty:-1}]},
+    {day:4,items:[item('B')]}
+  ];
+  const rows=repeatProducts(entries,catalog,3);
+  assert.deepEqual(Array.from(rows,r=>[r.product.id,r.count,r.last]),[[1,2,2],[2,1,3],[4,1,2]]);
+  assert.equal(repeatProducts([{day:1,invoice:true,items:[item('',2),item('shared'),item('C')]}],catalog,3).length,0);
+});

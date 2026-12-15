@@ -2,7 +2,7 @@
 .market-header,.market-filters,.market-map-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .market-header{background:linear-gradient(115deg,#102c4c,#1d5385);color:white;padding:20px;border-radius:14px}
 .market-header h1,.market-header p,.market-filters .field{margin:0}
-.market-header h1{font-size:clamp(24px,4vw,36px)}
+.market-header h1{font-size:clamp(1.5rem,4vw,2.25rem)}
 .market-header p:first-child{color:#b6d8fb;font-size:.75rem;letter-spacing:.08em}
 .market-header p:last-child{margin-top:5px;color:#ebf4ff}
 .market-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
@@ -36,7 +36,7 @@
 .market-delta-tag rect{fill:#42566e;stroke:white;stroke-width:1}
 .market-delta-tag.up rect{fill:#137043}
 .market-delta-tag.down rect{fill:#a6303e}
-.market-delta-tag text{fill:#fff;font-size:10px;font-weight:700}
+.market-delta-tag text{fill:#fff;font-size:var(--ui-meta);font-weight:700}
 .market-compare-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #dde8f3}
 .market-compare-list dd{text-align:right;margin:0}
 .market-compare-list small{display:block;color:#475569}

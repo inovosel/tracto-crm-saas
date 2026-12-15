@@ -91,8 +91,8 @@
  .new-lead-modal{padding:8px}
  .new-lead-modal .drawer{padding:18px;width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
  .new-lead-modal .drawerhead{top:-18px}
- .new-lead-modal .drawerhead h2{font-size:20px}
- .new-lead-modal input,.new-lead-modal select,.new-lead-modal textarea{font-size:16px}
+ .new-lead-modal .drawerhead h2{font-size:var(--ui-section)}
+ .new-lead-modal input,.new-lead-modal select,.new-lead-modal textarea{font-size:var(--ui-body)}
 }
 
 .crm-export-panel {

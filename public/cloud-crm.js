@@ -343,6 +343,7 @@
         if (!window.crmCatalogMedia.has(file.sku)) window.crmCatalogMedia.set(file.sku,[]);
         window.crmCatalogMedia.get(file.sku).push(file);
       }
+      window.crmCartScope=loaded.cartScope;
       window.crmAccount=loaded.account;
       window.crmGoogleSsoConfigured=loaded.googleSsoConfigured===true;
       window.crmGoogleSsoLinked=loaded.googleSsoLinked===true;

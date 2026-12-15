@@ -142,7 +142,7 @@
 .erp-sync .tablewrap {overflow-x:auto;margin:12px 0}
 .erp-sync table {width:100%;table-layout:fixed;min-width:640px}
 .erp-sync th,.erp-sync td {padding:12px;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
-.erp-sync td small,.erp-details small,.erp-choice small {display:block;color:#546879;font-size:13px;margin:5px 0}
+.erp-sync td small,.erp-details small,.erp-choice small {display:block;color:#546879;font-size:var(--ui-compact);margin:5px 0}
 .erp-sync td button {display:block;margin-top:8px}
 .erp-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
 .erp-choice {display:grid;width:100%;text-align:left;background:white;border:0;border-bottom:1px solid #dfe6ee;color:#153450;cursor:pointer;font:inherit;padding:12px 6px;overflow-wrap:anywhere}

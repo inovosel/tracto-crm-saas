@@ -4,19 +4,19 @@
 .partner-card-hero,.partner-card-title,.partner-card-actions{display:flex;align-items:center;gap:14px}
 .partner-card-hero{justify-content:space-between;flex-wrap:wrap}
 .partner-card-title{min-width:0}
-.partner-card-title .avatar{flex:none;width:50px;height:50px;font-size:16px}
-.partner-card-title h1{font-size:clamp(22px,4vw,34px);margin:7px 0 3px;overflow-wrap:anywhere}
+.partner-card-title .avatar{flex:none;width:50px;height:50px;font-size:var(--ui-body)}
+.partner-card-title h1{font-size:clamp(1.375rem,4vw,2.125rem);margin:7px 0 3px;overflow-wrap:anywhere}
 .partner-card-title p{margin:0;color:#475c73}
 .partner-card-actions{flex-wrap:wrap;gap:8px}
 .partner-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
-.partner-card-section h2{font-size:16px;margin:0 0 12px}
+.partner-card-section h2{font-size:var(--ui-body);margin:0 0 12px}
 .partner-card-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:0}
 .partner-card-fields div{background:#f2f6fb;border-radius:8px;padding:10px 12px;min-width:0}
-.partner-card-fields dt{font-size:11px;color:#475c73;margin-bottom:4px}
+.partner-card-fields dt{font-size:var(--ui-label);color:#475c73;margin-bottom:4px}
 .partner-card-fields dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .partner-card-drawer-link{margin:0 0 12px}
 .tabidoo-table a.companylink{text-decoration:underline;text-underline-offset:3px}
-.partner-sales-panel h3{margin:12px 0 8px;font-size:14px}
+.partner-sales-panel h3{margin:12px 0 8px;font-size:var(--ui-compact)}
 .partner-sales-panel summary{cursor:pointer;font-weight:700}
 .partner-sales-panel form{margin-top:16px}
 .partner-sales-panel .tablewrap{margin-top:12px;overflow-x:auto}
@@ -24,7 +24,7 @@
 .partner-sales-panel td{white-space:normal}
 .partner-sales-years,.partner-plan-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
 .partner-sales-years>div{display:grid;gap:4px;background:#f2f6fb;border-radius:8px;padding:10px 12px}
-.partner-sales-years strong{font-size:clamp(14px,2vw,20px)}
+.partner-sales-years strong{font-size:clamp(0.875rem,2vw,1.25rem)}
 .partner-sales-years small,.partner-sales-month h3 small{color:#475c73}
 .partner-sales-years i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--series)}
 .partner-sales-years .previous,.partner-sales-row.previous{--series:#596d85}
@@ -62,7 +62,7 @@
 .partner-lead-profile-grid select{max-width:100%}
 .partner-lead-activities{grid-column:1/-1}
 
-.partner-products h3{font-size:14px;margin:16px 0 8px}
+.partner-products h3{font-size:var(--ui-compact);margin:16px 0 8px}
 .partner-product-grid,.partner-product-results{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .partner-product-grid{grid-template-columns:minmax(0,1fr)}
 .partner-product-tile{display:grid;justify-items:start;align-content:start;gap:6px;padding:12px;border:2px solid #d7e0eb;border-radius:8px;background:#fbfdff;min-width:0;overflow-wrap:anywhere}
@@ -85,16 +85,16 @@
 .partner-workspace .partner-lead-profile-grid,.partner-workspace .partner-activity-grid{grid-template-columns:minmax(0,1fr)}
 .partner-order-pulse{padding:14px 18px;border:1px solid #dce6f0;border-radius:12px;background:#fff;color:#142c47}
 .partner-order-pulse header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
-.partner-order-pulse h3{font-size:15px;margin:0}
+.partner-order-pulse h3{font-size:var(--ui-body);margin:0}
 .partner-order-pulse small,.partner-pulse-legend{color:#475c73}
 .partner-pulse-bars{display:grid;grid-template-columns:repeat(6,minmax(84px,1fr));gap:clamp(4px,2vw,22px);list-style:none;margin:8px 0;padding:0 0 4px;overflow-x:auto}
 .partner-pulse-bars li{display:grid;gap:3px;text-align:center;min-width:0;font-variant-numeric:tabular-nums}
 .partner-pulse-track{position:relative;height:44px;display:flex;flex-direction:column;justify-content:flex-end;background:#f0f5fa;border-bottom:1px solid #d7e0eb;border-radius:4px 4px 0 0;overflow:hidden}
-.partner-pulse-amount{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 4px;border-radius:4px;background:#17324e;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
+.partner-pulse-amount{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 4px;border-radius:4px;background:#17324e;color:#fff;font-size:var(--ui-label);font-weight:700;white-space:nowrap}
 .partner-pulse-track i{display:block;min-height:2px}
 .partner-order-pulse .completed{background:#16804e}
 .partner-order-pulse .draft{background:#4e80c1}
-.partner-pulse-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px}
+.partner-pulse-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--ui-label)}
 .partner-pulse-legend span{display:inline-flex;align-items:center;gap:5px}
 .partner-pulse-legend i{width:9px;height:9px;border-radius:2px}
 .partner-sales-disclosure{min-width:0}

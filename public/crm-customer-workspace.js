@@ -222,6 +222,12 @@
     }
     root.querySelector('[data-cx-select]').value=key;
   }
+  // Reuse only invoices already loaded for this particular partner.
+  window.crmLoadedInvoiceItems = record =>
+    customerId===String(record.id) && record.eracuniPartnerId &&
+    financeSource?.partnerId===String(record.eracuniPartnerId)
+      ? (financeSource.invoices||[]).map(x=>({day:TractoPurchasePriority.day(x.date),items:x.items||[]}))
+      : [];
   let purchaseSource;
   function populate(root,r) {
     const crm=TractoCustomerSales.purchases(r);
@@ -247,7 +253,7 @@
     root.querySelector('[data-cx-invoices]').innerHTML=invoiceList(r);
   }
   async function refresh(r,refresh=false) {
-    const request=financeSource={loading:true};
+    const request=financeSource={loading:true,partnerId:String(r.eracuniPartnerId)};
     const redraw=()=>{
       const root=document.querySelector('[data-partner-record]');
       if (root?.dataset.partnerRecord===String(r.id)&&financeSource===request) {

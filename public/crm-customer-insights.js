@@ -70,5 +70,34 @@
     return {months,total:months.reduce((a,b)=>a+b),products,groups:[...groups].sort((a,b)=>b[1]-a[1]),
       cycle:cycle(entries.filter(x=>iso(x.day)<=today).map(x=>x.day)),finance};
   }
-  window.TractoCustomerInsights={analyze,cycle,reorderStatus};
+  // Count purchase dates, so an order and its invoice on the same day only count once.
+  function repeatProducts(entries,catalog,until) {
+    if (!entries.length) return [];
+    const key=value=>String(value??'').trim().toUpperCase();
+    const codes=new Map(),aliases=new Map();
+    function index(map,code,p) {
+      const sku=key(code);
+      if (sku) map.set(sku,map.has(sku)&&map.get(sku)!==p?null:p);
+    }
+    for (const p of catalog.values()) {
+      index(codes,p.sku,p);
+      for (const old of p.previousSkus||[]) index(aliases,old,p);
+    }
+    const days=new Map();
+    for (const {day,items,invoice} of entries) {
+      if (!Number.isFinite(day)||day>until) continue;
+      for (const item of items) {
+        if (!(item.qty>0 && item.price>0)) continue;
+        const sku=key(item.sku);
+        const product=sku ? (codes.has(sku)?codes.get(sku):aliases.get(sku))
+          : !invoice && item.id!=null ? catalog.get(Number(item.id)) : null;
+        if (!product?.sku || product.erp?.some(x=>x.name==='status' && x.value==='inactive')) continue;
+        if (!days.has(product)) days.set(product,new Set());
+        days.get(product).add(day);
+      }
+    }
+    return [...days].map(([product,dates])=>({product,count:dates.size,last:Math.max(...dates)}))
+      .sort((a,b)=>b.count-a.count || b.last-a.last);
+  }
+  window.TractoCustomerInsights={analyze,cycle,reorderStatus,repeatProducts};
 })();

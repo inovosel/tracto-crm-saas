@@ -1,0 +1,201 @@
+/* Shared screen typography. Keep the root at the reader's preferred size. */
+:root {
+  --ui-meta: .8125rem;
+  --ui-label: .875rem;
+  --ui-compact: .9375rem;
+  --ui-body: 1rem;
+  --ui-lead: 1.125rem;
+  --ui-section: 1.25rem;
+  --ui-title: 1.5rem;
+  --ui-page: 1.75rem;
+  --ui-display: 2rem;
+  --ui-ink: #172f49;
+  --ui-muted: #465d74;
+  --ui-action: #0758a8;
+  --ui-control: #78899b;
+  --ui-line: #d7e1eb;
+  --ui-gap: 1rem;
+  --ui-radius: .625rem;
+  --ui-pad: clamp(.875rem, 1.6vw, 1.5rem);
+  --ui-target: 2.75rem;
+  --ui-rail: clamp(13.5rem, 17vw, 16rem);
+  --ui-drawer: clamp(36.25rem,50vw,45rem);
+  --muted: var(--ui-muted);
+  --blue: var(--ui-action);
+}
+@supports (color: color-mix(in srgb, white, black)) {
+  :root { --ui-action: color-mix(in srgb, var(--crm-theme-primary,#087cf0) 74%, black) }
+}
+@media screen {
+  .crm.crm-refresh, .crm-overlay-dialog, .crm-nav-dialog, .crm-global-search, [data-crm-auth-page] {
+    color:var(--ui-ink);
+    font-size:var(--ui-body);
+    line-height:1.5;
+    --blue:var(--ui-action);
+  }
+  .crm-refresh :is(.settings-page,.crm-catalog,.crm-admin) {
+    --settings-accent:var(--ui-action);
+    --ct-accent:var(--ui-action);
+  }
+  .crm-refresh .crmcontent {
+    --crm-content-inset:clamp(.75rem,1.65vw,2rem);
+    padding:var(--ui-gap) var(--crm-content-inset) 2rem;
+    min-width:0;
+  }
+  .crm-refresh .crmarea, .crm-refresh .crmcontent > *, .drawer form, .drawer fieldset {
+    min-inline-size:0;
+  }
+  .crm-refresh :is(.crmheading,.crm-dashboard-title,.cardhead,.contact-focus-heading) {
+    flex-wrap:wrap;
+    gap:.75rem;
+    align-items:center;
+  }
+  .crm-refresh :is(.crmheading,.crm-dashboard-title) {margin:0 0 1.25rem}
+  .crm-refresh :is(.crmheading,.crm-dashboard-title) h1, [data-crm-auth-page] h1 {
+    font-size:clamp(var(--ui-title),1.25rem + .65vw,var(--ui-display));
+    line-height:1.2;
+    letter-spacing:-.025em;
+    max-width:100%;
+  }
+  .crm-refresh :is(.crmheading,.crm-dashboard-title) p {font-size:var(--ui-compact);color:var(--ui-muted)}
+  .crm-refresh .cardhead h2, .crm-refresh .crm-panel h2 {font-size:var(--ui-lead);line-height:1.35}
+  :where(.crm-refresh,dialog,[data-crm-auth-page]) :is(h1,h2,h3,h4,label,legend,summary,p,.note) {
+    overflow-wrap:anywhere;
+  }
+  .crm-refresh .card {border-radius:var(--ui-radius)}
+  .crm-refresh .crmbar {min-height:4rem;height:auto;padding-block:.5rem;gap:clamp(.5rem,1.2vw,1.25rem)}
+  .crm-refresh .crm-toolbar {gap:clamp(.375rem,.85vw,.875rem)}
+  .crm-refresh .crm-profile>span:nth-child(2) {max-width:12rem;white-space:normal;overflow-wrap:anywhere}
+  .crm-refresh .crm-profile small,.crm-refresh .crm-date {font-size:var(--ui-meta);color:var(--ui-muted)}
+  .crm-refresh .crm-profile strong {font-size:var(--ui-label)}
+  .crm-refresh .crm-notifications {min-inline-size:2.5rem;min-block-size:var(--ui-target)}
+  .crm-refresh .crm-notifications b,.crm-refresh .crm-cart-trigger b {
+    font-size:var(--ui-meta);line-height:1.4;min-height:1.25rem;min-width:1.25rem;padding-inline:.25rem
+  }
+  .crm-refresh .crm-notifications b {background:#ae1740}
+  .crm-refresh .sidebar {
+    --crm-nav-active-background:linear-gradient(110deg,var(--ui-action),var(--crm-theme-nav-top,#143e67));
+  }
+  .crm-refresh .sidebar nav :is(.sidelink,summary), .crm-refresh .sidebar nav .crm-nav-group .sidelink {
+    font-size:var(--ui-compact);min-height:var(--ui-target);padding:.55rem .625rem;line-height:1.35;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  .crm-refresh .sidebar nav .navtext {min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .crm-refresh .sidebar .sidenum {font-size:var(--ui-meta);flex-shrink:0}
+  .crm-refresh .crm-side-brand small {font-size:var(--ui-meta);line-height:1.4;letter-spacing:.04em}
+  .crm-refresh table {font-size:var(--ui-label);line-height:1.45;font-variant-numeric:tabular-nums}
+  .crm-refresh th, .drawer th {font-size:var(--ui-label);font-weight:650;color:#354e67}
+  .crm-refresh .tablewrap,.drawer .tablewrap {max-width:100%;overflow-x:auto;min-width:0}
+  .crm-refresh .dashboard-tabs button.active {background:var(--ui-action);box-shadow:none}
+  .crm-refresh :is(.btn,.filter), dialog .btn, [data-crm-auth-page] :is(button,.auth-secondary) {
+    min-block-size:var(--ui-target);height:auto;max-width:100%;
+    font-size:var(--ui-body);font-weight:650;line-height:1.35;
+    padding:.625rem 1rem;gap:.5rem;border-radius:.5rem;white-space:normal;overflow-wrap:anywhere;
+  }
+  .crm-refresh :is(.btn.small,.filter,.crm-dashboard-title .btn),dialog .btn.small {
+    font-size:var(--ui-label);min-height:2.375rem;padding:.5rem .75rem;
+  }
+  .crm-refresh .btn.blue,dialog .btn.blue,[data-crm-auth-page] button:not(.auth-secondary) {
+    background:var(--ui-action);color:white;
+  }
+  .crm-refresh .btn.soft,dialog .btn.soft {color:#234762;background:#ebf1f7}
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :is(button,input,select,textarea):disabled {
+    cursor:not-allowed;
+  }
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :is(.field,label.field) {
+    font-size:var(--ui-label);color:#28435e;font-weight:600;line-height:1.4;min-width:0;
+  }
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :is(input:not([type]),input[type=text],input[type=number],input[type=email],input[type=password],input[type=date],input[type=tel],input[type=search],input[type=url],input[type=time],select,textarea) {
+    font-size:var(--ui-body);line-height:1.35;min-width:0;max-width:100%;
+    min-height:var(--ui-target);box-sizing:border-box;border-color:var(--ui-control);
+  }
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :is(input,textarea)::placeholder {color:#596a7d;opacity:1}
+  :is(.crm-refresh,dialog) :is(input[type=checkbox],input[type=radio]) {accent-color:var(--ui-action)}
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) select:not([multiple]) {padding-inline-end:2.35rem}
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :is(a,button,summary,input,textarea,select,[tabindex]):focus-visible {
+    outline: .1875rem solid #164f85 !important;outline-offset:2px;box-shadow:0 0 0 2px #fff;
+    scroll-margin-block:5rem;
+  }
+  .crm-refresh .sidebar nav :is(a,summary,button):focus-visible {
+    outline-color:white !important;outline-offset:-3px;box-shadow:none;
+  }
+  [data-crm-auth-page] h1 {color:var(--ui-action)}
+  [data-crm-auth-page] a:not(.auth-secondary) {color:var(--ui-action);text-underline-offset:.2em}
+  [data-crm-auth-page] :is(input,select) {border-color:var(--ui-control)}
+  #crm-overlay-dialog .drawer {
+    width:min(100%,var(--ui-drawer));max-width:100%;padding:clamp(1rem,3vw,2rem);
+    color:var(--ui-ink);font-size:var(--ui-body);line-height:1.5;
+    scroll-padding-block:1rem 5rem;overscroll-behavior:contain;
+  }
+  #crm-overlay-dialog .modalcenter .drawer {width:min(100%,32rem);max-height:90dvh}
+  #crm-overlay-dialog .drawerhead {gap:1rem;margin-bottom:1.25rem;align-items:center}
+  #crm-overlay-dialog .drawerhead h2 {font-size:var(--ui-title);line-height:1.25;letter-spacing:-.02em}
+  #crm-overlay-dialog .drawerhead .close, .crm-global-search-close {
+    width:var(--ui-target);height:var(--ui-target);flex:none;font-size:var(--ui-section);color:var(--ui-ink)
+  }
+  .drawer .note, .drawer small, .crm-refresh .note {font-size:var(--ui-label);line-height:1.5;color:var(--ui-muted)}
+  .drawer .field {margin-block:1rem}
+  .drawer .sales-draft-fields .field,.drawer .basket-variant .field {margin:0}
+  .drawer .sales-draft-line {padding:var(--ui-gap);margin-block:1.25rem;border-radius:var(--ui-radius)}
+  .drawer .sales-draft-line legend,.drawer .basket-line h3 {font-size:var(--ui-body);font-weight:700}
+  .drawer .sales-draft-fields {gap:.875rem}
+  .drawer .order-result {gap:.625rem;min-height:var(--ui-target);font-size:var(--ui-compact);overflow-wrap:anywhere}
+  .drawer .order-result>span {min-width:0}
+  .drawer .basket-summary {padding-bottom:max(.75rem,env(safe-area-inset-bottom))}
+  .drawer [data-sales-error]:not(:empty) {color:#942238}
+  :is(.drawer,.crm-refresh) .basket-step button {width:var(--ui-target);height:var(--ui-target)}
+  .crm-refresh .crm-funnel {align-items:stretch;gap:.75rem}
+  .crm-refresh .funnel-shape {width:35%}
+  .crm-refresh .funnel-labels {display:flex;flex-direction:column}
+  .crm-refresh :is(.funnel-shape,.funnel-labels)>div {flex:1;height:auto;min-height:2.5rem;margin:0}
+  .crm-refresh .funnel-labels span {white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+  .crm-refresh .products .product {min-width:0}
+  .crm-refresh .product .pbrand {white-space:normal;letter-spacing:.06em}
+  .crm-refresh .product .price {min-width:0;overflow-wrap:anywhere}
+  .crm-refresh .product h3 {font-size:var(--ui-body);line-height:1.4;min-height:2.8em}
+  .crm-refresh .product :is(.price small,.meta,.pbrand) {font-size:var(--ui-meta);line-height:1.45;color:var(--ui-muted)}
+  .crm-refresh .product .price {font-size:var(--ui-lead)}
+  .crm-refresh .product-actions button {min-width:2rem;min-height:2rem}
+  .crm-refresh .quote-card {font-size:var(--ui-label);min-height:2.375rem}
+  .crm-refresh .ct-toolbar button,.crm-refresh .ct-action button {min-height:2.5rem;font-size:var(--ui-label)}
+}
+@media screen and (min-width:761px) {
+  .crm-refresh>.sidebar {width:var(--ui-rail)}
+  .crm-refresh>.crmarea {margin-left:var(--ui-rail)}
+}
+@media screen and (max-width:1080px) {
+  .crm-refresh .crm-toolbar .crm-date {display:none}
+}
+@media screen and (max-width:760px) {
+  .crm-refresh .crmcontent {--crm-content-inset:.75rem}
+  .crm-refresh .crmbar {padding-inline:.5rem;gap:.375rem}
+  .crm-refresh .crm-toolbar {gap:.25rem}
+  .crm-refresh .crm-dashboard-title h1 {font-size:var(--ui-title)}
+  .crm-refresh .crm-global-search-trigger {padding-inline:.5rem}
+  .crm-refresh .product-actions button {min-width:2.25rem;min-height:2.25rem}
+  .crm-refresh .crmheading .btn,.crm-refresh .btn.small,dialog .btn.small {min-height:var(--ui-target)}
+}
+@media screen and (max-width:480px) {
+  .crm-refresh .crmbar :is(.crm-nav-trigger,.crm-global-search-trigger) span {
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+  }
+  .crm-refresh .crmbar :is(.crm-nav-trigger,.crm-global-search-trigger) {
+    min-width:var(--ui-target);min-height:var(--ui-target);justify-content:center;flex:none
+  }
+  .crm-refresh .crmbar .crm-global-search-trigger .icon {display:block}
+  .crm-refresh .crmbar .crm-toolbar {margin-left:auto}
+  .crm-refresh .crmbar:has(#crm-region:not([hidden])) .crm-toolbar {margin-left:0}
+  .crm-refresh .crmbar:has(#crm-region:not([hidden])) .crm-global-search-trigger {justify-self:end}
+  .drawer .sales-draft-line {padding:.75rem}
+  .drawer .sales-draft-fields {gap:.625rem}
+  .crm-refresh .btn.small,.drawer .btn.small {padding:.5rem .625rem}
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.crm-refresh,dialog) *, :is(.crm-refresh,dialog) *::before,:is(.crm-refresh,dialog) *::after {
+    animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
+}
+@media (forced-colors:active) {
+  :is(.crm-refresh,dialog,[data-crm-auth-page]) :focus-visible {outline-color:Highlight !important}
+  .btn, .basket-step, .filter {border:1px solid ButtonText}
+}

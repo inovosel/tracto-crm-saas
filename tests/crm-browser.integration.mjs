@@ -346,6 +346,9 @@ test('A saved quote prints the full offer and converts only accepted items after
   await page.locator('#crm-main [data-action=sales-new-quote]').click();
   const draft = page.locator('#sales-order-draft');
   const id = await draft.getAttribute('data-id');
+  assert.equal(await draft.locator('#order-product-results button').count(),0);
+  assert.ok(await draft.evaluate(form=>form.querySelector('#order-product-search').getBoundingClientRect().top <
+    form.querySelector('#sales-delivery-fields').getBoundingClientRect().top));
   await draft.getByLabel('Naziv kupca').fill(buyer);
   await draft.getByLabel('Naziv lokacije').fill(delivery.label);
   await draft.getByLabel('Puna adresa dostave').fill(delivery.address);
@@ -995,4 +998,40 @@ test('product table filters before paging, reorders and saves layout independent
   await page.getByRole('dialog',{name:'Detalji proizvoda'}).waitFor();
   await page.keyboard.press('Escape');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+});
+
+test('catalog cart preserves quantities until a quote draft is saved',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  await open(page,'crm/products');
+  const card=page.locator('[data-basket-card]').first();
+  const id=await card.getAttribute('data-basket-card');
+  const badge=page.locator('.crm-cart-trigger b');
+  await card.locator('[data-basket=add]').click();
+  assert.equal(await badge.textContent(),'1');
+  await card.locator('[data-basket=more]').click();
+  assert.equal(await card.locator('input').inputValue(),'2');
+  await page.reload();
+  await page.locator('.crm-cart-trigger').click();
+  const line=page.locator('[data-basket-line="'+id+'"] input');
+  const largerText=await page.addStyleTag({content:'html {font-size:125%}'});
+  assert.equal(await line.evaluate(el=>getComputedStyle(el).fontSize),'20px');
+  assert.ok(await page.locator('#crm-overlay-dialog .drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await largerText.evaluate(el=>el.remove());
+  await line.fill('3.5');
+  await line.press('Tab');
+  await page.locator('[data-basket=quote]').click();
+  const form=page.locator('#sales-order-draft');
+  assert.equal(await form.getAttribute('data-mode'),'quote');
+  assert.equal(await form.locator('[data-sales-qty]').inputValue(),'3.5');
+  await page.locator('#crm-overlay-dialog .close').click();
+  await page.setViewportSize({width:320,height:844});
+  assert.equal(await badge.textContent(),'1');
+  await page.locator('.crm-cart-trigger').click();
+  assert.ok(await page.locator('#crm-overlay-dialog .drawer').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await page.locator('[data-basket=quote]').click();
+  await form.locator('input[name=name]').fill('Cart test');
+  await form.locator('[data-crm-base]').fill('10');
+  await form.locator('[type=submit]').click();
+  await page.locator('#sales-document-preview').waitFor();
+  assert.equal(await badge.textContent(),'0');
 });

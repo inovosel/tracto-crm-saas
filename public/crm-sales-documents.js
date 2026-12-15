@@ -147,9 +147,9 @@
     return {basePrice,discountRate,netPrice};
   }
 
-  function productTerms(buyer,id) {
+  function productTerms(buyer,id,catalogPrice) {
     const saved=buyer?.productPricing?.[id];
-    return priceTerms(saved?.basePrice,saved?.discountRate) ?? priceTerms();
+    return priceTerms(saved?.basePrice??catalogPrice,saved?.discountRate) ?? priceTerms();
   }
 
   function pricingFields(terms,suffix='') {
@@ -167,8 +167,8 @@
     return field('name','Naziv kupca',buyer.name,'required maxlength="160"')+
       field('taxNumber','OIB / PDV ID',buyer.taxNumber,'maxlength="24"')+
       field('street','Ulica i kućni broj',buyer.street,'maxlength="160"')+
-      field('postalCode','Poštanski broj',buyer.postalCode,'maxlength="16"')+
       field('city','Mjesto',buyer.city,'maxlength="90"')+
+      field('postalCode','Poštanski broj',buyer.postalCode,'maxlength="16"')+
       field('country','Država (ISO oznaka)',buyer.country||'HR','required pattern="[A-Za-z]{2}" maxlength="2"');
   }
 
@@ -202,19 +202,29 @@
       <fieldset data-sales-draft-fields aria-label="Podaci nacrta" style="border:0;padding:0;margin:0;min-inline-size:0">
       <label class="field">CRM kupac<select name="customerId"><option value="">Ručni unos</option>
       ${leads.map(lead=>ui`<option value="${esc(lead.id)}" ${String(lead.id)===String(initialId)?'selected':''}>${esc(lead.name)}</option>`).join('')}</select></label>
-      <div id="sales-buyer-fields">${buyerFields(order?.buyer || buyerFor(initialId))}</div><div id="sales-delivery-fields">${window.TractoDelivery?.fields(initialId,order?.deliverySnapshot)||''}</div>
+      <div id="sales-buyer-fields">${buyerFields(order?.buyer || buyerFor(initialId))}</div>
       <label class="field">Pretraži artikle<input id="order-product-search" autocomplete="off" placeholder="Naziv, šifra ili brend…"></label>
       <div id="order-product-results"></div><div id="order-draft-lines"></div>
+      <div id="sales-delivery-fields">${window.TractoDelivery?.fields(initialId,order?.deliverySnapshot)||''}</div>
       <label class="field">Napomena na dokumentu<textarea name="note" maxlength="1000">${esc(order?.note||'')}</textarea></label>
       </fieldset>
       <p role="alert" class="note" data-sales-error></p><button type="submit" class="btn blue full">${t(quote?'Spremi nacrt ponude':'Spremi nacrt narudžbe')}</button></form>`);
-    updateOrderResults('');
     renderOrderDraft();
   }
 
   newOrder = function (id,productId,quantity) {
     const first = productId ? findProduct(productId) : null;
     editOrder(null,id,first?[{id:first.id,qty:quantity||1}]:[]);
+  };
+
+  const cartDrafts=new WeakMap();
+  window.crmQuoteFromCart=lines=>{
+    if(!lines.length||lines.length>100||lines.some(line=>!findProduct(line.id))){
+      toast(t('Odaberi od 1 do 100 artikala dostupnih u katalogu.'),'error');
+      return;
+    }
+    editOrder(null,'',lines.map(line=>({...line})),'quote');
+    cartDrafts.set($('#sales-order-draft'),lines);
   };
 
   window.crmNewQuoteFor = id => {
@@ -232,17 +242,40 @@
     }
     editOrder(null,buyer.id,selected.map(product=>({id:product.id,qty:quantity})),mode);
   };
+  function resultButton(p,extra='') {
+    return ui`<button type="button" class="order-result" data-action="order-add" data-id="${p.id}">
+      <span><strong>${esc(p.name)}</strong><small>${esc(p.sku)}${esc(extra)}</small></span><b aria-hidden="true">＋</b></button>`;
+  }
   const priorResults = updateOrderResults;
   updateOrderResults = function (query) {
-    if (!$('#sales-order-draft')) return priorResults(query);
-    const q = query.trim().toLowerCase();
+    const form=$('#sales-order-draft');
+    if (!form) return priorResults(query);
+    const results=$('#order-product-results');
+    const q=query.trim().toLowerCase();
+    if (!q) {
+      results.replaceChildren();
+      const id=form.elements.customerId.value;
+      const buyer=id && leads.find(r=>String(r.id)===id);
+      if (!buyer) return;
+      const entries=TractoCustomerSales.purchases(buyer).map(x=>({day:x.day,items:x.order.items}));
+      for (const x of window.crmLoadedInvoiceItems?.(buyer)||[]) entries.push({...x,invoice:true});
+      const selected=new Set(orderDraft.map(line=>Number(line.id)));
+      const suggestions=TractoCustomerInsights.repeatProducts(entries,catalogIndex,
+        TractoPurchasePriority.day(TractoPurchasePriority.today()))
+        .filter(x=>!selected.has(Number(x.product.id))).slice(0,8);
+      if (!suggestions.length) return;
+      const en=language.current()==='en';
+      results.innerHTML=`<details class="sales-repeat"><summary>${en?'Previously purchased':'Ranije kupljeni artikli'} (${suggestions.length})</summary>${
+        suggestions.map(x=>resultButton(x.product,' · '+(en?'Last purchase ':'Zadnja kupnja ')+
+          new Date(x.last).toLocaleDateString(en?'en-IE':'hr-HR',{timeZone:'UTC'}))).join('')
+      }</details>`;
+      return;
+    }
     const matching = [...catalogIndex.values()].filter(p => p.sku &&
-      (!q || [p.sku,p.name,p.brand].join(' ').toLowerCase().includes(q)));
+      [p.sku,p.name,p.brand].join(' ').toLowerCase().includes(q));
     matching.sort((a,b) => Number(String(b.sku).toLowerCase()===q)-Number(String(a.sku).toLowerCase()===q));
-    $('#order-product-results').innerHTML = matching.slice(0,8).map(p =>
-      ui`<button type="button" class="order-result" data-action="order-add" data-id="${p.id}">
-      <span><strong>${esc(p.name)}</strong><small>${esc(p.sku)}</small></span><b aria-hidden="true">＋</b></button>`
-    ).join('') || ui`<p class="note">Nema artikala sa šifrom za taj pojam.</p>`;
+    results.innerHTML = matching.slice(0,8).map(p=>resultButton(p)).join('') ||
+      ui`<p class="note">Nema artikala sa šifrom za taj pojam.</p>`;
   };
 
   const priorDraft = renderOrderDraft;
@@ -250,9 +283,12 @@
     const form=$('#sales-order-draft');
     if (!form) return priorDraft();
     const buyer=leads.find(record=>String(record.id)===form.elements.customerId.value);
+    const search=$('#order-product-search');
+    search.value='';
+    updateOrderResults('');
     $('#order-draft-lines').innerHTML = orderDraft.map(line => {
       const p = findProduct(line.id);
-      if (line.basePrice===undefined) Object.assign(line,productTerms(buyer,line.id));
+      if (line.basePrice===undefined) Object.assign(line,productTerms(buyer,line.id,line.catalogPrice));
       return ui`<fieldset class="sales-draft-line" data-sales-line="${p.id}"><legend>${esc(p.name)}${p.sku?' · '+esc(p.sku):''}</legend>
       <div class="sales-draft-fields">
       ${field('qty-'+p.id,'Količina',line.qty,'type="number" min="0.001" max="999999" step="0.001" required data-sales-qty="'+p.id+'"')}
@@ -703,7 +739,7 @@
       $('#sales-buyer-fields').innerHTML = buyerFields(buyerFor(event.target.value));
       if ($('#sales-delivery-fields')) $('#sales-delivery-fields').innerHTML=window.TractoDelivery?.fields(event.target.value)||'';
       const buyer=leads.find(record=>String(record.id)===event.target.value);
-      for (const line of orderDraft) Object.assign(line,productTerms(buyer,line.id));
+      for (const line of orderDraft) Object.assign(line,productTerms(buyer,line.id,line.catalogPrice));
       renderOrderDraft();
     }
   });
@@ -757,6 +793,11 @@
     } finally {
       fields.disabled = false;
       submit.disabled = false;
+    }
+    const source=cartDrafts.get(form);
+    if(source){
+      window.TractoCart.complete(source,items);
+      cartDrafts.delete(form);
     }
     if (!form.isConnected) return;
     if (form.dataset.showOnSave==='true') {

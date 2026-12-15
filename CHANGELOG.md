@@ -2,6 +2,16 @@
 
 ## U pripremi
 
+- Ponude i narudžbe 1.1 (15.12.2026.) — kompaktniji podaci kupca, dostava ispod stavki i sklopivi prijedlozi prema prethodnim kupnjama iz CRM-a i već učitanih računa. Bez dodatnih API poziva.
+
+- Sučelje 1.0 (15.12.2026.) — zajednička skala teksta u rem jedinicama, veći kontrast, vidljiv fokus tipkovnice i prilagodljivi razmaci za prijavu, navigaciju, obrasce, tablice i prozore. Kartice proizvoda i prodajni lijevak prelamaju duge oznake. Dimenzije ispisa ponuda ostaju zasebne.
+
+- Košarica 1.0.2 — poravnata polja količine, jedinične cijene i rabata u nacrtu. Na uskim ekranima cijena i rabat dijele isti red. Na desktopu su prošireni paneli košarice i nacrta ponude.
+
+- Košarica 1.0.1 — povećana ikona s dva kružna kotača i više prostora uz brojač.
+
+- Košarica kataloga 1.0.0 — na karticama se nakon dodavanja uređuje količina. U zaglavlju se prikazuje broj različitih artikala. Pregled košarice omogućuje izmjene, uklanjanje i izradu nacrta ponude s cijenama i rabatima kupca. Sadržaj je odvojen po korisničkom računu u pregledniku.
+
 - e-računi 1.1.0 (15. 12. 2026.) — zajednički red svih API poziva po CRM bazi, razmak 1,5 sekundi, trajno zaustavljanje nakon odbijene prijave, ručni nastavak uz probni artikl, petominutna predmemorija računa i administratorska evidencija potrošnje. Dodane su tablice `erp_gate` i `erp_calls` za SQLite i PostgreSQL.
 
 - e-računi 1.0.1 — na kartici kupca i kontakta posebno je označen onemogućen API pristup, bez prikaza korisničkog imena i sadržaja odgovora servisa.
