@@ -188,12 +188,26 @@
     if (r.purchaseCadence!=='seasonal'&&data.cycle.next&&data.cycle.next<today()) alerts.push(tr('Prošao uobičajeni termin narudžbe','Past expected order date'));
     if (!billed && TractoCustomerSales.pace(r).state==='alert') alerts.push(tr('Pad prometa','Sales decline'));
     const health=alerts.length?tr('Potrebna pažnja','Needs attention'):data.cycle.count?tr('Bez upozorenja','No alerts'):tr('Nedovoljno podataka','Insufficient data');
-    const max=Math.max(1,...data.months);
+    const asOf=today(),current=Number(asOf.slice(5,7));
+    const max=Math.max(1,...data.months.map(Math.abs));
+    const locale=tr('hr-HR','en-IE');
+    const month=new Intl.DateTimeFormat(locale,{month:'short'});
+    const euros=new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'});
     const graph=data.months.map((v,i)=>{
-      const label=new Intl.DateTimeFormat(tr('hr','en'),{month:'short'}).format(new Date(2024,i,1));
-      const text=i+1>Number(today().slice(5,7))?'—':currency(v);
-      return `<div title="${label} · ${text}"><span class="sr-only">${text}</span><i style="height:${v/max*100}%"></i><small>${label}</small></div>`;
+      const label=month.format(new Date(Number(year),i,1));
+      const future=i>=current;
+      const width=future?0:Math.abs(v)/max*100;
+      return `<div class="${future?'future':v<0?'negative':''}"><dt>${label}</dt>
+        <dd><span aria-hidden="true"><i style="width:${width}%"></i></span>
+        <strong>${future?'—':euros.format(v/100)}</strong></dd></div>`;
     }).join('');
+    const basis=billed?tr('Izdani računi bez PDV-a · e-računi','Issued invoices excl. VAT · e-računi'):
+      tr('Evidentirane narudžbe u CRM-u','Recorded CRM orders');
+    const salesChart=`<div class="cx-chart-total"><span>${tr('Ukupno do','Total through')} ${date(asOf)}</span>
+      <strong>${euros.format(data.total/100)}</strong></div>`+note(basis)+
+      `<dl class="cx-chart">${graph}</dl>`+
+      note(tr('Duljina trake pokazuje iznos u odnosu na najveći mjesečni iznos.','Bar length is relative to the largest monthly amount.')+
+        (current<12?tr(' Crtica označava buduće mjesece.',' A dash marks future months.'):''));
     return `<div class="cx-kpis">${stats(metric((billed?tr('Fakturirano','Invoiced'):tr('Promet CRM','CRM sales'))+' · '+year,currency(data.total)),
       metric(tr('Godišnji plan','Annual plan'),plan==null?'—':money(plan)),
       metric(tr('Preostali potencijal','Remaining potential'),potential==null?'—':currency(Math.max(0,Math.round(potential*100)-data.total))),
@@ -202,7 +216,7 @@
       metric(billed?tr('Zadnji račun','Last invoice'):tr('Zadnja narudžba','Last order'),date(data.cycle.last)),
       metric(tr('Zadnji sastanak','Last meeting'),date(lastMeeting?.date)),
       metric(tr('Procjena narudžbe','Next order estimate'),forecast(r,data.cycle)))}</div>
-      <div class="cx-overview">${block(tr('Realizacija prodaje','Sales performance')+' · '+year,`<div class="cx-chart">${graph}</div>`+note(billed?tr('Izdani računi bez PDV-a · EUR','Issued invoices excl. VAT · EUR'):tr('Evidentirane narudžbe u CRM-u · EUR','Recorded CRM orders · EUR')))}
+      <div class="cx-overview">${block(tr('Realizacija prodaje','Sales performance')+' · '+year,salesChart)}
       ${block(tr('Zdravlje kupca','Customer health'),`<strong class="cx-health ${alerts.length?'warn':''}">${health}</strong>
       ${alerts.map(a=>`<p>${a}</p>`).join('')}${tasks.length?`<button type="button" class="cx-next" data-cx-go="activity">${date(tasks[0].date)} · ${esc(tasks[0].title)} →</button>`:''}
       ${note(financeMessage(r))}`)}</div>

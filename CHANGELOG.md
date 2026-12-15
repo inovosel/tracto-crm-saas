@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Kartica kupca — graf prodaje prikazuje iznose po mjesecima, zbroj do današnjeg datuma, izvor i objašnjenje skale na hrvatskom i engleskom. Budući mjeseci razlikuju se od nulte prodaje.
+
 - Partneri 1.3 — imenik e-računa prikazuje potvrđene parove jednom i otvara postojeću CRM karticu. Nepovezani zapisi i svi izvornici ostaju dostupni. Pregled uvoza uspoređuje i izvorni Tabidoo porezni broj te za novu vezu traži podudaranje države i naziva. Nema migracije baze ni automatskog dohvata.
 
 - Partneri 1.2 — popis objašnjava zašto nedostaje provjera računa i uključuje izvorni porezni broj iz Tabidooa. Administrator može ponovno provjeriti jednoznačno povezane zapise. Pretraga svih redaka pregleda uvoza prikazuje ERP ID, cilj i razlog preskakanja bez novog dohvata.

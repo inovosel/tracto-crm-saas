@@ -25,10 +25,20 @@
 .cx-stats>div {padding-left:14px;border-left:2px solid #e6ecf1}
 .cx-kpis .cx-stats>div:first-child {border-color:var(--cx)}
 .cx-overview {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
-.cx-chart {display:flex;gap:6px;margin:8px 0 36px;height:110px;border-bottom:1px solid #d1dce4;background:repeating-linear-gradient(0deg,#edf2f5 0 1px,transparent 1px 33.333%)}
-.cx-chart>div {position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center}
-.cx-chart i {width:75%;max-width:38px;border-radius:4px 4px 0 0;background:var(--cx)}
-.cx-chart small {position:absolute;top:calc(100% + 6px);color:#516779;font-size:var(--ui-label)}
+.cx-chart-total {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.25rem .75rem;font-size:var(--ui-compact)}
+.cx-chart-total strong {font-size:var(--ui-lead);font-variant-numeric:tabular-nums}
+.cx-chart-total+.cx-note {margin:.25rem 0 1rem}
+.cx-chart {display:grid;grid-template-columns:max-content minmax(0,1fr) fit-content(58%);column-gap:.75rem;row-gap:.4rem;font-size:var(--ui-compact);line-height:1.4;margin:0}
+.cx-chart>div,.cx-chart dd {display:grid;grid-template-columns:subgrid;align-items:center;margin:0}
+.cx-chart>div {grid-column:1/-1}
+.cx-chart dt {color:#465f74;text-transform:capitalize}
+.cx-chart dd {grid-column:2/-1}
+.cx-chart strong {text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.cx-chart span,.cx-chart i {display:block;height:.625rem;border-radius:.2rem;background:#edf2f5}
+.cx-chart i {background:var(--cx)}
+.cx-chart .negative i {background:#ad3939}
+.cx-chart .future span {background:transparent;border-bottom:1px dashed #c9d4df;border-radius:0;height:0}
+.cx-chart+.cx-note {margin:1rem 0 0}
 .cx-health {display:inline-flex;font-size:var(--ui-compact);padding:6px 10px;border-radius:6px;background:#eff4f7;color:#364f65}
 .cx-health.warn {color:#8e4203;background:#fff2d6}
 .cx-block p {font-size:var(--ui-compact);line-height:1.5;margin:6px 0}
@@ -63,8 +73,7 @@
   .cx-stats dt {font-size:var(--ui-label)}
   .cx-item summary {grid-template-columns:1fr 1fr auto}
   .cx-item summary>span:first-child {grid-column:1/-1}
-  .cx-chart {gap:2px}
-  .cx-chart small {font-size:var(--ui-meta);transform:rotate(-40deg)}
+  .cx-chart {column-gap:.5rem}
 }
 
 .cx .partner-order-pulse,.cx .partner-pulse-bars,.cx .tablewrap {min-width:0;max-width:100%;overflow-x:auto;position:relative}

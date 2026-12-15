@@ -98,3 +98,11 @@ test('repeat suggestions rank distinct purchase days and resolve only available,
   assert.deepEqual(Array.from(rows,r=>[r.product.id,r.count,r.last]),[[1,2,2],[2,1,3],[4,1,2]]);
   assert.equal(repeatProducts([{day:1,invoice:true,items:[item('',2),item('shared'),item('C')]}],catalog,3).length,0);
 });
+
+test('sales chart groups cents by calendar month and excludes later dates and earlier years',()=>{
+  const entry=(date,amount)=>({day:Date.parse(date),amount,order:{items:[]}});
+  const data=analyze([entry('2025-12-31',400),entry('2026-01-01',12345.60),entry('2026-01-31',10.07),
+    entry('2026-03-15',12.15),entry('2026-03-16',10),entry('2026-04-01',40)],[],'2026-03-15',()=>null);
+  assert.deepEqual([...data.months],[1235567,0,1215,0,0,0,0,0,0,0,0,0]);
+  assert.equal(data.total,1236782);
+});
