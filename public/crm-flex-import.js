@@ -114,6 +114,9 @@
   return localHtml`
    <h3 data-flex-preview tabindex="-1">${t('Pregled prije spremanja')} · ${items.length}</h3>
    <p>${counts}</p>
+   ${erpPartners?`<label class="field">${english()?'Find in all retrieved rows':'Pronađi u svim dohvaćenim redcima'}
+     <input type="search" data-flex-lookup placeholder="${english()?'Company, tax ID or ERP ID':'Tvrtka, OIB / PIB ili ERP ID'}"></label>
+     <div data-flex-matches role="status" aria-live="polite"></div>`:''}
    ${pages>1?localHtml`<label class="field">Redci pregleda
     <select data-flex-preview-page>
      ${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===page?'selected':''}>${i*previewPageSize+1} – ${Math.min((i+1)*previewPageSize,items.length)}</option>`).join('')}
@@ -207,6 +210,22 @@
   }
  }
  const old=render;render=function(){old();paint()};
+ // Read-only lookup across every preview page. The full import plan never changes.
+ document.addEventListener('input',event=>{
+  if(!event.target.matches('[data-flex-lookup]')||!plan||!erpPartners)return;
+  const output=event.target.closest('[data-flex-import]').querySelector('[data-flex-matches]');
+  const query=norm(event.target.value);
+  const number=vatKey(query);
+  if(!query){output.replaceChildren();return}
+  const hits=plan.items.filter(({record:r})=>norm(r.name).includes(query)||
+    (number&&[r.oib,r.eracuniPartnerId].some(value=>vatKey(value).includes(number))));
+  const description=english()?'Lookup only. Confirmation applies to all valid rows.':'Samo pretraga. Potvrda uvoza obuhvaća sve valjane retke.';
+  output.innerHTML=`<p class="note">${english()?'Matches':'Pronađeno'} · ${hits.length} ${hits.length>10?(english()?'(first 10)':'(prvih 10)'):''}</p>`+
+   hits.slice(0,10).map(({row,record:r,error,action,target})=>
+     `<p><strong>#${row} · ${esc(r.name)}</strong><br>OIB / VAT · ${esc(r.oib||'—')} · ERP ID · ${esc(r.eracuniPartnerId||'—')}
+     <br>${esc(t(action))}${target?' · CRM #'+esc(target.id):''}${error?' · '+esc(t(error)):''}</p>`).join('')+
+   `<p class="note">${description}</p>`;
+ });
  document.addEventListener('change',e=>{
   if(!plan||!e.target.matches('[data-flex-preview-page]'))return;
   plan.page=Number(e.target.value);

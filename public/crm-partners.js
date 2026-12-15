@@ -18,12 +18,14 @@
   function mount(){
     closeOverlay();
     const owners=new Set(),regions=new Set();
+    const originalTax=new Map((window.TRACTO_TABIDOO?.partners||[]).map(p=>[String(p.id),String(p.raw?.OIB||'').trim()]));
     const index=leads.map(r=>{
       const owner=String(r.sellerId||''),region=TractoRegions.territory(r)||'';
       if(owner)owners.add(owner);
       if(region)regions.add(region);
-      return {r,id:String(r.id),stage:crmStage(r),owner:owner||'-',region:region||'-',
-        query:norm([r.name,r.oib,r.region,r.email,r.id,r.eracuniPartnerId].join(' '))};
+      const tabTax=r.tabidooId?originalTax.get(String(r.tabidooId)):'';
+      return {r,tabTax,id:String(r.id),stage:crmStage(r),owner:owner||'-',region:region||'-',
+        query:norm([r.name,r.oib,tabTax,r.region,r.email,r.id,r.eracuniPartnerId].join(' '))};
     });
     const unmapped=tr('Nije određeno','Unknown');
     const regionNames=Object.fromEntries([...regions].map(k=>[k,TractoRegions.entries.find(x=>x.id===k)?.name||k]));
@@ -77,19 +79,28 @@
         const {r,id,stage,owner,count,invoiceDate,orderDate,checkedAt}=x;
         const name=esc(r.name||id);
         const link=stage==='contact'?`<button class="pr-name" data-contact>${name}</button>`:`<a class="pr-name" href="#crm/partner/${encodeURIComponent(id)}">${name}</a>`;
-        const details=[r.region,r.oib&&'OIB '+r.oib,'#'+id].filter(Boolean).join(' · ');
+        const taxLabel=r.oib?'OIB / VAT '+r.oib:x.tabTax?'OIB / VAT (Tabidoo) '+x.tabTax:'';
+        const details=[r.region,taxLabel,'#'+id].filter(Boolean).join(' · ');
         const sources=[r.tabidooId&&'Tabidoo',r.eracuniPartnerId&&'e-računi'].filter(Boolean).join(' + ')||'CRM';
         const evidence=[orderDate&&tr('Narudžba ','Order ')+date(orderDate),count&&tr('Računi','Invoices')+' ('+count+') · '+date(invoiceDate)].filter(Boolean);
         const warning=x.conflict?tr('Provjeri ERP vezu','Verify ERP link'):x.duplicate?tr('Mogući duplikat','Possible duplicate'):'';
+        const missing=!String(r.eracuniPartnerId??'').trim();
+        const blocked=missing?tr('Nedostaje veza s e-računima.','Missing e-računi link.'):
+          warning?tr('Prvo provjeri podudaranje zapisa.','Verify the match first.'):'';
+        const actions=window.crmCanManageAccounts&&ready?[
+          x.suggest?`<button class="btn blue small" data-op="approve">${tr('Potvrdi kupca','Confirm customer')}</button>`:'',
+          x.canCheck?`<button class="btn soft small" data-op="check">${tr('Provjeri račune','Check invoices')}</button>`:'',
+          missing?`<a class="btn soft small" href="#crm/import">${tr('Uvoz partnera','Import partners')}</a>`:''
+        ].join(''):'';
         return `<article data-record="${esc(id)}">
           <div>${link}<small>${esc(details)}</small><small>${sources}</small></div>
           <div>${stages()[stage]}<small>${esc(labelOwner(owner==='-'?'':owner))}</small></div>
           <div>${warning?`<strong class="pr-warning">${warning}</strong>`:''}
           ${x.related?.length&&warning?`<small>${tr('Povezani ID','Related IDs')} ${x.related.map(i=>'#'+esc(i)).join(', ')}</small><button class="btn soft small" data-compare>${tr('Usporedi','Compare')}</button>`:''}
-          ${evidence.map(v=>`<span>${esc(v)}</span>`).join('')||(!warning?(checkedAt?tr('Nema pozitivnih računa','No positive invoices'):tr('Bez provjere računa','Invoices not checked')):'')}
+          ${blocked?`<small>${blocked}</small>`:''}
+          ${evidence.map(v=>`<span>${esc(v)}</span>`).join('')||(!blocked?(checkedAt?tr('Nema pozitivnih računa','No positive invoices'):tr('Bez provjere računa','Invoices not checked')):'')}
           ${checkedAt?`<small>${tr('Provjera','Checked')} · ${new Date(checkedAt).toLocaleDateString(tr('hr-HR','en-IE'))}</small>`:''}</div>
-          <div>${window.crmCanManageAccounts&&ready?(x.suggest?`<button class="btn blue small" data-op="approve">${tr('Potvrdi kupca','Confirm customer')}</button>`:
-            x.canCheck&&!x.count?`<button class="btn soft small" data-op="check">${tr('Provjeri račune','Check invoices')}</button>`:''):''}</div>
+          <div class="pr-actions">${actions}</div>
         </article>`;
       }).join('')}</div>${pages>1?nav:''}`:`<p>${tr('Nema zapisa za odabrane filtre.','No matching records.')}</p>`;
     }

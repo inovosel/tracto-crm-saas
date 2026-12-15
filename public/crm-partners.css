@@ -44,3 +44,6 @@
 .pr-controls-sync {display:flex;flex-wrap:wrap;gap:.625rem;align-items:end}
 .pr-controls-sync label.field {margin:0}
 .pr-controls-sync .btn.small {min-height:var(--ui-target)}
+
+.pr-list .pr-actions {display:grid;gap:.5rem}
+.pr-list .pr-actions:empty {display:none}
