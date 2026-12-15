@@ -1,3 +1,4 @@
+import {createPartnerSync} from './partner-sync.mjs';
 import {partnerReview,rememberPurchases,approvePartner} from './partner-review.mjs';
 import {createGateway,cachedInvoices} from './eracuni-gateway.mjs';
 import { bundledProducts, createImageWorker, fileId } from './catalog-images.mjs';
@@ -68,6 +69,10 @@ const imageWorker=eracuniCatalogConfigured&&process.env.ERACUNI_AUTO_IMAGES!=='f
   ? createImageWorker({storage,base:bundledCatalog?bundledProducts():[],readMedia:readERacuniMedia,paused:gateway.reason}) : null;
 imageWorker?.schedule();
 const digest=x=>createHash('sha256').update(x).digest('hex');
+const partnerSync=createPartnerSync(storage,{
+  directory:invoiceDirectory,key:evidenceKey,configured:eracuniCatalogConfigured,
+  load:(id,allowed)=>createERacuniInvoices(process.env,gateway.transport('SalesInvoiceList',false,allowed))(id)
+});
 const getSession = (token, db) => token && accounts.forSession(digest(token), Date.now(), db);
 const writeMethods = new Set(['POST','PUT','PATCH','DELETE']);
 const sellersPath = '/api/admin/sellers';
@@ -469,6 +474,18 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const stock=status===200 ? await readERacuniStock() : null;
    if(await gateway.reason())return send(res,503,{result:'paused'});
    return send(res,status,{result,products,stock});
+ }
+ if(p==='/api/admin/partners/sync'){
+   if(!accounts.canManageAccounts(session))return send(res,403,{});
+   res.setHeader('Cache-Control','private, no-store');
+   if(method==='GET')return send(res,200,await partnerSync.status());
+   if(method!=='POST')return send(res,405,{});
+   if(req.headers['content-type']?.split(';')[0]!=='application/json')return send(res,415,{});
+   const {action,limit}=JSON.parse(await body(req,512))??{};
+   if(!['start','pause','resume','skip','cancel'].includes(action)||
+      (action==='start'&&![10,100,'all'].includes(limit)))return send(res,422,{});
+   const ok=await partnerSync.control(action,limit);
+   return send(res,ok?200:409,await partnerSync.status());
  }
  if(p==='/api/crm/partners/review'){
    res.setHeader('Cache-Control','private, no-store');

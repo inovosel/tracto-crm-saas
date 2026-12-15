@@ -1161,6 +1161,11 @@ test('partner review is local, admin approval checks current revision, preserves
   const email='partners@example.test';
   await crm.request('/api/admin/sellers',{cookie:admin,method:'POST',payload:{email,name:'Test seller',password:sellerPassword}});
   const seller=await crm.login(email,sellerPassword);
+  const sync='/api/admin/partners/sync';
+  assert.equal((await crm.request(sync,{cookie:seller})).status,403);
+  assert.equal((await crm.request(sync,{cookie:seller,method:'POST',payload:{action:'start',limit:10}})).status,403);
+  assert.equal((await crm.request(sync,{cookie:admin,method:'POST',payload:{action:'start',limit:500}})).status,422);
+  assert.equal((await (await crm.request(sync,{cookie:admin})).json()).status,'idle');
   const url='/api/crm/partners/review';
   assert.equal((await crm.request(url)).status,401);
   const stateUrl='/api/crm/state';

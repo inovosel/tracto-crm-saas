@@ -2,6 +2,7 @@ export const postgresWriteLock = 'SELECT pg_advisory_xact_lock(193219213, 1)';
 
 export const postgresSchema = `
 CREATE SCHEMA IF NOT EXISTS tracto;
+CREATE TABLE IF NOT EXISTS tracto.partner_sync (id INTEGER PRIMARY KEY CHECK(id=1), job TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tracto.partner_evidence (
   partner_key TEXT PRIMARY KEY NOT NULL, checked_at BIGINT NOT NULL,
   invoice_count INTEGER NOT NULL, last_date TEXT NOT NULL

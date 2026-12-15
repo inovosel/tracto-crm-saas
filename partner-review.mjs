@@ -13,14 +13,18 @@ function dateOf(value) {
 
 // Keep only a dated count, never invoice contents. The key is scoped to the ERP configuration.
 export async function rememberPurchases(storage,key,data) {
-  const dates=data.invoices.filter(x=>x.amount>0 && x.date<=today(data.fetchedAt)).map(x=>x.date).sort();
-  await storage.transaction(async db=>{
+  return storage.transaction(db=>recordPurchases(db,key,data));
+}
+
+export async function recordPurchases(db,key,data) {
+    const until=today(data.fetchedAt);
+    const dates=data.invoices.filter(x=>x.amount>0 && x.date<=until).map(x=>x.date).sort();
     await db.run('DELETE FROM partner_evidence WHERE checked_at<?',data.fetchedAt-30*day);
     await db.run(`INSERT INTO partner_evidence (partner_key,checked_at,invoice_count,last_date)
       VALUES (?,?,?,?) ON CONFLICT(partner_key) DO UPDATE SET checked_at=excluded.checked_at,
       invoice_count=excluded.invoice_count,last_date=excluded.last_date WHERE partner_evidence.checked_at<excluded.checked_at`,
       key,data.fetchedAt,dates.length,dates.at(-1)||'');
-  });
+    return dates.length;
 }
 
 export async function partnerReview(db,state,directory,key,now=Date.now()) {

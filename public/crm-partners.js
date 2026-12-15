@@ -174,6 +174,7 @@
       finally{busy=false;button.disabled=false}
     });
     draw();load();
+    if(window.crmCanManageAccounts)window.mountPartnerSync(root,load);
   }
   const previous=render;
   render=function(){

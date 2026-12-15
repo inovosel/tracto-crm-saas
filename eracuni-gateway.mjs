@@ -52,7 +52,7 @@ export async function createGateway(storage,{fetchImpl=globalThis.fetch,now=Date
   const cleanup=setInterval(()=>storage.transaction(prune).catch(()=>console.warn('Čišćenje API evidencije nije uspjelo.')),3600000);
   cleanup.unref();
   let tail=Promise.resolve(),queued=0;
-  async function reserve(operation,signal,probe){
+  async function reserve(operation,signal,probe,allowed){
     for(;;){
       const id=randomUUID();
       const ticket=await storage.transaction(async db=>{
@@ -68,6 +68,7 @@ export async function createGateway(storage,{fetchImpl=globalThis.fetch,now=Date
           return {interrupted:true};
         }
         if(remaining>0)return {delay:Math.min(remaining,1500)};
+        if(allowed&&!await allowed(db))throw Error('cancelled');
         const start=now();
         await db.run('UPDATE erp_gate SET active=?,next_at=? WHERE id=1',id,start+65000);
         await db.run("INSERT INTO erp_calls(id,operation,started_at,outcome) VALUES(?,?,?,'pending')",id,operation,start);
@@ -79,9 +80,9 @@ export async function createGateway(storage,{fetchImpl=globalThis.fetch,now=Date
       await sleep(ticket.delay,undefined,{signal});
     }
   }
-  async function perform(operation,url,opts,probe){
+  async function perform(operation,url,opts,probe,allowed){
     const signal=AbortSignal.any([opts.signal,AbortSignal.timeout(50000)].filter(Boolean));
-    const {id,start}=await reserve(operation,signal,probe);
+    const {id,start}=await reserve(operation,signal,probe,allowed);
     let response,outcome='network',interval=1500;
     try{
       signal.throwIfAborted();
@@ -114,12 +115,12 @@ export async function createGateway(storage,{fetchImpl=globalThis.fetch,now=Date
       });
     }
   }
-  function transport(operation,probe=false){
+  function transport(operation,probe=false,allowed=null){
     if(!limits.has(operation)||(probe&&operation!=='ProductGetByCode'))throw Error('Unknown method');
     return (url,opts)=>{
       if(queued>=16)return Promise.reject(Error('busy'));
       queued++;
-      const task=tail.then(()=>perform(operation,url,opts,probe)).finally(()=>queued--);
+      const task=tail.then(()=>perform(operation,url,opts,probe,allowed)).finally(()=>queued--);
       tail=task.catch(()=>{});
       return task;
     };

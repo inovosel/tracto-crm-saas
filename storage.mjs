@@ -11,6 +11,7 @@ export function createSqliteStorage(database, credentials) {
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS partner_sync (id INTEGER PRIMARY KEY CHECK(id=1), job TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS partner_evidence (
       partner_key TEXT PRIMARY KEY NOT NULL, checked_at BIGINT NOT NULL,
       invoice_count INTEGER NOT NULL, last_date TEXT NOT NULL

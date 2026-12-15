@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Partneri 1.1 — administratorska pozadinska provjera izdanih računa za 10, 100 ili sve preostale kandidate. Pokreće se ručno, koristi zajedničko ograničenje API-ja i čeka najmanje pet sekundi između partnera. Napredak i pauze čuvaju se u bazi. Prekinuti zahtjev, pogreška ili ograničenje zaustavljaju seriju do ručnog nastavka. Rezultat je sažetak za prijedlog kupca, bez automatske promjene statusa.
+
 - Partneri 1.0 — Baze i kontakti → Svi partneri. Pregled izvora, statusa, kupnji, vlasnika i regije, pretraga i usporedba mogućih duplikata. Administrator može provjeriti račune za jedan zapis kroz postojeće ograničenje učestalosti i potvrditi prijedlog kupca. Popis sam ne zove e-račune. Evidencija sadrži sažetke za posljednjih 30 dana, a starije čisti sljedeći upis. Potvrda čuva dodjele i povijest te se bilježi u aktivnostima.
 
 - Ponude i narudžbe 1.1 (15.12.2026.) — kompaktniji podaci kupca, dostava ispod stavki i sklopivi prijedlozi prema prethodnim kupnjama iz CRM-a i već učitanih računa. Bez dodatnih API poziva.
