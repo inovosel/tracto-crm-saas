@@ -38,8 +38,18 @@
  add('si-1','Murska Sobota|Lendava|Ljutomer|Gornja Radgona');add('si-2','Maribor|Ptuj|Ormož|Poljčane|Zgornja Polskava|Slovenska Bistrica|Lenart');add('si-3','Slovenj Gradec|Ravne na Koroškem|Dravograd');add('si-4','Celje|Velenje|Žalec|Laško|Slovenske Konjice');add('si-5','Trbovlje|Litija|Zagorje ob Savi|Hrastnik');add('si-6','Krško|Brežice|Sevnica');add('si-7','Novo mesto|Črnomelj|Kočevje|Ribnica');add('si-8','Ljubljana|Trzin|Domžale|Kamnik|Grosuplje|Vrhnika|Logatec');add('si-9','Kranj|Bled|Jesenice|Škofja Loka|Radovljica');add('si-10','Postojna|Pivka|Ilirska Bistrica');add('si-11','Nova Gorica|Ajdovščina|Tolmin|Idrija');add('si-12','Koper|Izola|Piran|Sežana|Portorož');
  add('other','Banja Luka|Laktaši|Sarajevo|Bački Jarak|Beograd|Niš|Zemun');
  const hungarianPlaces=new Map(hu.flatMap(([code,name,cities])=>[name,...cities.split('|')].map(city=>[norm(city),'hu-'+code])));
- function territory(l){if(entries.some(x=>x.id===l.territoryId))return l.territoryId;const value=norm(l.region);const direct=entries.find(x=>norm(x.name)===value);return direct?.id||(l.country==='HU'?hungarianPlaces.get(value):places.get(value)||hungarianPlaces.get(value))||'review'}
- const label=l=>t(entries.find(x=>x.id===territory(l))?.name||'Za provjeru / bez regije');
+ const byId=new Map(entries.map(entry=>[entry.id,entry]));
+ const byName=new Map();
+ for(const entry of entries){
+   const key=norm(entry.name);
+   if(!byName.has(key))byName.set(key,entry.id);
+ }
+ function territory(l){
+   if(byId.has(l.territoryId))return l.territoryId;
+   const value=norm(l.region);
+   return byName.get(value)||(l.country==='HU'?hungarianPlaces.get(value):places.get(value)||hungarianPlaces.get(value))||'review';
+ }
+ const label=l=>t(byId.get(territory(l))?.name||'Za provjeru / bez regije');
  function options(selected='',automatic=false){const option=(value,name)=>`<option value="${value}"${selected===value?' selected':''}>${esc(t(name))}</option>`;return (automatic?option('','Automatski prema gradu / mjestu'):'')+['HR','SI','HU',''].map(country=>`<optgroup label="${esc(t(country==='HR'?'Hrvatska · županije':country==='SI'?'Slovenija · statističke regije':country==='HU'?'Mađarska · županije':'Ostalo'))}">${entries.filter(x=>x.country===country).map(x=>option(x.id,x.name)).join('')}</optgroup>`).join('')}
  window.crmRegionFilter='all';window.TractoRegions={entries,territory,label,options,matches:l=>window.crmRegionFilter==='all'||territory(l)===window.crmRegionFilter};
  window.crmRegionFields=(id='')=>`<label class="field">${esc(t('Županija / regija'))}<select name="territoryId">${options(id,true)}</select></label>`;

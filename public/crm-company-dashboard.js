@@ -656,6 +656,12 @@
   render = function () {
     const route = location.hash;
     if (route !== '#crm/admin' && route !== '#crm' && route !== '#crm/sales' && !route.startsWith('#crm/sales/')) return previousRender();
+    if(route==='#crm/sales'||route.startsWith('#crm/sales/')){
+      return TractoPurchasePriority.withOrderIndex(orders,leads,TractoCRM,()=>renderDashboard(route));
+    }
+    return renderDashboard(route);
+  };
+  function renderDashboard(route){
     selectCatalogLanguage();
     closeOverlay();
     const seller = selectedSeller();

@@ -36,10 +36,41 @@
      ).join('') + ui`</div>`;
  }
 
- function summarize(records){const result={all:records.length,potential:0,customers:0,processing:0,noncustomers:0,directory:0};for(const l of records){const stage=crmStage(l);if(stage==='customer'){result.customers++;if(!crmContactRecord(l).done)result.processing++}else {result.noncustomers++;if(stage==='lead')result.potential++;else result.directory++}}return result}
- function aggregate(records){const result={};for(const entry of TractoRegions.entries)result[entry.id]=summarize(records.filter(l=>TractoRegions.territory(l)===entry.id));return result}
+ const emptyCounts=()=>({all:0,potential:0,customers:0,processing:0,noncustomers:0,directory:0});
+ function count(result,stage,processing){
+   result.all++;
+   if(stage==='customer'){
+     result.customers++;
+     if(processing)result.processing++;
+   }else{
+     result.noncustomers++;
+     if(stage==='lead')result.potential++;
+     else result.directory++;
+   }
+ }
+ function summarize(records){
+   const result=emptyCounts();
+   for(const record of records){
+     const stage=crmStage(record);
+     count(result,stage,stage==='customer'&&!crmContactRecord(record).done);
+   }
+   return result;
+ }
+ function aggregate(records,total){
+   const result=Object.fromEntries(TractoRegions.entries.map(entry=>[entry.id,emptyCounts()]));
+   for(const record of records){
+     const stage=crmStage(record),processing=stage==='customer'&&!crmContactRecord(record).done;
+     count(result[TractoRegions.territory(record)],stage,processing);
+     if(total)count(total,stage,processing);
+   }
+   return result;
+ }
  const title=id=>TractoRegions.entries.find(r=>r.id===id)?.name||t('Cijela baza');
- function rowsForCountry(){return leads.filter(l=>country==='all'||TractoRegions.entries.find(r=>r.id===TractoRegions.territory(l))?.country===country)}
+ function rowsForCountry(){
+   if(country==='all')return leads.slice();
+   const ids=new Set(TractoRegions.entries.filter(r=>r.country===country).map(r=>r.id));
+   return leads.filter(l=>ids.has(TractoRegions.territory(l)));
+ }
  function selectedRows(){return rowsForCountry().filter(l=>selected==='all'||TractoRegions.territory(l)===selected)}
  function tooltip(name,c){return `${name}: ${c.all} ${t('kontakata')} · ${c.potential} ${t('potencijalnih kupaca')} · ${c.customers} ${t('kupaca')} · ${c.processing} ${t('kupaca u obradi')} · ${c.noncustomers} ${t('još nisu kupci')}`}
  function mapSvg(data, compact = false) {
@@ -77,7 +108,7 @@
    </svg>`;
  }
  function miniList(c){return metrics.filter(m=>m[0]!=='customers').map(([key,label,color])=>ui`<div class="map-mini-stat"><i style="background:${color}"></i><span>${t(label)}</span><strong>${c[key]}</strong></div>`).join('')}
- function preview(records){const c=summarize(records);return ui`<section class="card crm-panel contact-map-preview"><div class="cardhead"><h2>Karta kontakata</h2><a href="#crm/map">Otvori kartu →</a></div><div class="map-preview-content"><div>${mapSvg(aggregate(records),true)}</div><div>${miniList(c)}</div></div>${shareLegend()}<p class="panel-footnote">Boja označava udio kupaca među svim kontaktima. Klikni područje za pregled. Broji se svaka tvrtka / zapis u imeniku jednom.</p></section>`}
+ function preview(records){const c=emptyCounts(),areas=aggregate(records,c);return ui`<section class="card crm-panel contact-map-preview"><div class="cardhead"><h2>Karta kontakata</h2><a href="#crm/map">Otvori kartu →</a></div><div class="map-preview-content"><div>${mapSvg(areas,true)}</div><div>${miniList(c)}</div></div>${shareLegend()}<p class="panel-footnote">Boja označava udio kupaca među svim kontaktima. Klikni područje za pregled. Broji se svaka tvrtka / zapis u imeniku jednom.</p></section>`}
  function detailPanel(c){return ui`<aside class="map-detail"><p class="map-eyebrow">${selected==='all'?t('PREGLED ODABRANOG TRŽIŠTA'):t('ODABRANO PODRUČJE')}</p><h2>${esc(selected==='all'?(country==='HR'?t('Hrvatska'):country==='SI'?t('Slovenija'):t('Cijela baza')):title(selected))}</h2>${selected!=='all'?ui`<button class="map-reset" data-map-clear>Prikaži sva područja ×</button>`:''}<strong class="map-area-total">${c.all}<small>kontakata</small></strong><div class="map-sharebar" aria-label="${c.customers} ${t('kupaca,')} ${c.potential} ${t('potencijalnih,')} ${c.directory} ${t('ostalih kontakata')}">${[['customers','#0ba77c'],['potential','#7857dc'],['directory','#cad5e4']].map(([key,color])=>ui`<span style="width:${c.all?c[key]/c.all*100:0}%;background:${color}"></span>`).join('')}</div><div class="map-detail-stats"><div class="map-mini-stat"><i style="background:${shareBand(customerShare(c)).color}"></i><span>Udio kupaca</span><strong>${shareText(customerShare(c))}</strong></div>${miniList(c)}<div class="map-mini-stat"><i style="background:#0ba77c"></i><span>Naši kupci ukupno</span><strong>${c.customers}</strong></div></div><button class="btn blue full" data-map-open-list ${selected==='all'?'disabled':''}>${selected==='all'?t('Odaberi područje na karti'):t('Otvori kontakte u području →')}</button><p class="note">Potencijalni kupci dio su skupine „Još nisu kupci”. Kupci u obradi dio su naših kupaca s otvorenim zadatkom, uključujući podsjetnik nakon 30 dana bez narudžbe.</p></aside>`}
  function renderPage(){const base=rowsForCountry(),c=summarize(selectedRows()),data=aggregate(base),areas=TractoRegions.entries.filter(r=>country==='all'||r.country===country).sort((a,b)=>data[b.id][metric]-data[a.id][metric]||a.name.localeCompare(b.name,'hr'));return ui`<div class="map-page"><div class="crm-dashboard-title"><div><p class="map-eyebrow">PRODAJA PO PODRUČJIMA</p><h1>Karta kontakata</h1><p class="map-subtitle">Gdje su naši kupci, a gdje prostor za novu prodaju.</p></div><a class="btn soft" href="#crm">← Dashboard</a></div><div class="map-metrics">${metrics.map(([key,label,color])=>ui`<button data-map-metric="${key}" class="map-metric ${metric===key?'active':''}" aria-pressed="${metric===key}" style="--map-color:${color}"><span>${t(label)}</span><strong>${c[key]}</strong><small>${key==='processing'?t('Naši kupci s otvorenim zadatkom'):key==='noncustomers'?t('Potencijalni + kontakti iz imenika'):key==='all'?t('Tvrtke / zapisi u imeniku'):key==='potential'?t('U prodajnom lijevku'):t('Status kupac')}</small></button>`).join('')}</div><section class="card map-workspace"><div class="map-canvas"><div class="map-toolbar"><div class="map-country-tabs" aria-label="Država na karti">${[['all','Cijela baza'],['HR','Hrvatska'],['SI','Slovenija']].map(([id,name])=>ui`<button data-map-country="${id}" aria-pressed="${country===id}" class="${country===id?'active':''}">${t(name)}</button>`).join('')}</div><span>Boja prikazuje udio kupaca među svim kontaktima</span></div>${mapSvg(data)}${shareLegend()}<p class="map-share-note">${metric==='all'?t('Broj na karti prikazuje udio kupaca.'):t('Broj na karti prikazuje odabranu skupinu.')} Klikni područje za detalje.</p><div class="map-unplaced">${[['review','Za provjeru / bez regije'],['other','Druge države']].filter(()=>country==='all').map(([id,label])=>ui`<button data-map-area="${id}" class="${selected===id?'active':''}">${t(label)} <strong>${data[id].all}</strong></button>`).join('')}</div><small class="map-attribution">${window.TRACTO_MAP_ATTRIBUTION||''}</small></div>${detailPanel(c)}</section><section class="card map-region-table"><div class="cardhead"><h2>Županije i regije · pregled</h2><span>${summarize(base).all} kontakata ukupno</span></div><p class="note">Klikni redak za odabir područja na karti. Zapisi bez poznate regije uključeni su u ukupni broj i izdvojeni za provjeru.</p><div class="tablewrap"><table><thead><tr><th>Područje</th>${metrics.map(m=>ui`<th>${t(m[1])}</th>`).join('')}<th>Udio kupaca</th></tr></thead><tbody>${areas.map(r=>ui`<tr class="${selected===r.id?'map-selected-row':''}"><td><button class="companylink" data-map-area="${r.id}">${esc(r.name)}</button><small class="companysub">${r.country==='HR'?t('Hrvatska'):r.country==='SI'?t('Slovenija'):r.country==='HU'?t('Mađarska'):t('Izvan karte')}</small></td>${metrics.map(m=>ui`<td>${data[r.id][m[0]]}</td>`).join('')}<td><span class="map-share-chip" style="background:${shareBand(customerShare(data[r.id])).color}">${shareText(customerShare(data[r.id]))}</span></td></tr>`).join('')}</tbody></table></div></section><p class="map-data-note">Izvor brojeva: trenutačna CRM baza i lokalne promjene ovog preglednika. Kontakt osobe ne povećavaju broj tvrtki. Podaci iz e-racuna još nisu povezani.</p></div>`}
  mobileMap.addEventListener('change',()=>{
