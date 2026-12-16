@@ -19,6 +19,8 @@ test('invoice summaries survive reads, ignore negative and future invoices and i
   assert.equal(single.count,1);
   assert.equal(single.invoiceDate,'2025-10-10');
   assert.equal(single.suggest,true);
+  assert.equal((await review([{...base,customerReclassifiedAt:'2026-01-14T12:00Z'}]))[0].suggest,false);
+  assert.equal((await review([{...base,customerReclassifiedAt:'2025-01-14T12:00Z'}]))[0].suggest,true);
   assert.equal((await review([base],now+31*86400000))[0].suggest,false);
   const tab={...base,id:2,tabidooId:'1'};
   assert.deepEqual((await review([base,tab])).map(x=>x.suggest),[false,false]);

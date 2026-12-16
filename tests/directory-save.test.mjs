@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 
-function directory() {
+function directory(leads=[],orders=[]) {
   const formValues = { name: 'Ogledna tvrtka', person: 'Ogledna osoba', region: 'Zagreb' };
   const fieldset = { disabled: false };
   const alert = { textContent: '' };
@@ -16,17 +16,16 @@ function directory() {
   };
   const location = { hash: '#crm/directory' };
   const handlers = {};
-  const leads = [];
   const writes = [];
   const messages = [];
   const results = [false, true];
   const context = createContext({
-    location, leads, orders: [], activities: [],
+    location, leads, orders, activities: [],
     TractoPurchasePriority: { today: () => '2026-11-30' },
     document: { addEventListener: (type, handler) => { handlers[type] = handler; } },
     FormData: function () { return Object.entries(fieldset.disabled ? {} : formValues); },
     crmStore: { flush: async () => results.shift() },
-    addOrder() {},
+    addOrder() { return {id: 88,total: 20,items:[{qty:1,price:20}]}; },
     newLead() {},
     closeOverlay() { form.isConnected = false; },
     crmRequestRender() {},
@@ -38,7 +37,7 @@ function directory() {
     runInContext(readFileSync(new URL('../public/' + file, import.meta.url), 'utf8'), context, { filename: file });
   }
   return {
-    form, fieldset, alert, writes, messages, location, leads,
+    form, fieldset, alert, writes, messages, location, leads, formValues, context,
     submit: () => handlers.submit({ target: form, preventDefault() {} }),
     click: button => handlers.click({ target: { closest: () => button } }),
   };
@@ -78,4 +77,52 @@ test('a failed conversion keeps the directory open and retries without duplicati
   assert.equal(crm.leads[0].id, 42);
   assert.equal(crm.leads[0].lifecycle, 'lead');
   assert.equal(crm.leads[0].history.length, 2);
+});
+
+for(const next of ['lead','contact']){
+  test('customer to '+next+' keeps history on retry and reload until a new purchase',async()=>{
+    const oldOrder={id:11,customerId:42,total:10,items:[{qty:1,price:10}]};
+    const original={id:42,name:'Demo',lifecycle:'customer',status:'Kupac',firstOrderId:11,
+      sellerId:'2',eracuniPartnerId:'99',customerJournal:[{kind:'meeting'}],history:['Before']};
+    const crm=directory([original],[oldOrder]);
+    crm.form.id='change-customer-stage';
+    crm.form.dataset.id='42';
+    Object.assign(crm.formValues,{stage:next,reason:'Test'});
+    await crm.submit();
+    assert.equal(crm.form.isConnected,true);
+    assert.equal(crm.fieldset.disabled,true);
+    await crm.submit();
+    assert.equal(crm.form.isConnected,false);
+    assert.equal(crm.writes.length,1);
+    assert.equal(crm.context.activities.length,1);
+    assert.equal(crm.location.hash,next==='lead'?'#crm/leads':'#crm/directory');
+    const loaded=directory(crm.writes[0],[oldOrder]);
+    const [record]=loaded.leads;
+    assert.equal(loaded.writes.length,0);
+    assert.equal(loaded.context.crmStage(record),next);
+    assert.equal(record.status,next==='lead'?'Novi':'Kontakt');
+    assert.equal(record.done,next==='contact');
+    assert.equal(record.sellerId,'2');
+    assert.equal(record.eracuniPartnerId,'99');
+    assert.deepEqual(record.customerJournal,[{kind:'meeting'}]);
+    assert.match(record.history[0],/Test/);
+    assert.equal(record.history[1],'Before');
+    loaded.context.addOrder('Demo',[],null,42);
+    assert.equal(loaded.context.crmStage(record),'customer');
+    assert.equal(record.firstOrderId,11);
+    assert.equal(record.customerReclassifiedAt,undefined);
+  });
+}
+
+test('invalid or stale customer change cannot modify a record',async()=>{
+  const crm=directory([{id:42,status:'Kupac'}]);
+  crm.form.id='change-customer-stage';
+  crm.form.dataset.id='42';
+  crm.formValues.stage='invalid';
+  await crm.submit();
+  crm.formValues.stage='lead';
+  crm.leads[0].status='Kontakt';
+  await crm.submit();
+  assert.equal(crm.writes.length,0);
+  assert.equal(crm.context.activities.length,0);
 });

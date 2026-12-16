@@ -62,9 +62,12 @@ export async function partnerReview(db,state,directory,key,now=Date.now()) {
     const fact=partner && clear ? facts.get(key(partner)) : null;
     const orderDate=dates.get(id)||'';
     const customer=r.status==='Kupac'||r.lifecycle==='customer';
+    const changedAt=Date.parse(r.customerReclassifiedAt);
+    const changedDay=Number.isFinite(changedAt)?today(changedAt):'';
+    const newEvidence=!changedDay||orderDate>changedDay||fact?.last_date>changedDay;
     return {id,conflict,duplicate,related:others.slice(0,10).map(x=>String(x.id)),orderDate,
       checkedAt:Number(fact?.checked_at||0),invoiceDate:fact?.last_date||'',count:fact?.invoice_count||0,
-      canCheck:!!(partner&&clear),suggest:!!(!customer&&clear&&(orderDate||fact?.invoice_count))};
+      canCheck:!!(partner&&clear),suggest:!!(!customer&&newEvidence&&clear&&(orderDate||fact?.invoice_count))};
   });
   // A verified alias keeps its CRM identity. The source remains available in the raw list.
   const byReview=new Map(review.map(x=>[x.id,x]));
@@ -89,6 +92,7 @@ export function approvePartner(state,id,actor,now=new Date()) {
   const activities=JSON.parse(state.tracto_demo_activities||'[]');
   const date=now.toISOString();
   const text='Potvrđen status kupca prema kupnji · '+actor+' · '+date;
+  delete target.customerReclassifiedAt;
   Object.assign(target,{previousLeadStatus:target.status,lifecycle:'customer',status:'Kupac',
     customerSince:date,customerConversion:'purchase-review',
     history:[text,...(Array.isArray(target.history)?target.history:[])]});

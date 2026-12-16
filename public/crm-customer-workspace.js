@@ -305,7 +305,8 @@
     const actions=hero.querySelector('.partner-card-actions');
     actions.insertAdjacentHTML('afterbegin',`<button type="button" class="btn blue small" data-process-quote="${esc(r.id)}">${t('Nova ponuda')}</button>
       ${phone?`<a class="btn soft small" href="tel:${phone}">${tr('Nazovi','Call')}</a>`:''}`);
-    actions.insertAdjacentHTML('beforeend',controls('meeting')+controls('task')+controls('profile'));
+    actions.insertAdjacentHTML('beforeend',controls('meeting')+controls('task')+controls('profile')+
+      `<button type="button" class="btn soft small" data-lifecycle="change-customer" data-id="${esc(r.id)}">${tr('Promijeni status','Change status')}</button>`);
     const sections=Object.entries(tabs());
     hero.insertAdjacentHTML('afterend',`<div class="cx-nav"><div role="tablist" aria-label="${tr('Kartica kupca','Customer card')}">
       ${sections.map(([key,label])=>`<button type="button" role="tab" data-cx-tab="${key}" id="cx-tab-${key}" aria-controls="cx-${key}">${label}</button>`).join('')}</div>

@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Kartica kupca — ručna promjena u potencijalnog kupca ili kontakt uz potvrdu i evidenciju. Stare narudžbe ne poništavaju izbor pri učitavanju. Nova narudžba u CRM-u vraća status kupca.
+
 - Dashboard prodaje — karta grupira kontakte po regijama u jednom prolazu. Za vrijeme prikaza nadzorne ploče podsjetnici za kupce koriste zajednički popis narudžbi po kupcu.
 
 - Kartica kupca — graf prodaje prikazuje iznose po mjesecima, zbroj do današnjeg datuma, izvor i objašnjenje skale na hrvatskom i engleskom. Budući mjeseci razlikuju se od nulte prodaje.
