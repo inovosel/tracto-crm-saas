@@ -96,3 +96,19 @@
 .cx-signal[data-reorder=covered] {background:#138049}
 .cx-signal[data-reorder=soon] {background:#e8ac00}
 .cx-signal[data-reorder=late] {background:#ce3131}
+
+/* Only the panels that depend on the invoice request are busy. */
+.cx-loading {position:relative;overflow:hidden}
+.cx-loading span,.cx-loading span::before,.cx-loading span::after {display:block;border-radius:.35rem;background:#e6edf3}
+.cx-loading.cx-stats span {background:transparent}
+.cx-loading.cx-stats span::before,.cx-loading.cx-stats span::after {content:"";width:76%;height:.85rem}
+.cx-loading.cx-stats span::after {margin-top:.55rem;width:55%;height:1.45rem}
+.cx-loading-rows,.cx-loading-bars {display:grid;gap:1rem;margin-top:1.25rem}
+.cx-loading-rows span {height:2.75rem;background:linear-gradient(to right,#e6edf3 12%,transparent 12% 16%,#e6edf3 16% 62%,transparent 62% 72%,#e6edf3 72%)}
+.cx-loading-bars span {height:.85rem}
+.cx-loading-bars span:nth-child(3n+1) {width:72%}
+.cx-loading-bars span:nth-child(3n+2) {width:88%}
+@media (prefers-reduced-motion:no-preference) {
+  .cx-loading::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 32%,#ffffffa6 50%,transparent 68%);transform:translateX(-100%);animation:cx-shimmer 1.6s ease-in-out 3}
+}
+@keyframes cx-shimmer {to {transform:translateX(100%)}}

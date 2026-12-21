@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Kartica kupca — tijekom dohvata računa pregled, kupnje, financije i popis računa prikazuju obrise sadržaja. Kod neuspjelog dohvata bez lokalnih narudžbi izostavljamo iznose koje nije moguće izračunati.
+
 - Kartica kupca — ručna promjena u potencijalnog kupca ili kontakt uz potvrdu i evidenciju. Stare narudžbe ne poništavaju izbor pri učitavanju. Nova narudžba u CRM-u vraća status kupca.
 
 - Dashboard prodaje — karta grupira kontakte po regijama u jednom prolazu. Za vrijeme prikaza nadzorne ploče podsjetnici za kupce koriste zajednički popis narudžbi po kupcu.

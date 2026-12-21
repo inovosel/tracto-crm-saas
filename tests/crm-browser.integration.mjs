@@ -1035,3 +1035,47 @@ test('catalog cart preserves quantities until a quote draft is saved',async t=>{
   await page.locator('#sales-document-preview').waitFor();
   assert.equal(await badge.textContent(),'0');
 });
+
+test('Customer workspace distinguishes pending invoices, failure and confirmed empty results',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  await page.evaluate(()=>window.crmStore.flush());
+  const snapshot=await (await page.request.get(origin+'/api/crm/state')).json();
+  const records=JSON.parse(snapshot.state.tracto_demo_leads||'[]');
+  const customer={id:9900115,name:'Spori dohvat',lifecycle:'customer',status:'Kupac',history:[],eracuniPartnerId:'fixture'};
+  const saved=await page.request.put(origin+'/api/crm/state',{headers:{Origin:origin},
+    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_demo_leads:JSON.stringify([...records,customer])}}});
+  assert.equal(saved.status(),200);
+  let requests=0;
+  const first=Promise.withResolvers(),second=Promise.withResolvers();
+  await page.route(origin+'/api/crm/customer-invoices',route=>{
+    requests++;
+    (requests===1?first:second).resolve(route);
+  });
+  await page.reload();
+  await open(page,'crm/partner/'+customer.id);
+  for(const [tab,section] of [['summary','summary'],['purchases','buy'],['documents','invoices'],['finance','finance']]){
+    await page.locator('[data-cx-tab="'+tab+'"]').click();
+    const panel=page.locator('[data-cx-'+section+'][aria-busy=true]');
+    await panel.locator('.cx-loading').first().waitFor();
+    assert.doesNotMatch(await panel.innerText(),/€|Nema zapisa|Nema izdanih/);
+  }
+  assert.equal(requests,1);
+  await page.setViewportSize({width:320,height:780});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const shape=page.locator('[data-cx-finance] .cx-loading').first();
+  assert.equal(await shape.evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await (await first.promise).fulfill({status:503,json:{result:'unavailable'}});
+  await page.locator('[data-cx-finance][aria-busy=false]').waitFor();
+  assert.equal(await page.locator('.cx-loading,.cx-chart').count(),0);
+  assert.match(await page.locator('[data-cx-buy]').textContent(),/Dohvat računa nije uspio/);
+  const retry=page.waitForRequest(origin+'/api/crm/customer-invoices');
+  await page.locator('[data-cx-refresh]').click();
+  await retry;
+  await shape.waitFor();
+  assert.equal(requests,2);
+  await (await second.promise).fulfill({json:{invoices:[]}});
+  await page.locator('[data-cx-finance][aria-busy=false]').waitFor();
+  assert.match(await page.locator('[data-cx-finance]').innerText(),/Nema izdanih računa/);
+  assert.equal(await page.locator('.cx-loading').count(),0);
+});

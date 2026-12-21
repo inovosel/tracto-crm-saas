@@ -172,7 +172,7 @@
       note(tr('Semafor procjenjuje zalihe prema ritmu kupnje od najmanje dva različita datuma. Žuto označava zadnjih 20 % ciklusa (najviše 7 dana), crveno da je očekivani datum prošao. Otvori artikl za cijene i količine.','Stock is estimated from at least two purchase dates. Yellow marks the final 20% of the cycle (up to 7 days). Red means the expected date has passed. Open an item for prices and quantities.'))+items)+
       block(tr('Kupnje po kategorijama','Purchases by category'),table([t('Kategorija'),tr('Vrijednost stavki','Line value')],data.groups.map(([group,total])=>[esc(group||tr('Bez kategorije','Unclassified')),currency(total)])));
   }
-  function overview(r,data,list,billed) {
+  function overview(r,data,list,billed,unavailable) {
     const year=today().slice(0,4);
     const plan=r.annualPlan??(r.monthlyPotential!=null?r.monthlyPotential*12:null);
     const plans=list.filter(x=>x.kind==='plan'&&x.status!=='cancelled'&&x.date.startsWith(year));
@@ -203,14 +203,14 @@
     }).join('');
     const basis=billed?tr('Izdani računi bez PDV-a · e-računi','Issued invoices excl. VAT · e-računi'):
       tr('Evidentirane narudžbe u CRM-u','Recorded CRM orders');
-    const salesChart=`<div class="cx-chart-total"><span>${tr('Ukupno do','Total through')} ${date(asOf)}</span>
+    const salesChart=unavailable?note(financeMessage(r)):`<div class="cx-chart-total"><span>${tr('Ukupno do','Total through')} ${date(asOf)}</span>
       <strong>${euros.format(data.total/100)}</strong></div>`+note(basis)+
       `<dl class="cx-chart">${graph}</dl>`+
       note(tr('Duljina trake pokazuje iznos u odnosu na najveći mjesečni iznos.','Bar length is relative to the largest monthly amount.')+
         (current<12?tr(' Crtica označava buduće mjesece.',' A dash marks future months.'):''));
-    return `<div class="cx-kpis">${stats(metric((billed?tr('Fakturirano','Invoiced'):tr('Promet CRM','CRM sales'))+' · '+year,currency(data.total)),
+    return `<div class="cx-kpis">${stats(metric((billed?tr('Fakturirano','Invoiced'):tr('Promet CRM','CRM sales'))+' · '+year,unavailable?'—':currency(data.total)),
       metric(tr('Godišnji plan','Annual plan'),plan==null?'—':money(plan)),
-      metric(tr('Preostali potencijal','Remaining potential'),potential==null?'—':currency(Math.max(0,Math.round(potential*100)-data.total))),
+      metric(tr('Preostali potencijal','Remaining potential'),unavailable||potential==null?'—':currency(Math.max(0,Math.round(potential*100)-data.total))),
       metric(tr('Bruto marža','Gross margin'),percent(data.finance.margin)),
       metric(tr('Otvorene ponude','Open quotes'),quotes.length),
       metric(billed?tr('Zadnji račun','Last invoice'):tr('Zadnja narudžba','Last order'),date(data.cycle.last)),
@@ -243,7 +243,31 @@
       ? (financeSource.invoices||[]).map(x=>({day:TractoPurchasePriority.day(x.date),items:x.items||[]}))
       : [];
   let purchaseSource;
+  function loadingPanels(){
+    const shapes=(kind,count)=>`<div aria-hidden="true" class="cx-loading ${kind}">${'<span></span>'.repeat(count)}</div>`;
+    const cards=count=>`<div class="cx-kpis">${shapes('cx-stats',count)}</div>`;
+    const rows=()=>shapes('cx-loading-rows',5);
+    const invoices=block(tr('Izdani računi','Issued invoices'),rows());
+    return {
+      summary:cards(8)+`<div class="cx-overview">${block(tr('Realizacija prodaje','Sales performance'),shapes('cx-loading-bars',12))}
+        ${block(tr('Zdravlje kupca','Customer health'),shapes('cx-loading-bars',3))}</div>`,
+      buy:block(tr('Ponavljanje kupnje','Repeat purchases'),shapes('cx-stats',3)+rows()),
+      finance:block(tr('Financijski pregled','Financial overview'),shapes('cx-stats',10))+invoices,
+      invoices
+    };
+  }
+  function showPanels(root,panels,loading=false){
+    for(const [key,html] of Object.entries(panels)){
+      const el=root.querySelector('[data-cx-'+key+']');
+      el.setAttribute('aria-busy','true');
+      el.innerHTML=html;
+      el.setAttribute('aria-busy',String(loading));
+    }
+    root.querySelector('[data-cx-status]').textContent=loading?
+      tr('Učitavam kupnje i financijske podatke…','Loading purchases and financial data…'):'';
+  }
   function populate(root,r) {
+    if(financeSource?.loading)return showPanels(root,loadingPanels(),true);
     const crm=TractoCustomerSales.purchases(r);
     const bills=invoices(r);
     const billed=bills.length>0 && (purchaseSource==='erp'||(!purchaseSource&&!crm.length));
@@ -261,10 +285,14 @@
     const source=bills.length?`<div class="cx-source"><span>${tr('Izvor prodaje','Sales source')}</span>
       <button type="button" data-cx-source="crm" aria-pressed="${!billed}">${tr('CRM narudžbe','CRM orders')}</button>
       <button type="button" data-cx-source="erp" aria-pressed="${billed}">e-računi</button></div>`:'';
-    root.querySelector('[data-cx-summary]').innerHTML=source+overview(r,data,journal(r),billed);
-    root.querySelector('[data-cx-buy]').innerHTML=source+purchases(r,data,billed);
-    root.querySelector('[data-cx-finance]').innerHTML=financials(r,data.finance)+invoiceList(r);
-    root.querySelector('[data-cx-invoices]').innerHTML=invoiceList(r);
+    const unavailable=linked(r)&&!financeSource?.invoices&&!crm.length;
+    const invoiceHtml=invoiceList(r);
+    showPanels(root,{
+      summary:source+overview(r,data,journal(r),billed,unavailable),
+      buy:unavailable?block(tr('Ponavljanje kupnje','Repeat purchases'),note(financeMessage(r))):source+purchases(r,data,billed),
+      finance:financials(r,data.finance)+invoiceHtml,
+      invoices:invoiceHtml
+    });
   }
   async function refresh(r,refresh=false) {
     const request=financeSource={loading:true,partnerId:String(r.eracuniPartnerId)};
@@ -272,7 +300,7 @@
       const root=document.querySelector('[data-partner-record]');
       if (root?.dataset.partnerRecord===String(r.id)&&financeSource===request) {
         const current=leads.find(x=>String(x.id)===String(r.id));
-        if (current) populate(root,current);
+        if (current&&String(current.eracuniPartnerId)===request.partnerId) populate(root,current);
       }
     };
     redraw();
@@ -290,7 +318,7 @@
   }
   // Move the existing CRM panels intact so document, pricing and ownership handlers stay connected.
   function mount(root,r) {
-    if (customerId!==String(r.id)) {
+    if (customerId!==String(r.id)||financeSource&&financeSource.partnerId!==String(r.eracuniPartnerId)) {
       customerId=String(r.id);
       active='summary';
       purchaseSource=null;
@@ -317,7 +345,7 @@
     panel('finance').innerHTML='<div data-cx-finance></div>';
     panel('documents').innerHTML='<div data-cx-invoices></div>'+log(list,['contract'],tr('Ugovori','Contracts'));
     panel('purchases').innerHTML='<div data-cx-buy></div>';
-    populate(root,r);
+    root.querySelector('.cx-nav').insertAdjacentHTML('afterend','<div class="sr-only" role="status" data-cx-status></div>');
     panel('quality').innerHTML=log(list,['test'],tr('Uzorci i testiranja','Samples and testing'))+log(list,['complaint'],tr('Reklamacije','Complaints'));
     panel('strategy').innerHTML=log(list,['plan'],tr('Godišnji plan razvoja','Annual development plan'))+
       log(list,['competitor'],tr('Konkurencija po kategorijama','Competition by category'));
@@ -344,6 +372,7 @@
     if (owner) owner.open=true;
     select(root,active);
     if (!financeSource&&linked(r)) void refresh(r);
+    else populate(root,r);
   }
 
   function agenda() {
