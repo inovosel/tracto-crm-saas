@@ -4,7 +4,7 @@ set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 export trace="$tmp/events" sha=1111111111111111111111111111111111111111
-sed -e "s|/opt/tracto-crm|$tmp|g" -e "s|/run/lock|$tmp|g" -e "s|/var/backups/tracto-crm|$tmp/backups|g" scripts/deploy-production.sh > "$tmp/deploy"
+sed -e "s|/usr/local/sbin/tracto-stage|$tmp/stage|g" -e "s|/opt/tracto-crm|$tmp|g" -e "s|/run/lock|$tmp|g" -e "s|/var/backups/tracto-crm|$tmp/backups|g" scripts/deploy-production.sh > "$tmp/deploy"
 cat > "$tmp/git" <<'GIT'
 #!/bin/bash
 case $1 in
@@ -51,3 +51,15 @@ if fail=1 bash "$tmp/deploy" <<<"deploy $sha"; then exit 1; fi
 : > "$trace"
 bash "$tmp/deploy" <<<"deploy $sha"
 [[ $(cat "$trace") == $'dump\nverify\nrelease' ]]
+
+cat > "$tmp/stage" <<'STAGE'
+#!/bin/bash
+echo "$1 $2" > "$trace"
+STAGE
+chmod +x "$tmp/stage"
+for ref in main staging; do
+  bash "$tmp/deploy" <<<"stage $ref $sha"
+  [[ $(cat "$trace") == "$ref $sha" ]]
+done
+if bash "$tmp/deploy" <<<"stage feature $sha"; then exit 1; fi
+if bash "$tmp/deploy" <<<"stage main $sha; id"; then exit 1; fi

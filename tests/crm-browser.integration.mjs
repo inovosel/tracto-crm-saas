@@ -1139,3 +1139,19 @@ test('Lead workspace logs activity under the signed-in seller and retains lead s
   assert.equal(await page.locator('[data-lifecycle=make-customer]').count(),1);
   assert.equal(invoiceCalls,0);
 });
+
+test('staging notice is visible only in the test environment on mobile',async t=>{
+  const page=await signedInPage(t,'hr',360);
+  const label=page.getByText('STAGING',{exact:true});
+  assert.equal(await label.count(),0);
+  await page.route('**/api/crm/state',async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),staging:true}});
+  });
+  await page.reload();
+  await label.waitFor();
+  await open(page,'crm/sales');
+  await label.waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+});

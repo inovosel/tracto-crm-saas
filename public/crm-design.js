@@ -136,7 +136,7 @@
         aria-haspopup="dialog" aria-controls="crm-global-search" aria-keyshortcuts="Control+K Meta+K">
         ${icon('search')}${language.span('Pretraži CRM')}<kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
       </button><div class="crm-toolbar"><label class="sr-only" for="crm-region">${language.span('Regija nadzorne ploče')}</label><select id="crm-region" ${language.attr('aria-label','Županija / regija')} ${(route.startsWith('crm/sales')||['crm/leads','crm/clients','crm/calls','crm/directory','crm/contacts','crm/branches','crm/activities','crm/calendar'].includes(route))?'':'hidden'}><option value="all" data-crm-text="Sve županije i regije">${language.text('Sve županije i regije')}</option>${TractoRegions.options(region)}</select><span class="crm-date">${icon('calendar')} ${new Intl.DateTimeFormat('hr-HR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date())}</span>${route==='crm/products'||window.TractoCart?.hasItems() ? window.TractoCart?.button()||'':''}${activityBell()}<button type="button" class="crm-profile" data-crm-ui="profile" ${language.attr('aria-label','Korisnički račun')}><span class="avatar" aria-hidden="true">${esc(accountName().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join('').toUpperCase())}</span><span><strong>${esc(accountName())}</strong><small>${language.span(accountRole())}</small></span><span>⌄</span></button></div></header>
-    <main id="crm-main" class="crmcontent" tabindex="-1">${content}</main>
+    <main id="crm-main" class="crmcontent" tabindex="-1">${window.crmStaging?`<p class="note" role="note"><strong>STAGING</strong> · ${language.current()==='en'?'Use test data only':'Koristi samo testne podatke'}</p>`:''}${content}</main>
   </div>
  </div>`;
  };

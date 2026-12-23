@@ -363,6 +363,7 @@
       window.crmSellerNames=loaded.sellerNames || {};
       window.crmSalesProfiles=loaded.salesProfiles;
       window.crmBuildInfo=loaded.buildInfo;
+      window.crmStaging=loaded.staging===true;
       window.crmDemo=loaded.demo;
       if (!/^#crm(?:\/|$)/.test(location.hash)) history.replaceState(null,'','#crm');
       const sources=document.querySelector('#cloud-scripts').dataset.scripts.split(' ')

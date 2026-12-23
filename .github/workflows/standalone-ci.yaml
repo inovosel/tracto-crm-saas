@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      staging:
+        description: 'Objavi na staging nakon provjera (main ili staging)'
+        type: boolean
+        default: false
       production:
         description: 'Objavi na crm.tracto.hr nakon provjera'
         type: boolean
@@ -35,11 +39,25 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - name: Validate deployment target
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PRODUCTION: ${{ inputs.production }}
+          STAGING: ${{ inputs.staging }}
+        run: |
+          if [[ "$PRODUCTION" == true && ("$STAGING" == true || "$GITHUB_REF" != refs/heads/main) ]]; then
+            echo '::error::Za produkciju odaberi samo produkciju i granu main.'; exit 1
+          fi
+          if [[ "$STAGING" == true && ! "$GITHUB_REF" =~ ^refs/heads/(main|staging)$ ]]; then
+            echo '::error::Za staging odaberi granu main ili staging.'; exit 1
+          fi
       - name: Install locked production dependencies
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
         run: |
           bash -n scripts/deploy-production.sh
+          bash -n scripts/deploy-staging.sh
+          bash -n scripts/install-staging.sh
           bash tests/deploy-production.sh
           node --check server.mjs
           node --check storage.mjs
@@ -56,6 +74,8 @@ jobs:
         run: node --test tests/postgres-migration.integration.mjs
       - name: Check Compose isolation and PostgreSQL restore
         run: python3 tests/compose-isolation.py --postgres-beta
+      - name: Test isolated staging project
+        run: bash tests/staging.sh
       - name: Run HTTP smoke tests with disposable SQLite data
         shell: bash
         run: |
@@ -83,7 +103,7 @@ jobs:
         run: npm run test:browser
 
   production:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.production
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.production && !inputs.staging
     needs: [tests, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -100,7 +120,8 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && -n "$HOST_KEY" && -n "$DEPLOY_KEY" ]]
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || { echo '::error::Provjeri varijablu TRACTO_DEPLOY_HOST'; exit 1; }
+          [[ -n "$HOST_KEY" && -n "$DEPLOY_KEY" ]] || { echo '::error::Provjeri TRACTO_KNOWN_HOSTS i TRACTO_DEPLOY_KEY'; exit 1; }
           dir=$(mktemp -d)
           trap 'rm -rf -- "$dir"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
@@ -109,3 +130,32 @@ jobs:
           ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=20 \
             -i "$dir/key" "tracto-deploy@$DEPLOY_HOST" "deploy $GITHUB_SHA"
+
+  staging:
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && inputs.staging && !inputs.production
+    needs: [tests, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: tracto-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy tested staging revision
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.TRACTO_DEPLOY_KEY }}
+          HOST_KEY: ${{ secrets.TRACTO_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.TRACTO_DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || { echo '::error::Provjeri varijablu TRACTO_DEPLOY_HOST'; exit 1; }
+          [[ -n "$HOST_KEY" && -n "$DEPLOY_KEY" ]] || { echo '::error::Provjeri TRACTO_KNOWN_HOSTS i TRACTO_DEPLOY_KEY'; exit 1; }
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          printf '%s\n' "$HOST_KEY" > "$dir/known_hosts"
+          unset DEPLOY_KEY HOST_KEY
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=20 \
+            -i "$dir/key" "tracto-deploy@$DEPLOY_HOST" "stage $GITHUB_REF_NAME $GITHUB_SHA"

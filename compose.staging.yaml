@@ -1,0 +1,57 @@
+# Standalone project. Never layer this over production Compose files.
+services:
+  stage-web:
+    image: ${STAGING_IMAGE:?Missing staging image}
+    restart: unless-stopped
+    environment:
+      APP_URL: ${STAGING_URL:?Missing staging URL}
+      PORT: "8080"
+      ADMIN_EMAIL: ${STAGING_EMAIL:?Missing staging email}
+      ADMIN_PASSWORD: ${STAGING_PASSWORD:?Missing staging password}
+      CRM_ENVIRONMENT: staging
+      CRM_DEMO_MODE: demo
+      CRM_THEME: indigo
+      ERACUNI_AUTO_IMAGES: "false"
+      ERACUNI_START_PAUSED: "true"
+      DB_BACKEND: postgres
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: tracto_stage
+      PGUSER: tracto_app
+      PGPASSWORD: ${STAGING_DB_PASSWORD:?Missing staging DB password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      proxy:
+        aliases: [tracto-staging-web]
+      database: {}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz',{signal:AbortSignal.timeout(6000)}).then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 5s
+      timeout: 8s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tracto_stage
+      POSTGRES_PASSWORD: ${STAGING_DB_ADMIN_PASSWORD:?Missing staging DB admin password}
+      TRACTO_DB_PASSWORD: ${STAGING_DB_PASSWORD:?Missing staging DB password}
+    networks: [database]
+    volumes:
+      - stage_data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/01-tracto-app.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$TRACTO_DB_PASSWORD\" psql -Xw -h 127.0.0.1 -U tracto_app -d tracto_stage -c 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  stage_data:
+networks:
+  database:
+    internal: true
+  proxy:
+    internal: true

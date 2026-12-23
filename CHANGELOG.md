@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Dodan je zaseban staging s PostgreSQL-om i demo podacima, oznakom STAGING pri prijavi i u CRM-u te ručnom objavom iz grane main ili staging. Vodič je u docs/staging.md.
+
 - Dodana ručna objava testiranog maina kroz GitHub Actions uz provjeru PostgreSQL kopije, spremnosti CRM-a i pokušaj povratka prethodne slike. Upute za tim nalaze se u AGENTS.md i docs/objava-produkcije.md.
 
 - Potencijalni kupci dobili su karticu s pregledom faze, sljedećeg kontakta, ponuda i planiranih aktivnosti te karticama i brzim radnjama kao kod kupaca. Računi se dohvaćaju na zahtjev.
