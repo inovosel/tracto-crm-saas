@@ -25,6 +25,10 @@ function loadTabidooDirectory(){
 const invoiceDirectory=loadTabidooDirectory();
 const evidenceKey=id=>digest(JSON.stringify(['partner',process.env.ERACUNI_API_USERNAME,process.env.ERACUNI_API_TOKEN,String(id)]));
 
+const staging=process.env.CRM_ENVIRONMENT==='staging';
+if(staging && Object.keys(process.env).some(k=>/^(ERACUNI_API_|GOOGLE_OAUTH_|SMTP_)/.test(k)&&process.env[k])){
+  throw new Error('Staging ne dopušta vjerodajnice vanjskih integracija.');
+}
 const storage = await openStorage({
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
@@ -191,7 +195,7 @@ const authPage = content => `<!doctype html><html lang="hr" data-crm-lang>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TRACTO CRM</title>
 <script src="/crm-appearance.js?v=1"></script><link rel="stylesheet" href="/crm-theme.css"><script defer src="/crm-language.js?v=login-errors-1"></script>
 <style>body{margin:0;font:1rem/1.5 system-ui;background:var(--crm-theme-surface,#eef4fa);color:#12263d;display:grid;place-items:center;min-height:100vh}main{box-sizing:border-box;background:white;padding:clamp(20px,7vw,40px);border-radius:24px;width:min(440px,calc(100% - 24px));box-shadow:0 15px 50px #1232}h1{color:var(--crm-theme-primary,#0b4682)}input,button,select{box-sizing:border-box;width:100%;padding:13px;margin:8px 0 18px;border:1px solid #ccd5df;border-radius:8px;font:inherit}button{background:var(--crm-theme-primary,#087bf5);color:white;border:0;font-weight:bold}.auth-secondary{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;background:white;color:#1f1f1f;border:1px solid #747775;font:500 .875rem/1.45 'Google Sans',Arial,sans-serif;cursor:pointer}.auth-back{display:block;margin-block:1rem}.login-error{margin:0 0 16px;padding:12px 14px;border:1px solid #efb4b4;border-radius:8px;background:#fff3f2;color:#912018;font-size:.95rem;line-height:1.45}</style><link rel="stylesheet" href="/crm-ui.css?v=1"></head>
-<body><main data-crm-auth-page><h1>TRACTO CRM</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
+<body><main data-crm-auth-page><h1>TRACTO CRM${staging?' · STAGING':''}</h1>${content}<small>The Cleanest Choice</small></main></body></html>`;
 const googleSignIn = google ? `<form method="post" action="/auth/google/start">
   <button type="submit" class="auth-secondary"><img src="/assets/logos/google-sign-in.png" width="20" height="20" alt=""><span data-crm-text="Prijavi se Google računom">Prijavi se Google računom</span></button>
 </form>` : '';
@@ -333,6 +337,7 @@ async function handleGoogle(req, res, url, session, sessionHash) {
   return redirect(res, '/crm.html#crm', {'Set-Cookie':[google.clearCookie, cookie(signedIn,86400)]});
 }
 http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');try{
+ if(staging)res.setHeader('X-Robots-Tag','noindex, nofollow');
  const u=new URL(req.url,origin), p=u.pathname, method=req.method;const token=(req.headers.cookie||'').match(/(?:^|;\s*)tracto_session=([a-f0-9]{64})(?:;|$)/)?.[1];
  if(p==='/healthz'){
    if(method!=='GET'&&method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return send(res,405,{});}
@@ -744,7 +749,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      catalogMedia.push(...await automaticImages(storage));
      const seen=await storage.get('SELECT marker,occurrences FROM activity_reads WHERE account_id=?',session.id);
      const readActivities=readActivityCount(activityList(state),seen);
-     return send(res,200,{readActivities,autoImages:Boolean(imageWorker),revision:Number(row.revision),state,isAdmin:true,buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
+     return send(res,200,{readActivities,autoImages:Boolean(imageWorker),revision:Number(row.revision),state,isAdmin:true,...(staging?{staging:true}:{}),buildInfo,demo:demoStatus(state,demoEnabled),bundledCatalog,catalogMedia,
        canManageAccounts,...(google?{googleSsoConfigured:true,googleSsoLinked:Boolean(session.googleLinked)}:{}),...(canManageAccounts?{eracuniCheckConfigured:eracuniConfigured,eracuniCatalogConfigured}:{}),
        sellerNames:await accounts.listSellerNames(),salesProfiles:await accounts.salesProfiles(),
        cartScope:digest('crm-cart:'+session.id),

@@ -3,6 +3,9 @@
 set -euo pipefail
 umask 077
 IFS= read -r command
+if [[ $command =~ ^stage\ (main|staging)\ ([0-9a-f]{40})$ ]]; then
+  exec /usr/local/sbin/tracto-stage "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+fi
 [[ $command =~ ^deploy\ ([0-9a-f]{40})$ ]] || exit 64
 sha=${BASH_REMATCH[1]}
 cd /opt/tracto-crm
