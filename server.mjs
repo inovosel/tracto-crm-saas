@@ -1,3 +1,4 @@
+import {recordSellerActivity,sellerActivity} from './seller-activity.mjs';
 import {createPartnerSync} from './partner-sync.mjs';
 import {partnerReview,rememberPurchases,approvePartner} from './partner-review.mjs';
 import {createGateway,cachedInvoices} from './eracuni-gateway.mjs';
@@ -516,6 +517,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const updated=approvePartner(state,id,admin.name||admin.id);
      const saved=await db.run('UPDATE snapshot SET state=?,revision=revision+1 WHERE id=1 AND revision=?',JSON.stringify(updated),revision);
      if(!saved)return {status:409};
+     await recordSellerActivity(db,admin,state,updated);
      return {status:200,payload:{
        record:JSON.parse(updated.tracto_demo_leads).find(r=>String(r.id)===id),
        activity:JSON.parse(updated.tracto_demo_activities)[0]
@@ -728,6 +730,11 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    });
    return send(res,result,{});
  }
+ if(p==='/api/crm/seller-activity'){
+   if(method!=='GET')return send(res,405,{});
+   res.setHeader('Cache-Control','private, no-store');
+   return send(res,200,await sellerActivity(storage));
+ }
  if(p==='/api/crm/state'){
    if(method==='GET'){
      const row=await storage.get('SELECT revision,state FROM snapshot WHERE id=1');
@@ -755,10 +762,13 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
    const saved=await storage.transaction(async db=>{
      const actor=await getSession(token,db);
      if(!actor)return 401;
-     if(imports.length){
+     let previous;
+     if(imports.length||actor.salesProfileId){
        const row=await db.get('SELECT state FROM snapshot WHERE id=1 AND revision=?',revision);
        if(!row)return 409;
-       const previous=JSON.parse(row.state);
+       previous=JSON.parse(row.state);
+     }
+     if(imports.length){
        const keys=new Set(imports.map(entry=>importKeys.get(entry.kind)));
        if([...keys].some(key=>state[key]===previous[key]||!state[key]))return 400;
        try {
@@ -770,6 +780,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','private, no-st
      const changes=await db.run('UPDATE snapshot SET revision=revision+1,state=? WHERE id=1 AND revision=?',JSON.stringify(state),revision);
      if(!changes)return 409;
      const occurredAt=Date.now();
+     if(!imports.length&&revision>0)await recordSellerActivity(db,actor,previous,state,occurredAt);
      for(const {kind,added,updated} of imports){
        await db.run('INSERT INTO crm_import_audit (id,actor_id,revision,occurred_at,kind,added,updated) VALUES (?,?,?,?,?,?,?)',
          randomUUID(),actor.id,revision+1,occurredAt,kind,added,updated);

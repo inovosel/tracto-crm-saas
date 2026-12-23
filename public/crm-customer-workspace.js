@@ -8,6 +8,9 @@
   const number=n=>Number(n).toLocaleString(tr('hr-HR','en-IE'),{maximumFractionDigits:2});
   const days=n=>n==null?'—':number(n)+tr(' dana',' days');
   const percent=n=>n==null?'—':number(n*100)+'%';
+  const isLead=r=>crmStage(r)==='lead';
+  const hasCard=r=>isLead(r)||crmStage(r)==='customer';
+  const editLabel=r=>isLead(r)?tr('Uredi potencijalnog kupca','Edit lead'):kinds().profile;
   const journal=r=>Array.isArray(r.customerJournal)?r.customerJournal:[];
   const pending=x=>['task','meeting'].includes(x.kind)&&x.status==='planned';
   const tabs=()=>({
@@ -92,7 +95,7 @@
       if (kind!=='invoice') body+=memo('note',kind==='test'?tr('Rezultat testiranja','Test result'):tr('Bilješka','Note'));
       if (!['invoice','contract'].includes(kind)) body+=field('next',t('Sljedeći korak'));
     }
-    openOverlay(kinds()[kind],`<form data-cx-form="${kind}" data-record="${esc(record.id)}" data-entry="${esc(entry?.id)}">
+    openOverlay(kind==='profile'?editLabel(record):kinds()[kind],`<form data-cx-form="${kind}" data-record="${esc(record.id)}" data-entry="${esc(entry?.id)}">
       ${body}<p role="alert"></p><button class="btn blue" type="submit">${t('Spremi')}</button></form>`);
   }
 
@@ -105,6 +108,7 @@
   const linked=r=>Boolean(r.eracuniPartnerId);
   function financeMessage(r) {
     if (!r.eracuniPartnerId) return `${tr('Kupac nije povezan s e-računima.','Customer is not linked to e-računi.')} <a href="#crm/import">${t('Uvoz podataka')}</a>`;
+    if(isLead(r)&&!financeSource)return tr('Račune možeš dohvatiti u Financijama.','Load invoices in Finance.');
     if (financeSource?.error==='paused')return pausedApi();
     if (financeSource?.error==='account_disabled')return disabledApi();
     if (financeSource?.error==='check_link')return checkLink();
@@ -118,7 +122,8 @@
     return tr('Dohvat računa nije uspio. Provjeri vezu i API ovlasti.','Invoice retrieval failed. Check connection and API permissions.');
   }
   function financials(r,f) {
-    const refresh=linked(r)?`<button class="btn soft small" type="button" data-cx-refresh ${financeSource?.loading?'disabled':''}>${tr('Osvježi iz e-računa','Refresh from e-računi')}</button>`:'';
+    const refreshLabel=isLead(r)&&!financeSource?tr('Dohvati iz e-računa','Load from e-računi'):tr('Osvježi iz e-računa','Refresh from e-računi');
+    const refresh=linked(r)?`<button class="btn soft small" type="button" data-cx-refresh ${financeSource?.loading?'disabled':''}>${refreshLabel}</button>`:'';
     const metrics=f.count?stats(metric(tr('Potraživanja','Receivables'),currency(f.outstanding)),
       metric(tr('Dospjeli dug','Overdue'),currency(f.overdue)),metric(tr('Prosječno kašnjenje','Average delay'),days(f.delay)),
       metric(tr('Prihod bez PDV-a','Net revenue'),currency(f.net)),metric(tr('Nabavna vrijednost','Cost of goods'),currency(f.cost)),
@@ -181,6 +186,19 @@
     const lastMeeting=sorted(list.filter(x=>x.kind==='meeting'&&x.status==='done'&&x.date<=today()))[0];
     const tasks=list.filter(pending).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const {quotes,tasks:process}=TractoSalesProcess.inspect(r);
+    if(isLead(r)){
+      const next=tasks[0];
+      return `<div class="cx-kpis">${stats(
+        metric(t('Status'),esc(t(r.status||'Novi'))),
+        metric(tr('Sljedeći kontakt','Next contact'),date(r.nextDate)),
+        metric(tr('Otvorene ponude','Open quotes'),quotes.length),
+        metric(tr('Godišnji potencijal','Annual potential'),potential==null?'—':money(potential)),
+        metric(t('Prioritet'),esc(t(r.priority||'Nije određen'))),
+        metric(tr('Zadnji poziv','Last call'),date(r.lastLoggedCallDay)),
+        metric(tr('Zadnji sastanak','Last meeting'),date(lastMeeting?.date)),
+        metric(tr('Planirane aktivnosti','Scheduled activities'),tasks.length))}</div>`+
+        (next?block(tr('Sljedeća aktivnost','Next activity'),`<button type="button" class="cx-next" data-cx-go="activity">${date(next.date)} · ${esc(next.title)} →</button>`):'');
+    }
     const alerts=[];
     if (data.finance.overdue>0) alerts.push(tr('Dospjeli dug','Overdue')+' · '+currency(data.finance.overdue));
     if (tasks.some(x=>x.date<today())||process.some(x=>x.critical)) alerts.push(tr('Propušten rok','Missed deadline'));
@@ -285,10 +303,10 @@
     const source=bills.length?`<div class="cx-source"><span>${tr('Izvor prodaje','Sales source')}</span>
       <button type="button" data-cx-source="crm" aria-pressed="${!billed}">${tr('CRM narudžbe','CRM orders')}</button>
       <button type="button" data-cx-source="erp" aria-pressed="${billed}">e-računi</button></div>`:'';
-    const unavailable=linked(r)&&!financeSource?.invoices&&!crm.length;
+    const unavailable=linked(r)&&!!financeSource&&!financeSource.invoices&&!crm.length;
     const invoiceHtml=invoiceList(r);
     showPanels(root,{
-      summary:source+overview(r,data,journal(r),billed,unavailable),
+      summary:(isLead(r)?'':source)+overview(r,data,journal(r),billed,unavailable),
       buy:unavailable?block(tr('Ponavljanje kupnje','Repeat purchases'),note(financeMessage(r))):source+purchases(r,data,billed),
       finance:financials(r,data.finance)+invoiceHtml,
       invoices:invoiceHtml
@@ -324,6 +342,7 @@
       purchaseSource=null;
       financeSource=null;
     }
+    const lead=isLead(r);
     const list=journal(r);
     root.classList.add('cx');
     const hero=root.querySelector('.partner-card-hero');
@@ -333,10 +352,12 @@
     const actions=hero.querySelector('.partner-card-actions');
     actions.insertAdjacentHTML('afterbegin',`<button type="button" class="btn blue small" data-process-quote="${esc(r.id)}">${t('Nova ponuda')}</button>
       ${phone?`<a class="btn soft small" href="tel:${phone}">${tr('Nazovi','Call')}</a>`:''}`);
-    actions.insertAdjacentHTML('beforeend',controls('meeting')+controls('task')+controls('profile')+
-      `<button type="button" class="btn soft small" data-lifecycle="change-customer" data-id="${esc(r.id)}">${tr('Promijeni status','Change status')}</button>`);
+    actions.insertAdjacentHTML('beforeend',controls('meeting')+controls('task')+
+      `<button type="button" class="btn soft small" data-cx-edit="profile">${editLabel(r)}</button>`+
+      (lead?`<button type="button" class="btn soft small" data-lifecycle="make-customer" data-id="${esc(r.id)}">${tr('Pretvori u kupca','Convert to customer')}</button>`:
+      `<button type="button" class="btn soft small" data-lifecycle="change-customer" data-id="${esc(r.id)}">${tr('Promijeni status','Change status')}</button>`));
     const sections=Object.entries(tabs());
-    hero.insertAdjacentHTML('afterend',`<div class="cx-nav"><div role="tablist" aria-label="${tr('Kartica kupca','Customer card')}">
+    hero.insertAdjacentHTML('afterend',`<div class="cx-nav"><div role="tablist" aria-label="${lead?tr('Kartica potencijalnog kupca','Lead card'):tr('Kartica kupca','Customer card')}">
       ${sections.map(([key,label])=>`<button type="button" role="tab" data-cx-tab="${key}" id="cx-tab-${key}" aria-controls="cx-${key}">${label}</button>`).join('')}</div>
       <select data-cx-select aria-label="${tr('Odjeljak kartice','Customer section')}">${sections.map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></div>
       ${sections.map(([key])=>`<section class="cx-panel" id="cx-${key}" role="tabpanel" aria-labelledby="cx-tab-${key}" hidden></section>`).join('')}`);
@@ -360,7 +381,7 @@
         for (const child of [...node.children]) panel(child.matches('.partner-products')?'purchases':'strategy').append(child);
         node.remove();
       } else if (node.matches('.partner-card-grid,[data-delivery-card],[data-brand-ownership]')) panel('profile').append(node);
-      else if (node.matches('.seller-day')) panel('summary').append(node);
+      else if (node.matches('.seller-day')||lead&&node.querySelector('#partner-process-title,[data-review-lead]')) panel('summary').append(node);
       else if (node.matches('.partner-assortment,[data-partner-sales-detail="brands"]')) panel('strategy').append(node);
       else if (node.dataset.partnerSalesDetail==='documents') {
         node.open=true;
@@ -371,16 +392,16 @@
     const owner=panel('profile').querySelector('.partner-owner-edit');
     if (owner) owner.open=true;
     select(root,active);
-    if (!financeSource&&linked(r)) void refresh(r);
+    if (!lead&&!financeSource&&linked(r)) void refresh(r);
     else populate(root,r);
   }
 
   function agenda() {
-    const rows=leads.filter(r=>crmStage(r)==='customer'&&(!window.crmRegionFilter||window.crmRegionFilter==='all'||TractoRegions.territory(r)===window.crmRegionFilter))
+    const rows=leads.filter(r=>hasCard(r)&&(!window.crmRegionFilter||window.crmRegionFilter==='all'||TractoRegions.territory(r)===window.crmRegionFilter))
       .flatMap(r=>journal(r).filter(pending).map(x=>({r,x}))).sort((a,b)=>a.x.date.localeCompare(b.x.date));
     if (!rows.length) return;
     const main=document.querySelector('#crm-main');
-    const html=block(tr('Dogovoreno s kupcima','Scheduled with customers'),rows.map(({r,x})=>`<article class="cx-row"><div>
+    const html=block(tr('Dogovoreno s kupcima i potencijalnim kupcima','Scheduled with customers and leads'),rows.map(({r,x})=>`<article class="cx-row"><div>
       <small>${date(x.date)} ${esc(x.time)} · ${kinds()[x.kind]}</small><a class="companylink" href="#crm/partner/${esc(r.id)}">${esc(r.name)}</a>
       <p>${esc(x.title)}</p></div><div data-cx-customer="${esc(r.id)}">${controls(x.kind,x.id)}</div></article>`).join(''));
     if(main) (main.querySelector('.crmheading')||main).insertAdjacentHTML(main.querySelector('.crmheading')?'afterend':'afterbegin',html);
@@ -425,7 +446,7 @@
     previous();
     const root=document.querySelector('[data-partner-record]');
     const r=root&&leads.find(r=>String(r.id)===root.dataset.partnerRecord);
-    if (r&&crmStage(r)==='customer') {
+    if (r&&hasCard(r)) {
       if(!root.classList.contains('cx')) mount(root,r);
     } else {
       if(r)addInvoiceHistory(root.firstElementChild,r);
@@ -467,7 +488,7 @@
       root.querySelector('#cx-'+active+' [data-cx-source="'+purchaseSource+'"]')?.focus({preventScroll:true});
       return;
     }
-    if(button.hasAttribute('data-cx-refresh')) return void refresh(r,true);
+    if(button.hasAttribute('data-cx-refresh')) return void refresh(r,!!financeSource);
     const kind=button.dataset.cxEdit;
     const entry=(kind==='invoice'?invoices(r):journal(r)).find(x=>x.kind===kind&&x.id===button.dataset.entry);
     if (Object.hasOwn(kinds(),kind)&&(!button.dataset.entry||entry)) edit(r,kind,entry);
@@ -478,7 +499,7 @@
     if(!kind||!Object.hasOwn(kinds(),kind)) return;
     event.preventDefault();
     const records=readStore('tracto_demo_leads',leads);
-    const r=records.find(x=>String(x.id)===form.dataset.record&&crmStage(x)==='customer');
+    const r=records.find(x=>String(x.id)===form.dataset.record&&hasCard(x));
     const fail=text=>{form.querySelector('[role=alert]').textContent=text;};
     if (!r) return fail(tr('Kupac nije pronađen.','Customer not found.'));
     const values=Object.fromEntries([...new FormData(form)].map(([key,v])=>[key,v.trim()]));

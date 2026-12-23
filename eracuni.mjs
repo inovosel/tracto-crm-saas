@@ -662,7 +662,10 @@ export function createERacuniStock(env,fetchImpl=globalThis.fetch) {
 export function invoicePartner(record,records,directory,version) {
   if(!record?.eracuniPartnerId)return null;
   const customer=record.status==='Kupac'||record.lifecycle==='customer';
-  if(!record.tabidooId)return customer&&!record.tabidooErpLink?record.eracuniPartnerId:null;
+  if(!record.tabidooId){
+    const uniqueLead=record.lifecycle==='lead'&&!records.some(other=>other!==record&&String(other.eracuniPartnerId)===String(record.eracuniPartnerId));
+    return (customer||uniqueLead)&&!record.tabidooErpLink?record.eracuniPartnerId:null;
+  }
   const clean=value=>String(value??'').trim().toUpperCase().replace(/^HR/,'').replace(/[\s.-]/g,'');
   const oib=clean(directory?.partners.get(String(record.tabidooId)));
   if(oib&&clean(record.oib)&&oib!==clean(record.oib))return null;

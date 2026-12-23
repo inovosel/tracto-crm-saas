@@ -1197,3 +1197,28 @@ test('partner review is local, admin approval checks current revision, preserves
   assert.equal(saved.state.tracto_demo_orders,data.tracto_demo_orders);
   assert.equal((await get(url)).rows[0].suggest,false);
 });
+
+test('daily CRM actions belong to the actor, include quote transitions and ignore rejected saves',async t=>{
+  const crm=await isolatedCrm(t);
+  const admin=await crm.login(adminEmail,adminPassword);
+  const route='/api/crm/seller-activity';
+  const email='metrics@example.test';
+  const created=await crm.request('/api/admin/sellers',{cookie:admin,method:'POST',
+    payload:{name:'Sales',password:sellerPassword,email,salesProfileId:'3'}});
+  assert.equal(created.status,201);
+  const cookie=await crm.login(email,sellerPassword);
+  const save=(revision,state)=>crm.request('/api/crm/state',{cookie,method:'PUT',payload:{revision,state}});
+  const report=async()=>await (await crm.request(route,{cookie:admin})).json();
+  const next={...state,tracto_sales_documents_v1:JSON.stringify([{id:'q',quoteOnly:true,quote:{date:'2026-03-01'}}]),
+    tracto_demo_activities:JSON.stringify([{callId:'1',recordId:901,text:'private'}])};
+  assert.equal((await save(7,next)).status,200);
+  assert.equal((await save(7,next)).status,409);
+  const sent={...next,tracto_sales_documents_v1:JSON.stringify([{id:'q',quoteOnly:true,quote:{sentAt:'2026-03-01'}}])};
+  assert.equal((await save(8,sent)).status,200);
+  assert.equal((await save(9,sent)).status,200);
+  assert.equal((await save(10,{...sent,tracto_sales_documents_v1:JSON.stringify([{id:'q',quote:{sentAt:'2026-03-01',convertedAt:'2026-03-01'}}])})).status,200);
+  const {profiles}=await report();
+  assert.deepEqual(Object.keys(profiles),['3']);
+  for(const field of ['calls','offers','sent','orders'])assert.equal(profiles[3][field],1,field);
+  assert.equal(JSON.stringify(profiles).includes('private'),false);
+});

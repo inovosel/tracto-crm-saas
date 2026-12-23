@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 const email = 'browser@example.test';
 const password = randomBytes(24).toString('hex');
 const routes = [
-  'crm', 'crm/sales', 'crm/sales/4', 'crm/leads', 'crm/general-base', 'crm/general-base/distributors', 'crm/clients',
+  'crm', 'crm/sales', 'crm/sales/4', 'crm/leads', 'crm/partners', 'crm/general-base', 'crm/general-base/distributors', 'crm/clients',
   'crm/map', 'crm/market-map', 'crm/calendar', 'crm/calls', 'crm/qualification', 'crm/requests', 'crm/orders', 'crm/quotes',
   'crm/campaigns', 'crm/products', 'crm/settings', 'crm/admin', 'crm/directory', 'crm/contacts', 'crm/branches', 'crm/activities', 'crm/import',
 ];
@@ -101,7 +101,7 @@ async function open(page, route) {
 }
 
 for (const language of ['hr', 'en']) {
-  test('25 CRM routes fit narrow viewports (' + language + ')', { timeout: 60_000 }, async t => {
+  test(routes.length+' CRM routes fit narrow viewports (' + language + ')', { timeout: 60_000 }, async t => {
     const page = await signedInPage(t, language, 320);
     const overflow = [];
     for (const width of [320, 360, 768]) {
@@ -601,8 +601,18 @@ test('e-računi catalog is committed only after reviewing the import', async t =
   const product=page.locator('.product').filter({hasText:'Ogledni ERP artikl'});
   await product.locator('.product-open').first().click();
   const dialog=page.getByRole('dialog',{name:'Detalji proizvoda'});
-  await dialog.getByRole('button',{name:'Uvezi slike i privitke iz e-računa'}).click();
-  await dialog.getByText('Dodane datoteke (2).').waitFor();
+  const mediaButton=dialog.getByRole('button',{name:'Uvezi slike i privitke iz e-računa'});
+  const result=page.waitForResponse(r=>r.url().endsWith('/api/admin/e-racuni/catalog-media')&&r.request().method()==='POST');
+  await mediaButton.click();
+  const response=await result;
+  if(response.status()===429){
+    assert.equal((await response.json()).result,'busy');
+    await dialog.getByText('Dohvat je u tijeku. Pokušaj ponovno.').waitFor();
+    await page.waitForTimeout(Number(response.headers()['retry-after'])*1000);
+    await mediaButton.click();
+  }
+  // The background worker may already have saved the photo. Verify both files below.
+  await dialog.getByText(/^Dodane datoteke \([12]\)\.$/).waitFor({timeout:15000});
   const filename=dialog.getByRole('link',{name:'manual.pdf'});
   const href=await filename.getAttribute('href');
   const pdf=await page.request.get(origin+href);
@@ -909,7 +919,7 @@ test('settings sections keep edits, switch language and open ERP tools on narrow
   await interval.fill('52');
   await tab('erp').click();
   await page.locator('[data-eracuni-check]').waitFor();
-  await page.locator('.settings-setup summary').click();
+  await page.locator('.settings-setup summary').filter({hasText:'Postavljanje na serveru'}).click();
   await page.getByText('ERACUNI_API_TOKEN',{exact:true}).waitFor();
   for(const key of ['erp','rules','data','account']){
     await tab(key).click();
@@ -1078,4 +1088,54 @@ test('Customer workspace distinguishes pending invoices, failure and confirmed e
   await page.locator('[data-cx-finance][aria-busy=false]').waitFor();
   assert.match(await page.locator('[data-cx-finance]').innerText(),/Nema izdanih računa/);
   assert.equal(await page.locator('.cx-loading').count(),0);
+});
+
+test('Lead workspace logs activity under the signed-in seller and retains lead status',async t=>{
+  const page=await signedInPage(t,'hr',1280);
+  await page.evaluate(()=>window.crmStore.flush());
+  const headers={Origin:origin};
+  const link=await page.request.patch(origin+'/api/admin/my-sales-profile',{headers,data:{salesProfileId:'new'}});
+  assert.equal(link.status(),200);
+  const {salesProfileId}=await link.json();
+  const snapshot=await (await page.request.get(origin+'/api/crm/state')).json();
+  const records=JSON.parse(snapshot.state.tracto_demo_leads||'[]');
+  const lead={id:9900118,name:'Test potencijalni',lifecycle:'lead',status:'Novi',history:[],sellerId:'1',eracuniPartnerId:'fixture'};
+  const saved=await page.request.put(origin+'/api/crm/state',{headers,
+    data:{revision:snapshot.revision,state:{...snapshot.state,tracto_demo_leads:JSON.stringify([...records,lead])}}});
+  assert.equal(saved.status(),200);
+  let invoiceCalls=0;
+  await page.route('**/api/crm/customer-invoices',route=>{invoiceCalls++;return route.fulfill({json:{invoices:[]}})});
+  await page.reload();
+  await open(page,'crm/partner/'+lead.id);
+  const tab=key=>page.locator('[data-cx-tab="'+key+'"]').click();
+  assert.equal(await page.locator('[data-cx-tab]').count(),8);
+  await page.locator('#partner-process-title').waitFor();
+  await page.locator('[data-review-lead]').waitFor();
+  await page.locator('.partner-card-actions [data-action=call]').click();
+  await page.locator('#callform [name=note]').fill('Provjera');
+  await page.locator('#callform [name=outcome]').selectOption('Treba ponudu');
+  await page.locator('#callform [type=submit]').click();
+  await page.locator('#callform').waitFor({state:'detached'});
+  await page.locator('.partner-card-actions [data-cx-edit=task]').click();
+  const task=page.locator('[data-cx-form=task]');
+  await task.locator('[name=title]').fill('Poslati specifikaciju');
+  await task.locator('[name=status]').selectOption('done');
+  await task.locator('[type=submit]').click();
+  await task.waitFor({state:'detached'});
+  await tab('activity');
+  await page.locator('#cx-activity').getByText('Poslati specifikaciju').first().waitFor();
+  assert.equal(invoiceCalls,0);
+  await open(page,'crm/sales');
+  const stats=page.locator('[data-seller-today="'+salesProfileId+'"]');
+  await stats.locator('[data-count=calls]').waitFor();
+  assert.equal(await stats.locator('[data-count=calls]').textContent(),'1');
+  assert.equal(await stats.locator('[data-count=tasks]').textContent(),'1');
+  await stats.click();
+  await page.locator('.team-seller-focus [data-count=calls]').waitFor();
+  await page.setViewportSize({width:360,height:800});
+  await open(page,'crm/partner/'+lead.id);
+  await page.locator('[data-cx-select]').selectOption('activity');
+  await page.locator('#cx-activity').getByText('Poslati specifikaciju').first().waitFor();
+  assert.equal(await page.locator('[data-lifecycle=make-customer]').count(),1);
+  assert.equal(invoiceCalls,0);
 });

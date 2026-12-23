@@ -128,6 +128,7 @@
       }
       if (!result.ok) throw new Error(failure);
       ({revision} = await result.json());
+      window.dispatchEvent(new Event('crm-saved'));
       if (!pending) {
         clearSaveProgress();
         saveNotice();

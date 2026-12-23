@@ -86,7 +86,9 @@ function loadBackup(file) {
       ? db.prepare('SELECT id,reference_date,items,actor_id,imported_at FROM catalog_price_lists').all() : [];
     const profiles = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sales_profiles'").get()
       ? db.prepare('SELECT id,active FROM sales_profiles ORDER BY id').all() : [];
-    return { snapshot, users, profiles, audit: auditQuery.all(), exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists };
+    const sellerActivity=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='seller_daily_activity'").get()
+      ? db.prepare('SELECT day,profile_id,totals,updated_at FROM seller_daily_activity').all() : [];
+    return { snapshot, users, profiles, sellerActivity, audit: auditQuery.all(), exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists };
   } finally {
     db.close();
   }
@@ -104,9 +106,10 @@ function tableCopy(table, columns, rows) {
   return [`COPY tracto.${table} (${columns.join(',')}) FROM STDIN;`, ...payload, '\\.', ''].join('\n');
 }
 
-function migrationTables({ snapshot, users, profiles, audit, exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists }) {
+function migrationTables({ sellerActivity, snapshot, users, profiles, audit, exports, imports, accountSessions, activityReads, media, mediaChecks, autoImages, priceLists }) {
   return [
     ['snapshot', ['id', 'revision', 'state'], snapshot],
+    ['seller_daily_activity',['day','profile_id','totals','updated_at'],sellerActivity],
     ['sales_profiles', ['id','active'], profiles],
     ['users', ['id', 'email', 'name', 'salt', 'hash', 'role', 'active', 'sales_profile_id', 'google_subject'], users],
     ['seller_account_audit', ['id', 'actor_id', 'seller_id', 'action', 'occurred_at'], audit],

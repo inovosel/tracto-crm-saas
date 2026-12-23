@@ -83,9 +83,13 @@
     const prospects = entries(records);
     const review = prospects.filter(({record,segment})=>!owner(record)||!segment);
     return ui`<section class="card partner-card-section crm-seller-segments"><h2>Prodavatelji i segmenti</h2>
-      <p>Otvori pregled prodavatelja za sve prodajne programe i potvrđene dodjele.</p>
-      <div class="crm-segment-grid">${sellers.map(seller=>ui`<a class="crm-segment-program" href="#crm/sales/${seller.id}">
-        <strong>${esc(seller.name)}</strong> <b>${prospects.filter(({record,segment})=>segment&&TractoBrandOwners.assigned(record,seller.id)).length}</b></a>`).join('')}</div>
+      <p>${window.TractoCrmLanguage?.current()==='en'?'Today · CRM activity by signed-in seller. Open a seller to see their segments.':'Danas · Aktivnosti u CRM-u prema prijavljenom prodavatelju. Odaberi prodavatelja za pregled segmenata.'}</p>
+      ${window.crmAccount?.salesProfileId?'':`<p class="note">${TractoCrmLanguage.current()==='en'?'Your activity is excluded until your account is linked to a sales profile.':'Tvoje aktivnosti ne ulaze u statistiku dok račun nije povezan s prodajnim profilom.'}</p>`}
+      <div class="crm-segment-grid">${sellers.map(seller=>ui`<a class="crm-segment-program seller-card" href="#crm/sales/${seller.id}">
+        <strong>${esc(seller.name)} <span aria-hidden="true">↗</span></strong>
+        <span>${t('Potencijalni kupci')} · ${prospects.filter(({record,segment})=>segment&&TractoBrandOwners.assigned(record,seller.id)).length}
+          · ${t('Kupci')} · ${leads.filter(r=>crmStage(r)==='customer'&&TractoRegions.matches(r)&&TractoBrandOwners.assigned(r,seller.id)).length}</span>
+        ${window.crmSellerToday?.(seller.id)||''}</a>`).join('')}</div>
       ${window.crmIsAdmin&&review.length?ui`<details class="crm-segment-review"><summary>Za provjeru · ${review.length}</summary>
         <p>Ovi zapisi trebaju potvrdu segmenta ili vlasnika prije prikaza u segmentu prodavatelja.</p>${recordTable(review,true)}</details>`:''}
     </section>`;

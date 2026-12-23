@@ -2,6 +2,9 @@
 
 ## U pripremi
 
+- Potencijalni kupci dobili su karticu s pregledom faze, sljedećeg kontakta, ponuda i planiranih aktivnosti te karticama i brzim radnjama kao kod kupaca. Računi se dohvaćaju na zahtjev.
+- Prodaja prikazuje današnje aktivnosti uz svakog prodavatelja i na njegovoj stranici. Brojači se vode od uvođenja po povezanom profilu prijavljenog korisnika i zagrebačkom datumu. Početno učitavanje baze i evidentirani uvozi ne ulaze u rezultate. Ručni rezultati ostaju odvojeni.
+
 - Kartica kupca — tijekom dohvata računa pregled, kupnje, financije i popis računa prikazuju obrise sadržaja. Kod neuspjelog dohvata bez lokalnih narudžbi izostavljamo iznose koje nije moguće izračunati.
 
 - Kartica kupca — ručna promjena u potencijalnog kupca ili kontakt uz potvrdu i evidenciju. Stare narudžbe ne poništavaju izbor pri učitavanju. Nova narudžba u CRM-u vraća status kupca.

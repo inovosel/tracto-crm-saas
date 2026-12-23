@@ -425,6 +425,9 @@
     return ui`<section class="card partner-card-section team-seller-focus" aria-labelledby="team-focus-title">
       <div class="team-focus-top"><div><p>PRODAJNI FOKUS · ${dateLabel.format(asDate(today))}</p><h1 id="team-focus-title">${t(greeting)}, ${esc(seller.name)}!</h1></div>
       ${window.crmIsAdmin?ui`<button class="btn soft small" type="button" data-team-edit="daily" data-seller="${seller.id}">Unesi dnevni rezultat</button>`:''}</div>
+      <h2>${window.TractoCrmLanguage?.current()==='en'?'CRM activity today':'Današnje aktivnosti u CRM-u'}</h2>
+      ${window.crmSellerToday?.(seller.id)||''}
+      <h2>${window.TractoCrmLanguage?.current()==='en'?'Manual results and targets':'Ručni rezultati i ciljevi'}</h2>
       <strong class="team-focus-action">${esc(headline)}</strong><p class="team-focus-reason">${esc(reason)}</p>
       <div class="team-focus-metrics">${rows.map(({metric,target,actual,previousRatio})=>{
         const ratio=achievement(actual,target);
