@@ -2,6 +2,8 @@
 
 ## U pripremi
 
+- Dodana ručna objava testiranog maina kroz GitHub Actions uz provjeru PostgreSQL kopije, spremnosti CRM-a i pokušaj povratka prethodne slike. Upute za tim nalaze se u AGENTS.md i docs/objava-produkcije.md.
+
 - Potencijalni kupci dobili su karticu s pregledom faze, sljedećeg kontakta, ponuda i planiranih aktivnosti te karticama i brzim radnjama kao kod kupaca. Računi se dohvaćaju na zahtjev.
 - Prodaja prikazuje današnje aktivnosti uz svakog prodavatelja i na njegovoj stranici. Brojači se vode od uvođenja po povezanom profilu prijavljenog korisnika i zagrebačkom datumu. Početno učitavanje baze i evidentirani uvozi ne ulaze u rezultate. Ručni rezultati ostaju odvojeni.
 
